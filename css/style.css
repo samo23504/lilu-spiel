@@ -95,6 +95,8 @@ body {
   text-shadow: 0 0 8px rgba(255, 120, 170, 0.8), 0 2px 3px rgba(0, 0, 0, 0.4);
 }
 .hoch .hud-feld #hud-leben { font-size: 26px; }
+/* Eis-Anzeige wird golden, wenn alle Eiswaffeln gesammelt sind */
+#hud-eis.komplett { color: #ffe766; }
 #hud-leben.verloren { animation: leben-weg 0.9s ease-out; }
 @keyframes leben-weg {
   0%, 40%, 80% { transform: scale(1.35); color: #ff2244; }

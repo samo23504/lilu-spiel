@@ -79,6 +79,8 @@
     const g = Spiel.game;
     setzeHud('hud-stufe', String(g.stufeIndex + 1));
     setzeHud('hud-punkte', String(g.punkte));
+    setzeHud('hud-eis', g.eisGesammelt() + '/' + g.eis.length);
+    el('hud-eis').classList.toggle('komplett', g.zielFrei);
     // Volle Herzen = übrige Leben, leere Herzen = verlorene Leben
     const voll = '♥'.repeat(g.leben);
     const leer = '♡'.repeat(Math.max(0, C.spieler.startLeben - g.leben));

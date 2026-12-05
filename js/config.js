@@ -23,7 +23,8 @@ Spiel.CONFIG = {
     kletterTempo: 62,
     coyoteZeit: 0.09,        // so lange darf man nach Verlassen einer Kante noch springen
     sprungPuffer: 0.12,      // so lange "merkt" sich das Spiel einen zu früh gedrückten Sprung
-    leiterFang: 8,           // so nah (seitlich) muss man an der Leiter stehen
+    leiterFang: 12,          // so nah (seitlich) muss man an der Leiter sein, um sie zu greifen
+    leiterRutschTempo: 260,  // so schnell rutscht Lilu beim Greifen mittig auf die Leiter
     breite: 18, hoehe: 22,   // Grafikgröße
     trefferBreite: 10,       // Trefferzone (kleiner als die Grafik = faires Spielgefühl)
     trefferHoehe: 14,
@@ -45,6 +46,11 @@ Spiel.CONFIG = {
     sturmHuepfDauer: 0.55,   // Dauer eines Hüpfers
   },
 
+  eis: {
+    radius: 7,               // Einsammel-Bereich einer Eiswaffel
+    anzahl: 3,               // so viele pro Stufe (Positionen in levels.js)
+  },
+
   stern: {
     dauer: 6,                // Sekunden unverwundbar nach dem Einsammeln
     warnZeit: 1,             // in der letzten Sekunde blinkt Lilu als Warnung
@@ -55,6 +61,7 @@ Spiel.CONFIG = {
   boss: {
     ersterWurf: 1.8,         // Sekunden bis zum ersten Wurf
     ausholZeit: 0.6,         // so lange grollt er, bevor die Wolke fliegt
+    doppelAbstand: 0.45,     // Abstand der zweiten Wolke bei einem Doppelwurf
   },
 
   punkte: {
@@ -64,21 +71,26 @@ Spiel.CONFIG = {
     stufeGeschafft: 1000,
     zeitBonusStart: 3000,    // Zeitbonus beim Start der Stufe ...
     zeitBonusProSekunde: 50, // ... der pro Sekunde kleiner wird
+    eisWaffel: 150,          // pro eingesammelter Eiswaffel
+    eisBonusStart: 1500,     // Eis-Zeitbonus, wenn alle 3 Eiswaffeln gesammelt sind ...
+    eisBonusProSekunde: 30,  // ... wird pro Sekunde seit Stufenbeginn kleiner (nach 50 s = 0)
   },
 
   /* Die 5 Stufen. Werte pro Stufe:
      layout       welcher Level-Aufbau (siehe levels.js)
      wolkenTempo  Rollgeschwindigkeit der Wolken
-     wurfAbstand  [min, max] Sekunden zwischen zwei Würfen
+     wurfAbstand  [min, max] Sekunden zwischen zwei Würfen (plus 0,6 s Ausholen)
+     doppelWurf   Wahrscheinlichkeit (0..1), dass direkt eine zweite Wolke hinterherkommt
+     maxWolken    höchstens so viele Wolken gleichzeitig (damit es fair bleibt)
      leiterChance Wahrscheinlichkeit (0..1), dass eine Wolke eine Leiter nimmt
      sturmAnteil  Anteil hüpfender Sturmwolken (0..1)
      sternAlle    [min, max] Sekunden bis ein Stern erscheint (größer = seltener) */
   stufen: [
-    { name: 'Stufe 1', layout: 'A', wolkenTempo: 45, wurfAbstand: [3.5, 5.0], leiterChance: 0.15, sturmAnteil: 0,    sternAlle: [12, 16] },
-    { name: 'Stufe 2', layout: 'A', wolkenTempo: 60, wurfAbstand: [3.0, 4.2], leiterChance: 0.35, sturmAnteil: 0,    sternAlle: [15, 20] },
-    { name: 'Stufe 3', layout: 'B', wolkenTempo: 65, wurfAbstand: [2.2, 3.2], leiterChance: 0.35, sturmAnteil: 0,    sternAlle: [18, 24] },
-    { name: 'Stufe 4', layout: 'B', wolkenTempo: 72, wurfAbstand: [2.0, 3.0], leiterChance: 0.40, sturmAnteil: 0.30, sternAlle: [20, 28] },
-    { name: 'Stufe 5', layout: 'C', wolkenTempo: 85, wurfAbstand: [1.5, 2.4], leiterChance: 0.45, sturmAnteil: 0.40, sternAlle: [28, 38] },
+    { name: 'Stufe 1', layout: 'A', wolkenTempo: 55, wurfAbstand: [1.6, 2.6], doppelWurf: 0,    maxWolken: 7,  leiterChance: 0.25, sturmAnteil: 0,    sternAlle: [10, 14] },
+    { name: 'Stufe 2', layout: 'A', wolkenTempo: 64, wurfAbstand: [1.4, 2.3], doppelWurf: 0.15, maxWolken: 8,  leiterChance: 0.35, sturmAnteil: 0,    sternAlle: [12, 17] },
+    { name: 'Stufe 3', layout: 'B', wolkenTempo: 72, wurfAbstand: [1.2, 2.0], doppelWurf: 0.25, maxWolken: 9,  leiterChance: 0.45, sturmAnteil: 0,    sternAlle: [15, 21] },
+    { name: 'Stufe 4', layout: 'B', wolkenTempo: 80, wurfAbstand: [1.0, 1.8], doppelWurf: 0.30, maxWolken: 10, leiterChance: 0.50, sturmAnteil: 0.30, sternAlle: [18, 25] },
+    { name: 'Stufe 5', layout: 'C', wolkenTempo: 90, wurfAbstand: [0.8, 1.5], doppelWurf: 0.40, maxWolken: 11, leiterChance: 0.55, sturmAnteil: 0.40, sternAlle: [25, 34] },
   ],
 };
 

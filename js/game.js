@@ -44,7 +44,10 @@
     trefferTimer: 0,  // Restzeit der Treffer-Animation
     stern: null,      // Stern auf dem Spielfeld (oder null)
     sternTimer: 0,    // Zeit, bis der nächste Stern erscheint
-    effekte: [],      // kleine Wölkchen, wenn sich eine Wolke auflöst
+    effekte: [],      // kleine Ringe, z. B. wenn sich eine Wolke auflöst
+    eis: [],          // die 3 Eiswaffeln dieser Stufe ({x, y, gesammelt})
+    zielFrei: false,  // Sternenlicht freigeschaltet (alle Eiswaffeln gesammelt)?
+    hinweisZeit: 0,   // damit der Hinweis "Erst Eis sammeln" nicht dauernd erscheint
 
     neuesSpiel: function () {
       this.punkte = 0;
@@ -63,9 +66,18 @@
       this.effekte = [];
       this.stern = null;
       this.sternTimer = this.neueSternZeit();
+      const level = this.level;
+      this.eis = level.eis.map(function (e) {
+        return { x: e.x, y: Spiel.traegerY(level.traeger[e.traeger], e.x) - 9, gesammelt: false };
+      });
+      this.zielFrei = false;
+      this.hinweisZeit = 0;
       this.zeit = 0;
       this.zustand = 'spielen';
     },
+
+    /** Wie viele Eiswaffeln sind schon gesammelt? */
+    eisGesammelt: function () { return this.eis.filter(function (e) { return e.gesammelt; }).length; },
 
     istLetzteStufe: function () { return this.stufeIndex === C.stufen.length - 1; },
 
@@ -102,13 +114,15 @@
       if (ein.nimmSprung()) this.spieler.sprungWunsch();
       this.spieler.update(dt, ein, this.level);
 
-      const neu = this.boss.update(dt);
+      this.hinweisZeit = Math.max(0, this.hinweisZeit - dt);
+      const neu = this.boss.update(dt, this.wolken.length);
       if (neu) this.wolken.push(neu);
 
       for (const w of this.wolken) w.update(dt, this.level);
       this.wolken = this.wolken.filter(function (w) { return w.zustand !== 'weg'; });
 
       this.aktualisiereStern(dt);
+      this.pruefeEis();
       this.pruefeSprungPunkte();
       this.pruefeTreffer();
       this.pruefeZiel();
@@ -147,6 +161,32 @@
       }
       this.sternTimer -= dt;
       if (this.sternTimer <= 0) this.stern = new Spiel.Stern(this.level);
+    },
+
+    /* Eiswaffeln einsammeln. Sind alle 3 da, wird das Sternenlicht frei
+       und es gibt einen Zeit-Bonus (je schneller, desto mehr). */
+    pruefeEis: function () {
+      const zone = this.spieler.trefferzone();
+      for (const e of this.eis) {
+        if (e.gesammelt) continue;
+        if (!kreisTrifftRechteck({ x: e.x, y: e.y, r: C.eis.radius }, zone)) continue;
+        e.gesammelt = true;
+        this.gibPunkte(C.punkte.eisWaffel, e.x, e.y - 12);
+        if (Spiel.beiEis) Spiel.beiEis();
+      }
+      if (!this.zielFrei && this.eisGesammelt() === this.eis.length) this.schalteZielFrei();
+    },
+
+    schalteZielFrei: function () {
+      this.zielFrei = true;
+      const z = this.level.ziel;
+      const zy = Spiel.traegerY(this.level.traeger[z.traeger], z.x) - 14;
+      const p = C.punkte;
+      const bonus = Math.max(0, p.eisBonusStart - Math.floor(this.zeit) * p.eisBonusProSekunde);
+      if (bonus > 0) this.gibPunkte(bonus, z.x, zy - 22, 'Eis-Bonus +' + bonus);
+      else this.zeigeText('Sternenlicht frei!', z.x, zy - 22);
+      this.effekte.push({ x: z.x, y: zy, t: 0, gross: true });
+      if (Spiel.beiZielFrei) Spiel.beiZielFrei();
     },
 
     pruefeTreffer: function () {
@@ -196,6 +236,15 @@
     pruefeZiel: function () {
       const sp = this.spieler, ziel = this.level.ziel;
       if (sp.zustand === 'boden' && sp.traeger === ziel.traeger && Math.abs(sp.x - ziel.x) < 14) {
+        if (!this.zielFrei) {
+          // Gesperrt: kurzer Hinweis, wie viele Eiswaffeln noch fehlen
+          if (this.hinweisZeit <= 0) {
+            const fehlen = this.eis.length - this.eisGesammelt();
+            this.zeigeText('Noch ' + fehlen + ' Eis sammeln!', ziel.x, sp.y - 34);
+            this.hinweisZeit = 2;
+          }
+          return;
+        }
         const p = C.punkte;
         this.letzterBonus = Math.max(0, p.zeitBonusStart - Math.floor(this.zeit) * p.zeitBonusProSekunde);
         this.gibPunkte(p.stufeGeschafft + this.letzterBonus, sp.x, sp.y - 30);
@@ -204,9 +253,14 @@
       }
     },
 
-    gibPunkte: function (anzahl, x, y) {
+    gibPunkte: function (anzahl, x, y, text) {
       this.punkte += anzahl;
-      this.texte.push({ text: '+' + anzahl, x: x, y: y, t: 0 });
+      this.zeigeText(text || '+' + anzahl, x, y);
+    },
+
+    zeigeText: function (text, x, y) {
+      // Text nicht über den Rand hinausschieben
+      this.texte.push({ text: text, x: Spiel.begrenze(x, 60, C.breite - 60), y: y, t: 0 });
     },
 
     aktualisiereTexte: function (dt) {
@@ -216,7 +270,7 @@
 
     aktualisiereEffekte: function (dt) {
       for (const e of this.effekte) e.t += dt;
-      this.effekte = this.effekte.filter(function (e) { return e.t < 0.5; });
+      this.effekte = this.effekte.filter(function (e) { return e.t < (e.gross ? 0.9 : 0.5); });
     },
   };
 })();

@@ -15,6 +15,7 @@
     for (const L of g.level.leitern) zeichneLeiter(ctx, g.level, L);
     for (const t of g.level.traeger) zeichneTraeger(ctx, t);
     zeichneZiel(ctx, g);
+    zeichneEis(ctx, g);
     zeichneBoss(ctx, g.boss);
     if (g.stern) zeichneStern(ctx, g.stern, g.animZeit);
     for (const w of g.wolken) zeichneWolke(ctx, w);
@@ -59,10 +60,11 @@
   // Wolke löst sich auf: wachsender, verblassender Ring
   function zeichneEffekte(ctx, effekte) {
     for (const e of effekte) {
-      const p = e.t / 0.5;
-      ctx.strokeStyle = 'rgba(255, 255, 255, ' + (1 - p) + ')';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(e.x, e.y, 6 + p * 16, 0, Math.PI * 2); ctx.stroke();
+      // "gross" = Sternenlicht wird freigeschaltet: größerer, goldener Ring
+      const p = e.t / (e.gross ? 0.9 : 0.5);
+      ctx.strokeStyle = e.gross ? 'rgba(255, 230, 120, ' + (1 - p) + ')' : 'rgba(255, 255, 255, ' + (1 - p) + ')';
+      ctx.lineWidth = e.gross ? 3 : 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, 6 + p * (e.gross ? 40 : 16), 0, Math.PI * 2); ctx.stroke();
     }
   }
 
@@ -101,11 +103,38 @@
   function zeichneZiel(ctx, g) {
     const z = g.level.ziel;
     const y = Spiel.traegerY(g.level.traeger[z.traeger], z.x) - 14;
+
+    if (!g.zielFrei) {
+      // Gesperrt: graue Kugel mit kleinem Schloss
+      ctx.fillStyle = '#9a96a8';
+      ctx.beginPath(); ctx.arc(z.x, y, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#4a4560';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(z.x, y - 1, 3, Math.PI, 0); ctx.stroke();   // Bügel
+      ctx.fillStyle = '#4a4560';
+      ctx.fillRect(z.x - 4, y - 1, 8, 6);                                  // Schlosskörper
+      return;
+    }
+
     const puls = 1 + Math.sin(g.animZeit * 4) * 0.12;
     ctx.fillStyle = 'rgba(255, 240, 150, 0.35)';
     ctx.beginPath(); ctx.arc(z.x, y, 16 * puls, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff3a0';
     ctx.beginPath(); ctx.arc(z.x, y, 9, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Platzhalter-Eiswaffel: Waffel-Dreieck mit rosa Kugel, wippt leicht
+  function zeichneEis(ctx, g) {
+    g.eis.forEach(function (e, i) {
+      if (e.gesammelt) return;
+      const y = e.y + Math.sin(g.animZeit * 3 + i) * 1.5;
+      ctx.fillStyle = '#e2a65c';
+      ctx.beginPath();
+      ctx.moveTo(e.x - 5, y - 1); ctx.lineTo(e.x + 5, y - 1); ctx.lineTo(e.x, y + 9);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd1e6';
+      ctx.beginPath(); ctx.arc(e.x, y - 3, 5, 0, Math.PI * 2); ctx.fill();
+    });
   }
 
   function zeichneBoss(ctx, b) {

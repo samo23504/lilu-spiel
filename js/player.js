@@ -44,15 +44,49 @@
     return beste;
   };
 
+  /** Sucht im Sprung eine Leiter, die Lilu gerade berührt (seitlich nah und auf passender Höhe). */
+  P.findeLeiterInDerLuft = function (level) {
+    let beste = null, besterAbstand = C.spieler.leiterFang;
+    for (const L of level.leitern) {
+      const abstand = Math.abs(L.x - this.x);
+      if (abstand > besterAbstand) continue;
+      const oben = Spiel.traegerY(level.traeger[L.oben], L.x);
+      const unten = Spiel.traegerY(level.traeger[L.unten], L.x);
+      if (this.y >= oben + 2 && this.y <= unten + 2) { beste = L; besterAbstand = abstand; }
+    }
+    return beste;
+  };
+
   P.update = function (dt, ein, level) {
     const c = C.spieler;
     this.schutz = Math.max(0, this.schutz - dt);
     this.sternZeit = Math.max(0, this.sternZeit - dt);
     this.puffer = Math.max(0, this.puffer - dt);
 
+    /* ---------- Auf eine Leiter steigen ----------
+       Vom Boden: "hoch" an einer Leiter nach oben, "runter" an einer Leiter nach unten.
+       Im Sprung: "hoch" greift eine Leiter, die Lilu gerade berührt.
+       Danach wird im selben Schritt schon geklettert -> fühlt sich direkt an. */
+    if (this.zustand === 'boden') {
+      if (ein.hoch && !ein.runter) {
+        const L = this.findeLeiter(level, 'unten');
+        if (L) this.betreteLeiter(L);
+      } else if (ein.runter && !ein.hoch) {
+        const L = this.findeLeiter(level, 'oben');
+        if (L) this.betreteLeiter(L);
+      }
+    } else if (this.zustand === 'luft' && ein.hoch && !ein.runter) {
+      const L = this.findeLeiterInDerLuft(level);
+      if (L) this.betreteLeiter(L);
+    }
+
     /* ---------- Klettern ---------- */
     if (this.zustand === 'leiter') {
       const L = this.leiter;
+      // Weich in die Mitte der Leiter rutschen
+      const dx = L.x - this.x, schritt = c.leiterRutschTempo * dt;
+      this.x = Math.abs(dx) <= schritt ? L.x : this.x + Math.sign(dx) * schritt;
+
       const oben = Spiel.traegerY(level.traeger[L.oben], L.x);
       const unten = Spiel.traegerY(level.traeger[L.unten], L.x);
       const richtung = (ein.runter ? 1 : 0) - (ein.hoch ? 1 : 0);
@@ -61,18 +95,6 @@
       if (this.y <= oben) this.steigeAb(L.oben, oben);
       else if (this.y >= unten) this.steigeAb(L.unten, unten);
       return;
-    }
-
-    /* ---------- Auf eine Leiter steigen ---------- */
-    if (this.zustand === 'boden') {
-      if (ein.hoch && !ein.runter) {
-        const L = this.findeLeiter(level, 'unten');
-        if (L) { this.betreteLeiter(L); return; }
-      }
-      if (ein.runter && !ein.hoch) {
-        const L = this.findeLeiter(level, 'oben');
-        if (L) { this.betreteLeiter(L); this.y += 1; return; }
-      }
     }
 
     /* ---------- Laufen ---------- */
@@ -124,8 +146,7 @@
 
   P.betreteLeiter = function (L) {
     this.zustand = 'leiter';
-    this.leiter = L;
-    this.x = L.x;
+    this.leiter = L;            // x rutscht beim Klettern weich zur Leitermitte
     this.vx = 0;
     this.vy = 0;
   };

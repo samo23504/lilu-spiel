@@ -17,33 +17,51 @@
     this.hoehe = 40;
     this.timer = C.boss.ersterWurf;  // Zeit bis zum nächsten Ausholen
     this.ausholen = 0;               // > 0: grollt gerade
+    this.doppelFolgt = false;        // true: gleich kommt die zweite Wolke eines Doppelwurfs
     this.zeit = 0;
   };
 
   const B = Spiel.Boss.prototype;
 
-  /** Gibt eine neue Wolke zurück, wenn gerade geworfen wurde, sonst null. */
-  B.update = function (dt) {
+  /** Gibt eine neue Wolke zurück, wenn gerade geworfen wurde, sonst null.
+      anzahlWolken = wie viele Wolken schon auf dem Feld sind. */
+  B.update = function (dt, anzahlWolken) {
     this.zeit += dt;
     if (this.ausholen > 0) {
       this.ausholen -= dt;
-      if (this.ausholen <= 0) {
-        this.timer = Spiel.zufall(this.stufe.wurfAbstand[0], this.stufe.wurfAbstand[1]);
-        const sturm = Math.random() < this.stufe.sturmAnteil;  // ab Stufe 4 manchmal Sturmwolken
-        return new Spiel.Wolke(this.level, this.level.boss.traeger, this.level.wurfX,
-                               this.stufe.wolkenTempo, this.stufe.leiterChance, sturm);
-      }
+      if (this.ausholen <= 0) return this.wirf();
       return null;
     }
     this.timer -= dt;
-    if (this.timer <= 0) this.ausholen = C.boss.ausholZeit;
+    if (this.timer > 0) return null;
+
+    // Feld zu voll? Dann kurz warten.
+    if (anzahlWolken >= this.stufe.maxWolken) { this.timer = 0.3; this.doppelFolgt = false; return null; }
+
+    // Zweite Wolke eines Doppelwurfs kommt ohne erneutes Ausholen
+    if (this.doppelFolgt) { this.doppelFolgt = false; return this.wirf(true); }
+    this.ausholen = C.boss.ausholZeit;
     return null;
+  };
+
+  /** Erzeugt die Wolke und plant den nächsten Wurf. */
+  B.wirf = function (istZweite) {
+    if (!istZweite && Math.random() < this.stufe.doppelWurf) {
+      this.doppelFolgt = true;
+      this.timer = C.boss.doppelAbstand;
+    } else {
+      this.timer = Spiel.zufall(this.stufe.wurfAbstand[0], this.stufe.wurfAbstand[1]);
+    }
+    const sturm = Math.random() < this.stufe.sturmAnteil;  // ab Stufe 4 manchmal Sturmwolken
+    return new Spiel.Wolke(this.level, this.level.boss.traeger, this.level.wurfX,
+                           this.stufe.wolkenTempo, this.stufe.leiterChance, sturm);
   };
 
   /** Lässt Graf Gewitter eine Weile nicht werfen (z. B. nach einem Treffer). */
   B.pausiere = function (sekunden) {
     this.timer = sekunden;
     this.ausholen = 0;
+    this.doppelFolgt = false;
   };
 
   /** Wer Graf Gewitter berührt, verliert ebenfalls ein Leben. */
