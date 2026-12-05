@@ -769,7 +769,7 @@
       sternPfad(ctx, 3, 1.3, 5); ctx.fill();
       ctx.restore();
     }
-    umrandeterText(ctx, 'Autsch!', Spiel.begrenze(mx, 35, C.breite - 35), my - 30, 'bold 14px sans-serif', 1);
+    umrandeterText(ctx, g.trefferGrund === 'zeit' ? 'Zeit um!' : 'Autsch!', Spiel.begrenze(mx, 35, C.breite - 35), my - 30, 'bold 14px sans-serif', 1);
   }
 
   /* ================= Texte ================= */

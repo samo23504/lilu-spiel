@@ -80,6 +80,9 @@
   }
   function aktualisiereHud() {
     const g = Spiel.game;
+    // Countdown: ab 10 Sekunden rot und pulsierend
+    setzeHud('hud-zeit', String(Math.ceil(g.zeitRest)));
+    el('hud-zeit').classList.toggle('knapp', g.zeitRest <= 10);
     setzeHud('hud-stufe', String(g.stufeIndex + 1));
     setzeHud('hud-punkte', String(g.punkte));
     setzeHud('hud-eis', g.eisGesammelt() + '/' + C.eis.anzahl);

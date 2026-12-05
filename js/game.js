@@ -53,6 +53,9 @@
     eis: null,        // die EINE gerade sichtbare Eiswaffel ({x, y, traeger, alter}) oder null
     eisZahl: 0,       // so viele Eiswaffeln sind in dieser Stufe schon gesammelt
     zielFrei: false,  // Sternenlicht freigeschaltet (alle Eiswaffeln gesammelt)?
+    zeitRest: 0,      // Countdown: so viele Sekunden bleiben noch in dieser Stufe
+    trefferGrund: null, // 'treffer' oder 'zeit' (Zeit abgelaufen)
+    letzteRestzeit: 0,  // übrige Sekunden beim letzten Erreichen des Ziels
     hinweisZeit: 0,   // damit der Hinweis "Erst Eis sammeln" nicht dauernd erscheint
 
     /** Neues Spiel: das EINZIGE, was mit vollen 3 Leben und 0 Punkten beginnt. */
@@ -123,6 +126,8 @@
       this.zielFrei = false;
       this.hinweisZeit = 0;
       this.zeit = 0;
+      this.zeitRest = this.modusDaten().zeitLimit;
+      this.trefferGrund = null;
       this.zustand = 'spielen';
       this.eis = this.neueEiswaffel();
     },
@@ -197,6 +202,9 @@
           if (this.leben <= 0) {
             this.zustand = 'gameover';
             if (Spiel.beiGameOver) Spiel.beiGameOver();
+          } else if (this.trefferGrund === 'zeit') {
+            // Zeit abgelaufen: ganze Stufe von vorn (Eiswaffeln wieder 0, Punkte wie zu Stufenbeginn)
+            this.stufeNeuStarten();
           } else this.neustartNachTreffer();
         }
         return;
@@ -222,6 +230,12 @@
       this.pruefeSprungPunkte();
       this.pruefeTreffer();
       this.pruefeZiel();
+
+      // Countdown (läuft nur im Spiel; Menüs halten ihn an)
+      if (this.zustand === 'spielen') {
+        this.zeitRest = Math.max(0, this.zeitRest - dt);
+        if (this.zeitRest <= 0) this.verliereLeben('zeit');
+      }
     },
 
     /* Über eine Wolke gesprungen? -> Punkte (pro Wolke und Sprung nur einmal) */
@@ -319,7 +333,8 @@
 
     /* Treffer: 1 Leben weg, Spiel friert für die Treffer-Animation ein.
        Danach geht es in update() mit Neustart oder Game Over weiter. */
-    verliereLeben: function () {
+    verliereLeben: function (grund) {
+      this.trefferGrund = grund || 'treffer';
       this.leben = Math.max(0, this.leben - 1);
       // Sofort speichern, damit Hauptmenü/Neuladen die Leben nicht wieder auffüllt.
       // Letztes Leben weg -> Spielstand löschen (auch wenn das Menü vor "Game Over" geöffnet wird).
@@ -353,7 +368,9 @@
           return;
         }
         const p = C.punkte;
-        this.letzterBonus = Math.max(0, p.zeitBonusStart - Math.floor(this.zeit) * p.zeitBonusProSekunde);
+        // Bonus für jede übrige Sekunde des Countdowns
+        this.letzteRestzeit = Math.floor(this.zeitRest);
+        this.letzterBonus = this.letzteRestzeit * p.restSekunde;
         this.gibPunkte(p.stufeGeschafft + this.letzterBonus, sp.x, sp.y - 30);
         this.zustand = this.istLetzteStufe() ? 'gewonnen' : 'geschafft';
         // Geschafft: es geht an der nächsten Stufe weiter (mit allen Punkten bis jetzt).

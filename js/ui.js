@@ -73,7 +73,7 @@
     geschafft: function () {
       const g = game();
       return '<h2>' + (g.stufeIndex + 1) + '. Stufe geschafft!</h2>' +
-        '<p>Zeitbonus: ' + g.letzterBonus + '</p>' +
+        '<p>Restzeit-Bonus: ' + g.letzterBonus + ' (' + g.letzteRestzeit + ' s übrig)</p>' +
         '<p>Punkte: ' + g.punkte + '</p>' +
         knopf('weiter', 'Weiter zu Stufe ' + (g.stufeIndex + 2));
     },

@@ -85,8 +85,7 @@ Spiel.CONFIG = {
     sternGesammelt: 200,
     wolkeMitStern: 300,      // Wolke mit Stern-Kraft aufgelöst
     stufeGeschafft: 1000,
-    zeitBonusStart: 3000,    // Zeitbonus beim Start der Stufe ...
-    zeitBonusProSekunde: 50, // ... der pro Sekunde kleiner wird
+    restSekunde: 100,        // Bonus pro übriger Sekunde des Countdowns beim Erreichen des Sternenlichts
     eisWaffel: 150,          // pro eingesammelter Eiswaffel
     eisBonusStart: 1500,     // Eis-Zeitbonus, wenn alle 3 Eiswaffeln gesammelt sind ...
     eisBonusProSekunde: 30,  // ... wird pro Sekunde seit Stufenbeginn kleiner (nach 50 s = 0)
