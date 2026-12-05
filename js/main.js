@@ -126,6 +126,8 @@
       }
     }
     Spiel.ui.pruefeSpielzustand();
+    // Schwer-Modus: auch der Seitenhintergrund wird rot (siehe style.css)
+    document.body.classList.toggle('schwer', Spiel.game.modusDaten().look === 'lava');
 
     ctx.setTransform(skalierung, 0, 0, skalierung, 0, 0);
     Spiel.zeichne(ctx, Spiel.game);

@@ -27,16 +27,19 @@
   Spiel.zeichne = function (ctx, g) {
     // Deko (funkelnde Sterne, ziehende Wolken) läuft auch im Menü weiter -> echte Uhrzeit
     const deko = performance.now() / 1000;
-    kopiereZwischenbild(ctx, himmelBild(ctx));
-    zeichneMond(ctx, g.level);
-    zeichneHimmelsDeko(ctx, deko);
+    const lava = g.modusDaten().look === 'lava';   // Schwer-Modus: bedrohlicher Look
+    kopiereZwischenbild(ctx, himmelBild(ctx, lava));
+    zeichneMond(ctx, g.level, lava);
+    zeichneHimmelsDeko(ctx, deko, lava);
+    if (lava) zeichneLava(ctx, deko);
     kopiereZwischenbild(ctx, levelBild(ctx, g.level));
+    if (lava) zeichneFunken(ctx, deko);
 
     zeichneZiel(ctx, g, deko);
     zeichneEis(ctx, g);
-    zeichneBoss(ctx, g.boss);
+    zeichneBoss(ctx, g.boss, lava);
     if (g.stern) zeichneStern(ctx, g.stern, g.animZeit);
-    for (const w of g.wolken) zeichneWolke(ctx, w, g.animZeit);
+    for (const w of g.wolken) zeichneWolke(ctx, w, g.animZeit, lava);
     zeichneEffekte(ctx, g.effekte);
     if (g.zustand === 'getroffen') zeichneTreffer(ctx, g);
     else zeichneSpieler(ctx, g.spieler, g.animZeit);
@@ -67,13 +70,13 @@
     ctx.restore();
   }
 
-  const himmelCache = { bild: null, b: 0, h: 0 };
-  function himmelBild(ctx) {
+  const himmelCache = { bild: null, b: 0, h: 0, lava: false };
+  function himmelBild(ctx, lava) {
     const b = ctx.canvas.width, h = ctx.canvas.height;
-    if (himmelCache.bild && himmelCache.b === b && himmelCache.h === h) return himmelCache.bild;
+    if (himmelCache.bild && himmelCache.b === b && himmelCache.h === h && himmelCache.lava === lava) return himmelCache.bild;
     const z = neuesZwischenbild(ctx);
-    maleHimmel(z.k);
-    himmelCache.bild = z.canvas; himmelCache.b = b; himmelCache.h = h;
+    if (lava) maleLavaHimmel(z.k); else maleHimmel(z.k);
+    himmelCache.bild = z.canvas; himmelCache.b = b; himmelCache.h = h; himmelCache.lava = lava;
     return z.canvas;
   }
 
@@ -113,6 +116,24 @@
     maleHuegel(k, 438, 12, 0.033, 'rgba(110, 70, 135, 0.5)');
   }
 
+  // Schwer-Modus: dunkelroter bis violetter Himmel, glühender Horizont, dunkle Hügel
+  function maleLavaHimmel(k) {
+    const verlauf = k.createLinearGradient(0, 0, 0, C.hoehe);
+    verlauf.addColorStop(0, '#16081f');
+    verlauf.addColorStop(0.35, '#3a1035');
+    verlauf.addColorStop(0.7, '#7a1a30');
+    verlauf.addColorStop(1, '#c2402a');
+    k.fillStyle = verlauf;
+    k.fillRect(0, 0, C.breite, C.hoehe);
+    const glut = k.createRadialGradient(C.breite / 2, C.hoehe + 20, 10, C.breite / 2, C.hoehe + 20, 260);
+    glut.addColorStop(0, 'rgba(255, 120, 40, 0.55)');
+    glut.addColorStop(1, 'rgba(255, 120, 40, 0)');
+    k.fillStyle = glut;
+    k.fillRect(0, 0, C.breite, C.hoehe);
+    maleHuegel(k, 405, 18, 0.025, 'rgba(60, 15, 40, 0.6)');
+    maleHuegel(k, 432, 13, 0.037, 'rgba(35, 8, 25, 0.75)');
+  }
+
   function maleHuegel(k, hoehe, welle, dichte, farbe) {
     k.fillStyle = farbe;
     k.beginPath();
@@ -143,28 +164,30 @@
   ];
 
   // Mond mit sanftem Schein – immer auf der Seite gegenüber von Graf Gewitter
-  function zeichneMond(ctx, level) {
+  // (im Schwer-Modus ein unheimlicher roter Mond)
+  function zeichneMond(ctx, level, lava) {
     const mx = level.boss.x < C.breite / 2 ? 326 : 36, my = 30;
     const schein = ctx.createRadialGradient(mx, my, 8, mx, my, 34);
-    schein.addColorStop(0, 'rgba(255, 240, 210, 0.35)');
-    schein.addColorStop(1, 'rgba(255, 240, 210, 0)');
+    schein.addColorStop(0, lava ? 'rgba(255, 80, 60, 0.4)' : 'rgba(255, 240, 210, 0.35)');
+    schein.addColorStop(1, lava ? 'rgba(255, 80, 60, 0)' : 'rgba(255, 240, 210, 0)');
     ctx.fillStyle = schein;
     ctx.beginPath(); ctx.arc(mx, my, 34, 0, PI2); ctx.fill();
-    ctx.fillStyle = '#fbefd6';
+    ctx.fillStyle = lava ? '#ff8a6a' : '#fbefd6';
     ctx.beginPath(); ctx.arc(mx, my, 12, 0, PI2); ctx.fill();
     ctx.fillStyle = 'rgba(220, 200, 180, 0.5)';
     ctx.beginPath(); ctx.arc(mx - 4, my - 3, 2.5, 0, PI2); ctx.arc(mx + 4, my + 4, 1.8, 0, PI2); ctx.fill();
   }
 
-  function zeichneHimmelsDeko(ctx, t) {
-    // Funkelnde Sterne
-    for (const s of HIMMELSSTERNE) {
+  function zeichneHimmelsDeko(ctx, t, lava) {
+    // Funkelnde Sterne (im Schwer-Modus nur wenige, rötlich)
+    for (let i = 0; i < HIMMELSSTERNE.length; i += lava ? 3 : 1) {
+      const s = HIMMELSSTERNE[i];
       const a = 0.35 + 0.45 * Math.sin(t * s.tempo + s.phase);
-      ctx.fillStyle = 'rgba(255, 250, 235, ' + a.toFixed(2) + ')';
+      ctx.fillStyle = (lava ? 'rgba(255, 190, 170, ' : 'rgba(255, 250, 235, ') + a.toFixed(2) + ')';
       ctx.fillRect(s.x, s.y, s.g, s.g);
     }
-    // Langsam ziehende, zarte Wölkchen
-    ctx.fillStyle = 'rgba(255, 215, 235, 0.16)';
+    // Langsam ziehende, zarte Wölkchen (Schwer: dunkle Rauchschwaden)
+    ctx.fillStyle = lava ? 'rgba(20, 5, 15, 0.35)' : 'rgba(255, 215, 235, 0.16)';
     for (const w of HIMMELSWOLKEN) {
       const x = ((w.x + t * w.tempo) % (C.breite + 140)) - 70;
       ctx.beginPath();
@@ -172,6 +195,61 @@
       ctx.ellipse(x - 14 * w.s, w.y + 2, 14 * w.s, 6 * w.s, 0, 0, PI2);
       ctx.ellipse(x + 10 * w.s, w.y - 5 * w.s, 15 * w.s, 8 * w.s, 0, 0, PI2);
       ctx.fill();
+    }
+  }
+
+  /* ================= Lava und Funken (nur Schwer, nur Deko) ================= */
+
+  const LAVA_OBEN = 454;   // Höhe der Lava-Oberfläche (liegt hinter der untersten Plattform)
+
+  function lavaHoehe(x, t) {
+    return LAVA_OBEN + Math.sin(x * 0.05 + t * 1.5) * 2 + Math.sin(x * 0.13 - t * 2.3) * 1.2;
+  }
+
+  // Glühende Lava mit welliger Oberfläche und blubbernden Blasen
+  function zeichneLava(ctx, t) {
+    // Rotes Glühen über der Lava
+    const glut = ctx.createLinearGradient(0, LAVA_OBEN - 40, 0, LAVA_OBEN);
+    glut.addColorStop(0, 'rgba(255, 90, 40, 0)');
+    glut.addColorStop(1, 'rgba(255, 90, 40, 0.35)');
+    ctx.fillStyle = glut;
+    ctx.fillRect(0, LAVA_OBEN - 40, C.breite, 40);
+
+    const fuellung = ctx.createLinearGradient(0, LAVA_OBEN - 3, 0, C.hoehe);
+    fuellung.addColorStop(0, '#ffc04a');
+    fuellung.addColorStop(0.3, '#ff6a1f');
+    fuellung.addColorStop(1, '#a81c18');
+    ctx.fillStyle = fuellung;
+    ctx.beginPath();
+    ctx.moveTo(0, C.hoehe);
+    for (let x = 0; x <= C.breite; x += 6) ctx.lineTo(x, lavaHoehe(x, t));
+    ctx.lineTo(C.breite, C.hoehe);
+    ctx.closePath();
+    ctx.fill();
+
+    // Blasen steigen auf, werden größer und platzen
+    for (let i = 0; i < 7; i++) {
+      const dauer = 1.6 + (i % 3) * 0.5;
+      const p = ((t + i * 0.73) / dauer) % 1;
+      const x = (i * 53 + 20) % C.breite;
+      const y = lavaHoehe(x, t) + 4 - p * 6;
+      ctx.strokeStyle = 'rgba(255, 230, 150, ' + (1 - p).toFixed(2) + ')';
+      ctx.fillStyle = 'rgba(255, 140, 50, ' + (0.8 * (1 - p)).toFixed(2) + ')';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.arc(x, y, 1 + p * 2.5, 0, PI2); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  // Aufsteigende Glut-Funken: feste Anzahl, Position nur aus der Zeit berechnet
+  function zeichneFunken(ctx, t) {
+    for (let i = 0; i < 26; i++) {
+      const tempo = 16 + (i * 7) % 22;
+      const weg = (t * tempo + i * 97) % 300;          // so weit ist der Funke schon gestiegen
+      const x = (i * 41 + 13) % C.breite + Math.sin(t * 1.3 + i) * 8;
+      const y = LAVA_OBEN + 6 - weg;
+      const a = (1 - weg / 300) * 0.9;
+      ctx.fillStyle = 'hsla(' + (18 + (i % 4) * 8) + ', 100%, 62%, ' + a.toFixed(2) + ')';
+      ctx.fillRect(x, y, 1.6, 1.6);
     }
   }
 
@@ -350,18 +428,20 @@
 
   /* ================= Graf Gewitter ================= */
 
-  function zeichneBoss(ctx, b) {
+  // lava = Schwer-Modus: dunkler, rote Augen, blitzt auch zwischendurch
+  function zeichneBoss(ctx, b, lava) {
     const wuetend = b.ausholen > 0;
     const zittern = wuetend ? Math.sin(b.zeit * 60) * 1.8 : 0;
     const schweben = wuetend ? 0 : Math.sin(b.zeit * 2) * 1.5;
     const blick = Math.sign(b.level.wurfX - b.x) || 1;   // schaut dorthin, wo er wirft
+    const zwischendurch = lava && (b.zeit % 2.3) < 0.18;  // gelegentliche Blitze
 
     ctx.save();
     ctx.translate(b.x + zittern, b.y - 19 + schweben);
 
-    // Blitze beim Ausholen
-    if (wuetend && Math.floor(b.zeit * 18) % 2 === 0) {
-      ctx.strokeStyle = '#fff27a'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    // Blitze beim Ausholen (Schwer: auch zwischendurch, rot-orange)
+    if ((wuetend || zwischendurch) && Math.floor(b.zeit * 18) % 2 === 0) {
+      ctx.strokeStyle = lava ? '#ff7a4a' : '#fff27a'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
       for (const s of [-1, 1]) {
         ctx.beginPath();
         ctx.moveTo(s * 20, 4); ctx.lineTo(s * 25, 11); ctx.lineTo(s * 21, 12); ctx.lineTo(s * 27, 21);
@@ -377,18 +457,25 @@
       for (const k of kreise) { ctx.moveTo(k[0] + k[2] * f, k[1] + dy); ctx.arc(k[0], k[1] + dy, k[2] * f, 0, PI2); }
       ctx.fill();
     };
-    male('#3b355e', 2, 1);
-    male(wuetend ? '#4c4574' : '#5d5788', 0, 1);
-    ctx.fillStyle = 'rgba(160, 150, 210, 0.45)';
+    if (lava) {
+      // Rotes Glühen hinter ihm
+      const glut = ctx.createRadialGradient(0, 2, 8, 0, 2, 34);
+      glut.addColorStop(0, 'rgba(255, 70, 50, 0.4)'); glut.addColorStop(1, 'rgba(255, 70, 50, 0)');
+      ctx.fillStyle = glut;
+      ctx.beginPath(); ctx.arc(0, 2, 34, 0, PI2); ctx.fill();
+    }
+    male(lava ? '#24152c' : '#3b355e', 2, 1);
+    male(lava ? (wuetend ? '#3a2240' : '#4a2e4e') : (wuetend ? '#4c4574' : '#5d5788'), 0, 1);
+    ctx.fillStyle = lava ? 'rgba(220, 110, 130, 0.35)' : 'rgba(160, 150, 210, 0.45)';
     ctx.beginPath(); ctx.arc(-5, -10, 6, 0, PI2); ctx.arc(-15, -1, 4, 0, PI2); ctx.fill();
 
     // Gesicht (gespiegelt je nach Blickrichtung)
     ctx.save();
     ctx.scale(blick, 1);
-    // Augen
-    ctx.fillStyle = wuetend ? '#fff6b0' : '#ffffff';
+    // Augen (Schwer: glühend rot)
+    ctx.fillStyle = lava ? '#ffd0c0' : (wuetend ? '#fff6b0' : '#ffffff');
     ctx.beginPath(); ctx.ellipse(-5, 0, 3.2, 3.8, 0, 0, PI2); ctx.ellipse(6, 0, 3.2, 3.8, 0, 0, PI2); ctx.fill();
-    ctx.fillStyle = '#231c3a';
+    ctx.fillStyle = lava ? '#e0142d' : '#231c3a';
     ctx.beginPath(); ctx.arc(-4, 0.8, 1.6, 0, PI2); ctx.arc(7, 0.8, 1.6, 0, PI2); ctx.fill();
     // Grimmige Augenbrauen
     ctx.strokeStyle = '#231c3a'; ctx.lineWidth = 2; ctx.lineCap = 'round';
@@ -430,11 +517,18 @@
 
   // Graue Kugelwolke: die Beulen drehen sich beim Rollen, das grummelige
   // Gesicht bleibt aufrecht. Sturmwolken sind lila und knistern gelb.
-  function zeichneWolke(ctx, w, zeit) {
+  // lava = Schwer-Modus: Rotstich, rotes Glühen, rote Blitze
+  function zeichneWolke(ctx, w, zeit, lava) {
     const r = w.r;
     ctx.save();
     ctx.translate(w.x, w.y);
-    ctx.fillStyle = w.sturm ? '#6e4c98' : '#625e83';
+    if (lava) {
+      const glut = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.7);
+      glut.addColorStop(0, 'rgba(255, 70, 50, 0.45)'); glut.addColorStop(1, 'rgba(255, 70, 50, 0)');
+      ctx.fillStyle = glut;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.7, 0, PI2); ctx.fill();
+      ctx.fillStyle = w.sturm ? '#8a2f62' : '#7a4558';
+    } else ctx.fillStyle = w.sturm ? '#6e4c98' : '#625e83';
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.78, 0, PI2);
     for (let i = 0; i < 6; i++) {
@@ -448,7 +542,7 @@
     ctx.beginPath(); ctx.arc(-2.5, -3.5, 3, 0, PI2); ctx.fill();
 
     if (w.sturm && Math.floor(zeit * 10) % 2 === 0) {
-      ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 1.3; ctx.lineJoin = 'round';
+      ctx.strokeStyle = lava ? '#ff3b2f' : '#ffe36b'; ctx.lineWidth = 1.3; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(1, r - 1); ctx.lineTo(-1, r + 3); ctx.lineTo(1.5, r + 3); ctx.lineTo(-0.5, r + 7); ctx.stroke();
     }
 
