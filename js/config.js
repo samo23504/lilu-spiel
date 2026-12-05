@@ -48,7 +48,12 @@ Spiel.CONFIG = {
 
   eis: {
     radius: 7,               // Einsammel-Bereich einer Eiswaffel
-    anzahl: 3,               // so viele pro Stufe (Positionen in levels.js)
+    anzahl: 3,               // so viele pro Stufe (immer nur EINE gleichzeitig sichtbar)
+    mindestEbenen: 2,        // erscheint mindestens so viele Plattformen von Lilu entfernt
+    abstandBoss: 70,         // so weit weg von Graf Gewitter (seitlich)
+    abstandWolke: 45,        // nicht so nah an einer Wolke auf derselben Plattform
+    randAbstand: 20,         // nicht ganz am Ende einer Plattform
+    popDauer: 0.5,           // Dauer der Aufplopp-Animation
   },
 
   stern: {

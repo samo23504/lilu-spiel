@@ -45,7 +45,8 @@
     stern: null,      // Stern auf dem Spielfeld (oder null)
     sternTimer: 0,    // Zeit, bis der nächste Stern erscheint
     effekte: [],      // kleine Ringe, z. B. wenn sich eine Wolke auflöst
-    eis: [],          // die 3 Eiswaffeln dieser Stufe ({x, y, gesammelt})
+    eis: null,        // die EINE gerade sichtbare Eiswaffel ({x, y, traeger, alter}) oder null
+    eisZahl: 0,       // so viele Eiswaffeln sind in dieser Stufe schon gesammelt
     zielFrei: false,  // Sternenlicht freigeschaltet (alle Eiswaffeln gesammelt)?
     hinweisZeit: 0,   // damit der Hinweis "Erst Eis sammeln" nicht dauernd erscheint
 
@@ -66,18 +67,62 @@
       this.effekte = [];
       this.stern = null;
       this.sternTimer = this.neueSternZeit();
-      const level = this.level;
-      this.eis = level.eis.map(function (e) {
-        return { x: e.x, y: Spiel.traegerY(level.traeger[e.traeger], e.x) - 9, gesammelt: false };
-      });
+      this.eisZahl = 0;
       this.zielFrei = false;
       this.hinweisZeit = 0;
       this.zeit = 0;
       this.zustand = 'spielen';
+      this.eis = this.neueEiswaffel();
     },
 
     /** Wie viele Eiswaffeln sind schon gesammelt? */
-    eisGesammelt: function () { return this.eis.filter(function (e) { return e.gesammelt; }).length; },
+    eisGesammelt: function () { return this.eisZahl; },
+
+    /** Auf welcher Ebene (Trägernummer) ist Lilu gerade? Auch im Sprung oder auf einer Leiter. */
+    ebeneVonLilu: function () {
+      const sp = this.spieler;
+      if (sp.zustand === 'boden') return sp.traeger;
+      let beste = 0, besterAbstand = Infinity;
+      this.level.traeger.forEach(function (t, i) {
+        const x = Spiel.begrenze(sp.x, Math.min(t.x1, t.x2), Math.max(t.x1, t.x2));
+        const abstand = Math.abs(Spiel.traegerY(t, x) - sp.y);
+        if (abstand < besterAbstand) { beste = i; besterAbstand = abstand; }
+      });
+      return beste;
+    },
+
+    /* Sucht einen fairen, zufälligen Platz für die nächste Eiswaffel:
+       - mindestens 2 Ebenen von Lilu entfernt (also wirklich hoch UND runter)
+       - nicht auf der Zielplattform, nicht neben Graf Gewitter
+       - nicht dort, wo gerade eine Wolke auf derselben Plattform ist
+       - nicht ganz am Ende einer Plattform (dort fallen die Wolken herunter) */
+    neueEiswaffel: function () {
+      const e = C.eis, level = this.level, ebene = this.ebeneVonLilu();
+      const kandidaten = [];
+      level.traeger.forEach(function (t, i) {
+        if (i !== level.ziel.traeger && Math.abs(i - ebene) >= e.mindestEbenen) kandidaten.push(i);
+      });
+      if (kandidaten.length === 0) return null;   // kommt bei unseren Aufbauten nie vor
+
+      let bester = null;
+      for (let versuch = 0; versuch < 40; versuch++) {
+        const nr = kandidaten[Math.floor(Math.random() * kandidaten.length)];
+        const t = level.traeger[nr];
+        const x = Spiel.zufall(Math.min(t.x1, t.x2) + e.randAbstand, Math.max(t.x1, t.x2) - e.randAbstand);
+        const platz = { x: x, y: Spiel.traegerY(t, x) - 9, traeger: nr, alter: 0 };
+        bester = bester || platz;
+        if (nr === level.boss.traeger && Math.abs(x - this.boss.x) < e.abstandBoss) continue;
+        const wolkeNah = this.wolken.some(function (w) {
+          return w.traeger === nr && Math.abs(w.x - x) < e.abstandWolke;
+        });
+        if (wolkeNah) continue;
+        bester = platz;
+        break;
+      }
+      this.effekte.push({ x: bester.x, y: bester.y, t: 0, glitzer: true });
+      if (Spiel.beiEisErscheint) Spiel.beiEisErscheint();
+      return bester;
+    },
 
     istLetzteStufe: function () { return this.stufeIndex === C.stufen.length - 1; },
 
@@ -122,7 +167,7 @@
       this.wolken = this.wolken.filter(function (w) { return w.zustand !== 'weg'; });
 
       this.aktualisiereStern(dt);
-      this.pruefeEis();
+      this.pruefeEis(dt);
       this.pruefeSprungPunkte();
       this.pruefeTreffer();
       this.pruefeZiel();
@@ -163,18 +208,24 @@
       if (this.sternTimer <= 0) this.stern = new Spiel.Stern(this.level);
     },
 
-    /* Eiswaffeln einsammeln. Sind alle 3 da, wird das Sternenlicht frei
-       und es gibt einen Zeit-Bonus (je schneller, desto mehr). */
-    pruefeEis: function () {
-      const zone = this.spieler.trefferzone();
-      for (const e of this.eis) {
-        if (e.gesammelt) continue;
-        if (!kreisTrifftRechteck({ x: e.x, y: e.y, r: C.eis.radius }, zone)) continue;
-        e.gesammelt = true;
-        this.gibPunkte(C.punkte.eisWaffel, e.x, e.y - 12);
-        if (Spiel.beiEis) Spiel.beiEis();
+    /* Eiswaffel einsammeln -> die nächste erscheint woanders.
+       Sind alle 3 da, wird das Sternenlicht frei und es gibt einen
+       Zeit-Bonus (je schneller, desto mehr). */
+    pruefeEis: function (dt) {
+      const e = this.eis;
+      if (!e) return;
+      e.alter += dt;
+      if (!kreisTrifftRechteck({ x: e.x, y: e.y, r: C.eis.radius }, this.spieler.trefferzone())) return;
+
+      this.eisZahl += 1;
+      this.gibPunkte(C.punkte.eisWaffel, e.x, e.y - 12);
+      if (Spiel.beiEis) Spiel.beiEis();
+      if (this.eisZahl >= C.eis.anzahl) {
+        this.eis = null;
+        this.schalteZielFrei();
+      } else {
+        this.eis = this.neueEiswaffel();
       }
-      if (!this.zielFrei && this.eisGesammelt() === this.eis.length) this.schalteZielFrei();
     },
 
     schalteZielFrei: function () {
@@ -239,7 +290,7 @@
         if (!this.zielFrei) {
           // Gesperrt: kurzer Hinweis, wie viele Eiswaffeln noch fehlen
           if (this.hinweisZeit <= 0) {
-            const fehlen = this.eis.length - this.eisGesammelt();
+            const fehlen = C.eis.anzahl - this.eisZahl;
             this.zeigeText('Noch ' + fehlen + ' Eis sammeln!', ziel.x, sp.y - 34);
             this.hinweisZeit = 2;
           }
@@ -270,7 +321,7 @@
 
     aktualisiereEffekte: function (dt) {
       for (const e of this.effekte) e.t += dt;
-      this.effekte = this.effekte.filter(function (e) { return e.t < (e.gross ? 0.9 : 0.5); });
+      this.effekte = this.effekte.filter(function (e) { return e.t < (e.gross || e.glitzer ? 0.9 : 0.5); });
     },
   };
 })();

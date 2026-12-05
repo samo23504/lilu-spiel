@@ -10,8 +10,8 @@
    Eine Leiter steht bei x und verbindet Träger "unten" mit "oben"
    (Nummern = Position in der Träger-Liste).
 
-   "eis" = die 3 Eiswaffeln (x und Träger), die man sammeln muss,
-   bevor das Sternenlicht oben freigeschaltet wird.
+   Die Träger sind von unten (0) nach oben nummeriert, der letzte ist
+   die Zielplattform. Die Eiswaffeln werden zufällig platziert (game.js).
    ========================================================= */
 
 (function () {
@@ -46,8 +46,6 @@
       boss:  { x: 46, traeger: 4 },
       wurfX: 88,                     // hier setzt Graf Gewitter die Wolke ab
       ziel:  { x: 172, traeger: 5 }, // Position des Sternenlichts
-      // 3 Eiswaffeln: dort, wo Wolken herunterfallen, und oben bei Graf Gewitter
-      eis: [ { x: 330, traeger: 1 }, { x: 40, traeger: 2 }, { x: 250, traeger: 4 } ],
     },
 
     // Layout B: 6 Ebenen, engere Abstände. Graf Gewitter sitzt diesmal oben RECHTS.
@@ -78,7 +76,6 @@
       boss:  { x: 314, traeger: 5 },
       wurfX: 272,
       ziel:  { x: 130, traeger: 6 },
-      eis: [ { x: 70, traeger: 1 }, { x: 330, traeger: 3 }, { x: 40, traeger: 4 } ],
     },
 
     // Layout C: 6 steilere Ebenen, weniger Leitern, Start unten RECHTS.
@@ -109,7 +106,6 @@
       boss:  { x: 46, traeger: 5 },
       wurfX: 88,
       ziel:  { x: 215, traeger: 6 },
-      eis: [ { x: 30, traeger: 1 }, { x: 300, traeger: 3 }, { x: 200, traeger: 5 } ],
     },
   };
 

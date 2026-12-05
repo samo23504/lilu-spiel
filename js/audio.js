@@ -52,6 +52,11 @@
       ton(880, 0, 0.08, 'square', 0.08);
       ton(1320, 0.07, 0.12, 'square', 0.08);
     },
+    // Neue Eiswaffel erscheint: kurzes "Plopp" nach oben
+    eisErscheint: function () {
+      ton(600, 0, 0.06, 'triangle', 0.12);
+      ton(1200, 0.04, 0.1, 'sine', 0.08);
+    },
     // Sternenlicht frei: kleine aufsteigende Tonfolge mit Glitzer
     zielFrei: function () {
       [523, 659, 784, 1047].forEach(function (f, i) { ton(f, i * 0.09, 0.25, 'triangle', 0.16); });
@@ -61,5 +66,6 @@
 
   // Verbindung zur Spiellogik (game.js ruft diese Haken auf)
   Spiel.beiEis = Spiel.sound.eis;
+  Spiel.beiEisErscheint = Spiel.sound.eisErscheint;
   Spiel.beiZielFrei = Spiel.sound.zielFrei;
 })();

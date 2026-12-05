@@ -23,6 +23,7 @@
     if (g.zustand === 'getroffen') zeichneTreffer(ctx, g);
     else zeichneSpieler(ctx, g.spieler, g.animZeit);
     zeichneTexte(ctx, g.texte);
+    zeichneEisPfeil(ctx, g);
     if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g);
     if (g.zustand === 'spielen' && g.zeit < 1.6) zeichneBanner(ctx, g);
     if (g.zustand === 'geschafft') zeichneMeldung(ctx, (g.stufeIndex + 1) + '. Stufe geschafft!', 'Zeitbonus: ' + g.letzterBonus, g);
@@ -60,6 +61,17 @@
   // Wolke löst sich auf: wachsender, verblassender Ring
   function zeichneEffekte(ctx, effekte) {
     for (const e of effekte) {
+      if (e.glitzer) {
+        // Eiswaffel erscheint: 8 Glitzerfunken fliegen nach außen
+        const p = e.t / 0.9;
+        for (let i = 0; i < 8; i++) {
+          const w = i * Math.PI / 4 + p;
+          const r = 6 + p * 22;
+          ctx.fillStyle = 'hsla(' + (i * 45) + ', 100%, 85%, ' + (1 - p) + ')';
+          ctx.fillRect(e.x + Math.cos(w) * r - 1.5, e.y + Math.sin(w) * r - 1.5, 3, 3);
+        }
+        continue;
+      }
       // "gross" = Sternenlicht wird freigeschaltet: größerer, goldener Ring
       const p = e.t / (e.gross ? 0.9 : 0.5);
       ctx.strokeStyle = e.gross ? 'rgba(255, 230, 120, ' + (1 - p) + ')' : 'rgba(255, 255, 255, ' + (1 - p) + ')';
@@ -123,18 +135,57 @@
     ctx.beginPath(); ctx.arc(z.x, y, 9, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Platzhalter-Eiswaffel: Waffel-Dreieck mit rosa Kugel, wippt leicht
+  /* Platzhalter-Eiswaffel: Waffel-Dreieck mit rosa Kugel, wippt leicht.
+     Beim Erscheinen ploppt sie auf (wird kurz größer als normal, dann normal). */
   function zeichneEis(ctx, g) {
-    g.eis.forEach(function (e, i) {
-      if (e.gesammelt) return;
-      const y = e.y + Math.sin(g.animZeit * 3 + i) * 1.5;
-      ctx.fillStyle = '#e2a65c';
-      ctx.beginPath();
-      ctx.moveTo(e.x - 5, y - 1); ctx.lineTo(e.x + 5, y - 1); ctx.lineTo(e.x, y + 9);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffd1e6';
-      ctx.beginPath(); ctx.arc(e.x, y - 3, 5, 0, Math.PI * 2); ctx.fill();
-    });
+    const e = g.eis;
+    if (!e) return;
+    const p = Math.min(1, e.alter / C.eis.popDauer);
+    // "Überschwingen": 0 → 1,35 → 1
+    const groesse = p < 1 ? Math.sin(p * Math.PI * 0.75) * 1.35 + (p > 0.6 ? (p - 0.6) * 0.3 : 0) : 1;
+    const y = e.y + Math.sin(g.animZeit * 3) * 1.5;
+
+    ctx.save();
+    ctx.translate(e.x, y);
+    ctx.scale(groesse, groesse);
+    ctx.fillStyle = '#e2a65c';
+    ctx.beginPath();
+    ctx.moveTo(-5, -1); ctx.lineTo(5, -1); ctx.lineTo(0, 9);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd1e6';
+    ctx.beginPath(); ctx.arc(0, -3, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  /* Kleiner Pfeil am Spielfeldrand auf Lilus Höhe: zeigt, ob die Eiswaffel
+     über (▲) oder unter (▼) Lilu liegt – oder auf gleicher Höhe (◀ / ▶). */
+  function zeichneEisPfeil(ctx, g) {
+    const e = g.eis, sp = g.spieler;
+    if (!e || g.zustand !== 'spielen') return;
+    const dy = e.y - (sp.y - 10);
+    const rechts = e.x > C.breite / 2;
+    const x = rechts ? C.breite - 13 : 13;
+    const y = Spiel.begrenze(sp.y - 12, 24, C.hoehe - 16);
+    const wippen = Math.sin(g.animZeit * 6) * 2;
+
+    ctx.save();
+    ctx.translate(x, y);
+    // Hintergrund-Kreis
+    ctx.fillStyle = 'rgba(40, 25, 70, 0.55)';
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd1e6';
+    ctx.beginPath();
+    if (Math.abs(dy) < 30) {
+      // gleiche Ebene: Pfeil zur Seite
+      const r = rechts ? 1 : -1;
+      ctx.moveTo(r * (6 + wippen), 0); ctx.lineTo(-r * 3, -5); ctx.lineTo(-r * 3, 5);
+    } else if (dy < 0) {
+      ctx.moveTo(0, -6 - wippen); ctx.lineTo(-5, 3); ctx.lineTo(5, 3);     // ▲ darüber
+    } else {
+      ctx.moveTo(0, 6 + wippen); ctx.lineTo(-5, -3); ctx.lineTo(5, -3);    // ▼ darunter
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
   }
 
   function zeichneBoss(ctx, b) {
