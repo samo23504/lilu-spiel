@@ -23,12 +23,13 @@
   const game = function () { return Spiel.game; };
 
   /* ---------- Bildschirm-Vorlagen ---------- */
-  function knopf(aktion, text) {
-    return '<button class="menue-knopf" data-aktion="' + aktion + '">' + text + '</button>';
+  function knopf(aktion, text, modus) {
+    return '<button class="menue-knopf" data-aktion="' + aktion + '"' +
+      (modus ? ' data-modus="' + modus + '"' : '') + '>' + text + '</button>';
   }
 
   function rekordZeile() {
-    return '<p class="rekord">' + (neuerRekord ? '★ Neuer Rekord! ★' : 'Rekord: ' + Spiel.speicher.daten.highscore) + '</p>';
+    return '<p class="rekord">' + (neuerRekord ? '★ Neuer Rekord! ★' : 'Rekord (' + game().modusDaten().name + '): ' + Spiel.speicher.highscore(game().modus)) + '</p>';
   }
 
   const VORLAGEN = {
@@ -37,12 +38,22 @@
       return '<h1>Lilu und das<br>Sternenlicht</h1>' +
         '<p class="untertitel">Hol das Sternenlicht von Graf Gewitter zurück!</p>' +
         knopf('neuesSpiel', 'Neues Spiel') +
-        (sp.hatSpielstand()
-          ? knopf('weiterspielen', 'Weiterspielen (Stufe ' + (sp.daten.spielstand.stufe + 1) + ' · ' +
-                  '♥'.repeat(sp.daten.spielstand.leben) + ')')
-          : '') +
+        // Für jeden Modus mit gespeichertem Spiel ein eigener Weiterspielen-Knopf
+        Spiel.MODI.map(function (m) {
+          const st = sp.spielstand(m);
+          return st ? knopf('weiterspielen', 'Weiterspielen: ' + C.modi[m].name + ' (Stufe ' + (st.stufe + 1) + ' · ' +
+                            '♥'.repeat(st.leben) + ')', m) : '';
+        }).join('') +
         knopf('einstellungen', 'Einstellungen') +
-        '<p class="rekord">Rekord: ' + sp.daten.highscore + '</p>';
+        '<p class="rekord">Rekord ' + Spiel.MODI.map(function (m) { return C.modi[m].name + ': ' + sp.highscore(m); }).join(' · ') + '</p>';
+    },
+    modus: function () {
+      return '<h2>Wie schwer?</h2>' +
+        knopf('waehleModus', 'Mittel', 'mittel') +
+        '<p class="klein">Gemütlicher Einstieg, 5 Stufen</p>' +
+        knopf('waehleModus', 'Schwer', 'schwer') +
+        '<p class="klein">Schneller, mehr Sturmwolken – und es wird heiß!</p>' +
+        knopf('zurueckStart', 'Zurück');
     },
     pause: function () {
       return '<h2>Pause</h2>' +
@@ -87,12 +98,15 @@
 
   /* ---------- Was die Knöpfe tun ---------- */
   const AKTIONEN = {
-    neuesSpiel: function () { game().neuesSpiel(); schliessen(); },
-    weiterspielen: function () {
+    neuesSpiel: function () { zeige('modus'); },
+    waehleModus: function (k) { game().neuesSpiel(k.dataset.modus); schliessen(); },
+    zurueckStart: function () { zeige('start'); },
+    weiterspielen: function (k) {
       // Am Anfang der gespeicherten Stufe, mit genau den gespeicherten Leben und Punkten
-      const stand = Spiel.speicher.daten.spielstand;
+      const modus = k.dataset.modus;
+      const stand = Spiel.speicher.spielstand(modus);
       if (!stand) { zeigeStart(); return; }
-      game().fortsetzen(stand);
+      game().fortsetzen(modus, stand);
       schliessen();
     },
     einstellungen: function () { vorEinstellungen = aktuell; zeige('einstellungen'); },
@@ -107,7 +121,7 @@
     stufeNeu: function () { game().stufeNeuStarten(); schliessen(); },
     hauptmenue: function () { merkeRekord(); zeigeStart(); },
     weiter: function () { game().starteStufe(game().stufeIndex + 1); schliessen(); },
-    nochmal: function () { game().neuesSpiel(); schliessen(); },
+    nochmal: function () { game().neuesSpiel(game().modus); schliessen(); },
   };
 
   /* ---------- Öffnen / Schließen ---------- */
@@ -118,7 +132,7 @@
     ebene.className = 'menue-' + name;
 
     ebene.querySelectorAll('[data-aktion]').forEach(function (k) {
-      k.addEventListener('click', function () { AKTIONEN[k.dataset.aktion](); });
+      k.addEventListener('click', function () { AKTIONEN[k.dataset.aktion](k); });
     });
     ebene.querySelectorAll('[data-einstellung]').forEach(function (r) {
       r.addEventListener('input', function () {
@@ -146,7 +160,7 @@
   /** Highscore merken – aber nicht, wenn mit Debug-Tasten geschummelt wurde. */
   function merkeRekord() {
     const g = game();
-    if (g.aktiv && !g.geschummelt) Spiel.speicher.merkePunkte(g.punkte);
+    if (g.aktiv && !g.geschummelt) Spiel.speicher.merkePunkte(g.modus, g.punkte);
   }
 
   function zeigeStart() {
@@ -172,6 +186,7 @@
       if (aktuell === null) pausiere();
       else if (aktuell === 'pause') schliessen();
       else if (aktuell === 'einstellungen') AKTIONEN.zurueck();
+      else if (aktuell === 'modus') AKTIONEN.zurueckStart();
       return;
     }
     if (aktuell === null) return;
@@ -228,7 +243,7 @@
       } else if (g.zustand === 'gameover' || g.zustand === 'gewonnen') {
         merkeRekord();
         // Neuer Rekord = besser als vor diesem Spiel UND mindestens so gut wie der gespeicherte
-        neuerRekord = !g.geschummelt && g.punkte > g.rekordVorher && g.punkte >= Spiel.speicher.daten.highscore;
+        neuerRekord = !g.geschummelt && g.punkte > g.rekordVorher && g.punkte >= Spiel.speicher.highscore(g.modus);
         zeige(g.zustand);
       }
     },

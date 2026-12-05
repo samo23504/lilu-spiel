@@ -134,7 +134,7 @@
   if (Spiel.DEBUG) {
     window.addEventListener('keydown', function (e) {
       const n = parseInt(e.key, 10);
-      if (n >= 1 && n <= C.stufen.length && !Spiel.ui.offen()) {
+      if (n >= 1 && n <= Spiel.game.modusDaten().stufen.length && !Spiel.ui.offen()) {
         Spiel.game.geschummelt = true;   // übersprungene Stufen -> dieses Spiel wird nicht gespeichert
         Spiel.game.starteStufe(n - 1);
       }

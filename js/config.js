@@ -76,7 +76,6 @@ Spiel.CONFIG = {
   },
 
   boss: {
-    ersterWurf: 1.8,         // Sekunden bis zum ersten Wurf
     ausholZeit: 0.6,         // so lange grollt er, bevor die Wolke fliegt
     doppelAbstand: 0.45,     // Abstand der zweiten Wolke bei einem Doppelwurf
   },
@@ -93,23 +92,59 @@ Spiel.CONFIG = {
     eisBonusProSekunde: 30,  // ... wird pro Sekunde seit Stufenbeginn kleiner (nach 50 s = 0)
   },
 
-  /* Die 5 Stufen. Werte pro Stufe:
-     layout       welcher Level-Aufbau (siehe levels.js)
-     wolkenTempo  Rollgeschwindigkeit der Wolken
-     wurfAbstand  [min, max] Sekunden zwischen zwei Würfen (plus 0,6 s Ausholen)
-     doppelWurf   Wahrscheinlichkeit (0..1), dass direkt eine zweite Wolke hinterherkommt
-     maxWolken    höchstens so viele Wolken gleichzeitig (damit es fair bleibt)
-     leiterChance Wahrscheinlichkeit (0..1), dass eine Wolke eine Leiter nimmt
-     sturmAnteil  Anteil hüpfender Sturmwolken (0..1)
-     sternAlle    [min, max] Sekunden bis ein Stern erscheint (größer = seltener) */
-  stufen: [
-    { name: 'Stufe 1', layout: 'A', wolkenTempo: 55, wurfAbstand: [1.6, 2.6], doppelWurf: 0,    maxWolken: 7,  leiterChance: 0.25, sturmAnteil: 0,    sternAlle: [10, 14] },
-    { name: 'Stufe 2', layout: 'A', wolkenTempo: 64, wurfAbstand: [1.4, 2.3], doppelWurf: 0.15, maxWolken: 8,  leiterChance: 0.35, sturmAnteil: 0,    sternAlle: [12, 17] },
-    { name: 'Stufe 3', layout: 'B', wolkenTempo: 72, wurfAbstand: [1.2, 2.0], doppelWurf: 0.25, maxWolken: 9,  leiterChance: 0.45, sturmAnteil: 0,    sternAlle: [15, 21] },
-    { name: 'Stufe 4', layout: 'B', wolkenTempo: 80, wurfAbstand: [1.0, 1.8], doppelWurf: 0.30, maxWolken: 10, leiterChance: 0.50, sturmAnteil: 0.30, sternAlle: [18, 25] },
-    { name: 'Stufe 5', layout: 'C', wolkenTempo: 90, wurfAbstand: [0.8, 1.5], doppelWurf: 0.40, maxWolken: 11, leiterChance: 0.55, sturmAnteil: 0.40, sternAlle: [25, 34] },
-  ],
+  /* Die beiden Schwierigkeitsstufen ("Modi"), jeder mit 5 eigenen Stufen.
+     Pro Modus:
+       name       wird im Menü angezeigt
+       zeitLimit  Sekunden Countdown pro Stufe
+       look       'abend' = Pastell-Abendhimmel, 'lava' = dunkelroter Himmel mit Lava
+       musik      grundTempo  Schläge pro Minute in Stufe 1
+                  proStufe    so viel schneller wird die Musik mit jeder Stufe
+                  eilFaktor   in den letzten 10 Sekunden zusätzlich so viel schneller (1.15 = +15 %)
+                  duester     true = Moll, harter Bass, treibender Takt
+     Werte pro Stufe:
+       layout       welcher Level-Aufbau (siehe levels.js)
+       wolkenTempo  Rollgeschwindigkeit der Wolken
+       ersterWurf   Sekunden bis Graf Gewitter zum ersten Mal ausholt (Wolke fliegt 0,6 s später)
+       wurfAbstand  [min, max] Sekunden zwischen zwei Würfen (plus 0,6 s Ausholen)
+       doppelWurf   Wahrscheinlichkeit (0..1), dass direkt eine zweite Wolke hinterherkommt
+       maxWolken    höchstens so viele Wolken gleichzeitig (damit es fair bleibt)
+       leiterChance Wahrscheinlichkeit (0..1), dass eine Wolke eine Leiter nimmt
+       sturmAnteil  Anteil hüpfender Sturmwolken (0..1)
+       sternAlle    [min, max] Sekunden bis ein Stern erscheint (größer = seltener) */
+  modi: {
+    mittel: {
+      name: 'Mittel',
+      zeitLimit: 45,
+      look: 'abend',
+      musik: { grundTempo: 138, proStufe: 4, eilFaktor: 1.15, duester: false },
+      stufen: [
+        { name: 'Stufe 1', layout: 'A', wolkenTempo: 55, ersterWurf: 1.8, wurfAbstand: [1.6, 2.6], doppelWurf: 0,    maxWolken: 7,  leiterChance: 0.25, sturmAnteil: 0,    sternAlle: [10, 14] },
+        { name: 'Stufe 2', layout: 'A', wolkenTempo: 64, ersterWurf: 1.8, wurfAbstand: [1.4, 2.3], doppelWurf: 0.15, maxWolken: 8,  leiterChance: 0.35, sturmAnteil: 0,    sternAlle: [12, 17] },
+        { name: 'Stufe 3', layout: 'B', wolkenTempo: 72, ersterWurf: 1.8, wurfAbstand: [1.2, 2.0], doppelWurf: 0.25, maxWolken: 9,  leiterChance: 0.45, sturmAnteil: 0,    sternAlle: [15, 21] },
+        { name: 'Stufe 4', layout: 'B', wolkenTempo: 80, ersterWurf: 1.8, wurfAbstand: [1.0, 1.8], doppelWurf: 0.30, maxWolken: 10, leiterChance: 0.50, sturmAnteil: 0.30, sternAlle: [18, 25] },
+        { name: 'Stufe 5', layout: 'C', wolkenTempo: 90, ersterWurf: 1.8, wurfAbstand: [0.8, 1.5], doppelWurf: 0.40, maxWolken: 11, leiterChance: 0.55, sturmAnteil: 0.40, sternAlle: [25, 34] },
+      ],
+    },
+    schwer: {
+      name: 'Schwer',
+      zeitLimit: 40,
+      look: 'lava',
+      musik: { grundTempo: 150, proStufe: 5, eilFaktor: 1.15, duester: true },
+      // Stufe 1 ist so schwer wie Mittel-Stufe 5 (mit mehr Sturmwolken), dann immer schwerer.
+      // Graf Gewitter wirft sofort nach dem Start.
+      stufen: [
+        { name: 'Stufe 1', layout: 'A', wolkenTempo: 90,  ersterWurf: 0.3, wurfAbstand: [0.80, 1.50], doppelWurf: 0.40, maxWolken: 11, leiterChance: 0.55, sturmAnteil: 0.50, sternAlle: [25, 34] },
+        { name: 'Stufe 2', layout: 'B', wolkenTempo: 96,  ersterWurf: 0.3, wurfAbstand: [0.75, 1.35], doppelWurf: 0.45, maxWolken: 12, leiterChance: 0.58, sturmAnteil: 0.55, sternAlle: [26, 35] },
+        { name: 'Stufe 3', layout: 'C', wolkenTempo: 102, ersterWurf: 0.3, wurfAbstand: [0.70, 1.25], doppelWurf: 0.50, maxWolken: 12, leiterChance: 0.60, sturmAnteil: 0.60, sternAlle: [27, 36] },
+        { name: 'Stufe 4', layout: 'B', wolkenTempo: 108, ersterWurf: 0.3, wurfAbstand: [0.65, 1.15], doppelWurf: 0.55, maxWolken: 13, leiterChance: 0.62, sturmAnteil: 0.65, sternAlle: [28, 37] },
+        { name: 'Stufe 5', layout: 'C', wolkenTempo: 115, ersterWurf: 0.3, wurfAbstand: [0.60, 1.05], doppelWurf: 0.60, maxWolken: 14, leiterChance: 0.65, sturmAnteil: 0.70, sternAlle: [30, 40] },
+      ],
+    },
+  },
 };
+
+// Die Namen der Modi in fester Reihenfolge (für Menüs und Speicher)
+Spiel.MODI = ['mittel', 'schwer'];
 
 // Mit "?debug" hinter der Adresse werden Trefferzonen angezeigt
 Spiel.DEBUG = /[?&]debug/.test(location.search);

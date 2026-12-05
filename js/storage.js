@@ -1,6 +1,7 @@
 /* =========================================================
-   storage.js – Speichert Spielstand, Highscore und Einstellungen
-   im Browser (localStorage).
+   storage.js – Speichert Spielstände, Highscores und Einstellungen
+   im Browser (localStorage). Mittel und Schwer haben jeweils
+   einen eigenen Spielstand und einen eigenen Highscore.
 
    WICHTIG: Speichern darf das Spiel nie abstürzen lassen.
    Jeder Zugriff steckt deshalb in try/catch. Klappt etwas nicht
@@ -13,14 +14,20 @@
 
   const SCHLUESSEL = 'lilu-sternenlicht-v1';
 
+  function proModus(wert) {
+    const o = {};
+    Spiel.MODI.forEach(function (m) { o[m] = wert; });
+    return o;
+  }
+
   function standard() {
     return {
-      // Laufendes Spiel zum Weiterspielen, oder null (kein Spiel / nach Game Over)
+      // Laufendes Spiel pro Modus zum Weiterspielen, oder null (kein Spiel / nach Game Over)
       //   stufe  = Stufe, an deren Anfang es weitergeht (0 = Stufe 1)
       //   leben  = aktuelle Leben
       //   punkte = Punkte zu Beginn dieser Stufe
-      spielstand: null,
-      highscore: 0,
+      spielstaende: proModus(null),
+      highscores: proModus(0),
       einstellungen: {
         musikLautstaerke: 0.6, // 0..1
         effektLautstaerke: 0.8,
@@ -35,9 +42,9 @@
   }
 
   /** Prüft einen gespeicherten Spielstand; ungültig -> null (dann kein "Weiterspielen"). */
-  function bereinigeSpielstand(st) {
+  function bereinigeSpielstand(st, modus) {
     if (!st || typeof st !== 'object') return null;
-    const maxStufe = Spiel.CONFIG.stufen.length - 1;
+    const maxStufe = Spiel.CONFIG.modi[modus].stufen.length - 1;
     const leben = zahl(st.leben, 0, Spiel.CONFIG.spieler.startLeben, 0);
     if (leben < 1) return null;           // ohne Leben gibt es nichts weiterzuspielen
     return {
@@ -51,8 +58,16 @@
   function bereinige(roh) {
     const s = standard();
     if (!roh || typeof roh !== 'object') return s;
-    s.spielstand = bereinigeSpielstand(roh.spielstand);
-    s.highscore = Math.floor(zahl(roh.highscore, 0, 1e9, 0));
+    const staende = (roh.spielstaende && typeof roh.spielstaende === 'object') ? roh.spielstaende : {};
+    const scores = (roh.highscores && typeof roh.highscores === 'object') ? roh.highscores : {};
+    Spiel.MODI.forEach(function (m) {
+      s.spielstaende[m] = bereinigeSpielstand(staende[m], m);
+      s.highscores[m] = Math.floor(zahl(scores[m], 0, 1e9, 0));
+    });
+    // Alte Speicherdaten (vor den zwei Modi) gehören zu "Mittel"
+    if (roh.spielstand !== undefined && !s.spielstaende.mittel) s.spielstaende.mittel = bereinigeSpielstand(roh.spielstand, 'mittel');
+    if (roh.highscore !== undefined) s.highscores.mittel = Math.max(s.highscores.mittel, Math.floor(zahl(roh.highscore, 0, 1e9, 0)));
+
     const e = roh.einstellungen;
     if (e && typeof e === 'object') {
       s.einstellungen.musikLautstaerke = zahl(e.musikLautstaerke, 0, 1, s.einstellungen.musikLautstaerke);
@@ -82,28 +97,36 @@
     }
   }
 
+  function gueltig(modus) { return Spiel.MODI.indexOf(modus) >= 0; }
+
   Spiel.speicher = {
     /** Aktuelle Daten (nur lesen; ändern über die Funktionen unten). */
     get daten() { return daten; },
 
-    /** Gibt es ein laufendes Spiel zum Weiterspielen? */
-    hatSpielstand: function () { return daten.spielstand !== null; },
+    /** Gespeicherter Spielstand eines Modus ({stufe, leben, punkte}) oder null. */
+    spielstand: function (modus) { return gueltig(modus) ? daten.spielstaende[modus] : null; },
 
-    /** Speichert das laufende Spiel ({stufe, leben, punkte}). */
-    setzeSpielstand: function (stand) {
-      daten.spielstand = bereinigeSpielstand(stand);
+    /** Highscore eines Modus. */
+    highscore: function (modus) { return gueltig(modus) ? daten.highscores[modus] : 0; },
+
+    /** Speichert das laufende Spiel eines Modus. */
+    setzeSpielstand: function (modus, stand) {
+      if (!gueltig(modus)) return;
+      daten.spielstaende[modus] = bereinigeSpielstand(stand, modus);
       speichern();
     },
 
-    /** Löscht das laufende Spiel (nach Game Over oder Gewinn). */
-    loescheSpielstand: function () {
-      daten.spielstand = null;
+    /** Löscht das laufende Spiel eines Modus (nach Game Over oder Gewinn). */
+    loescheSpielstand: function (modus) {
+      if (!gueltig(modus)) return;
+      daten.spielstaende[modus] = null;
       speichern();
     },
 
     /** Neue Punktzahl melden. Gibt true zurück, wenn es ein neuer Rekord ist. */
-    merkePunkte: function (punkte) {
-      if (punkte > daten.highscore) { daten.highscore = punkte; speichern(); return true; }
+    merkePunkte: function (modus, punkte) {
+      if (!gueltig(modus)) return false;
+      if (punkte > daten.highscores[modus]) { daten.highscores[modus] = punkte; speichern(); return true; }
       return false;
     },
 

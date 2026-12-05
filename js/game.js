@@ -31,6 +31,7 @@
     zustand: 'spielen',
     punkte: 0,
     leben: 0,
+    modus: 'mittel',  // 'mittel' oder 'schwer' (siehe CONFIG.modi)
     stufeIndex: 0,
     stufe: null,
     level: null,
@@ -55,27 +56,29 @@
     hinweisZeit: 0,   // damit der Hinweis "Erst Eis sammeln" nicht dauernd erscheint
 
     /** Neues Spiel: das EINZIGE, was mit vollen 3 Leben und 0 Punkten beginnt. */
-    neuesSpiel: function () {
-      this.beginneSpiel(0, C.spieler.startLeben, 0);
+    neuesSpiel: function (modus) {
+      this.beginneSpiel(modus, 0, C.spieler.startLeben, 0);
     },
 
     /** "Weiterspielen": genau mit gespeicherter Stufe, Leben und Punkten. */
-    fortsetzen: function (stand) {
-      this.beginneSpiel(stand.stufe, stand.leben, stand.punkte);
+    fortsetzen: function (modus, stand) {
+      this.beginneSpiel(modus, stand.stufe, stand.leben, stand.punkte);
     },
 
-    beginneSpiel: function (stufe, leben, punkte) {
+    beginneSpiel: function (modus, stufe, leben, punkte) {
+      this.modus = C.modi[modus] ? modus : 'mittel';
       this.aktiv = true;
       this.geschummelt = false;
       this.punkte = punkte;
       this.leben = leben;
-      this.rekordVorher = Spiel.speicher ? Spiel.speicher.daten.highscore : 0;
+      this.rekordVorher = Spiel.speicher ? Spiel.speicher.highscore(this.modus) : 0;
       this.starteStufe(stufe);
     },
 
     /** Nur Kulisse hinter dem Startmenü: wird NICHT gespeichert. */
-    zeigeKulisse: function () {
+    zeigeKulisse: function (modus) {
       this.aktiv = false;
+      this.modus = C.modi[modus] ? modus : 'mittel';
       this.punkte = 0;
       this.leben = C.spieler.startLeben;
       this.starteStufe(0);
@@ -96,18 +99,18 @@
     darfSpeichern: function () { return this.aktiv && !this.geschummelt && !!Spiel.speicher; },
 
     speichereSpielstand: function (stufe, punkte) {
-      if (this.darfSpeichern()) Spiel.speicher.setzeSpielstand({ stufe: stufe, leben: this.leben, punkte: punkte });
+      if (this.darfSpeichern()) Spiel.speicher.setzeSpielstand(this.modus, { stufe: stufe, leben: this.leben, punkte: punkte });
     },
 
     loescheSpielstand: function () {
-      if (this.darfSpeichern()) Spiel.speicher.loescheSpielstand();
+      if (this.darfSpeichern()) Spiel.speicher.loescheSpielstand(this.modus);
     },
 
     starteStufe: function (index) {
       this.punkteBeiStufenstart = this.punkte;
       this.speichereSpielstand(index, this.punkte);
       this.stufeIndex = index;
-      this.stufe = C.stufen[index];
+      this.stufe = this.modusDaten().stufen[index];
       this.level = Spiel.baueLevel(this.stufe.layout);
       this.spieler = new Spiel.Spieler(this.level);
       this.boss = new Spiel.Boss(this.level, this.stufe);
@@ -173,7 +176,10 @@
       return bester;
     },
 
-    istLetzteStufe: function () { return this.stufeIndex === C.stufen.length - 1; },
+    /** Alle Einstellungen des aktuellen Modus (Stufen, Zeitlimit, Look, Musik). */
+    modusDaten: function () { return C.modi[this.modus]; },
+
+    istLetzteStufe: function () { return this.stufeIndex === this.modusDaten().stufen.length - 1; },
 
     neueSternZeit: function () { return Spiel.zufall(this.stufe.sternAlle[0], this.stufe.sternAlle[1]); },
 

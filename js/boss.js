@@ -15,7 +15,7 @@
     this.y = Spiel.traegerY(level.traeger[level.boss.traeger], level.boss.x); // Unterkante
     this.breite = 50;
     this.hoehe = 40;
-    this.timer = C.boss.ersterWurf;  // Zeit bis zum nächsten Ausholen
+    this.timer = stufe.ersterWurf;   // Zeit bis zum nächsten Ausholen (siehe config.js)
     this.ausholen = 0;               // > 0: grollt gerade
     this.doppelFolgt = false;        // true: gleich kommt die zweite Wolke eines Doppelwurfs
     this.zeit = 0;
