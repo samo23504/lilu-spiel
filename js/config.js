@@ -41,6 +41,15 @@ Spiel.CONFIG = {
     trefferFaktor: 0.6,      // Trefferkreis = 60 % der Grafik (Überspringen im Stand klappt so fair)
     fallSchwerkraft: 700,
     leiterTempoFaktor: 0.75, // auf Leitern etwas langsamer als beim Rollen
+    sturmHuepfHoehe: 26,     // Sturmwolken hüpfen so hoch (oben kann man drunter durch)
+    sturmHuepfDauer: 0.55,   // Dauer eines Hüpfers
+  },
+
+  stern: {
+    dauer: 6,                // Sekunden unverwundbar nach dem Einsammeln
+    warnZeit: 1,             // in der letzten Sekunde blinkt Lilu als Warnung
+    lebensdauer: 9,          // so lange liegt ein Stern herum, bevor er verschwindet
+    radius: 8,
   },
 
   boss: {
@@ -50,6 +59,8 @@ Spiel.CONFIG = {
 
   punkte: {
     wolkeUebersprungen: 100,
+    sternGesammelt: 200,
+    wolkeMitStern: 300,      // Wolke mit Stern-Kraft aufgelöst
     stufeGeschafft: 1000,
     zeitBonusStart: 3000,    // Zeitbonus beim Start der Stufe ...
     zeitBonusProSekunde: 50, // ... der pro Sekunde kleiner wird
@@ -60,8 +71,8 @@ Spiel.CONFIG = {
      wolkenTempo  Rollgeschwindigkeit der Wolken
      wurfAbstand  [min, max] Sekunden zwischen zwei Würfen
      leiterChance Wahrscheinlichkeit (0..1), dass eine Wolke eine Leiter nimmt
-     sturmAnteil  Anteil hüpfender Sturmwolken (0..1)        – ab Etappe 2
-     sternAlle    [min, max] Sekunden bis ein Stern erscheint – ab Etappe 2 */
+     sturmAnteil  Anteil hüpfender Sturmwolken (0..1)
+     sternAlle    [min, max] Sekunden bis ein Stern erscheint (größer = seltener) */
   stufen: [
     { name: 'Stufe 1', layout: 'A', wolkenTempo: 45, wurfAbstand: [3.5, 5.0], leiterChance: 0.15, sturmAnteil: 0,    sternAlle: [12, 16] },
     { name: 'Stufe 2', layout: 'A', wolkenTempo: 60, wurfAbstand: [3.0, 4.2], leiterChance: 0.35, sturmAnteil: 0,    sternAlle: [15, 20] },

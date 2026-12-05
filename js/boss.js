@@ -29,8 +29,9 @@
       this.ausholen -= dt;
       if (this.ausholen <= 0) {
         this.timer = Spiel.zufall(this.stufe.wurfAbstand[0], this.stufe.wurfAbstand[1]);
+        const sturm = Math.random() < this.stufe.sturmAnteil;  // ab Stufe 4 manchmal Sturmwolken
         return new Spiel.Wolke(this.level, this.level.boss.traeger, this.level.wurfX,
-                               this.stufe.wolkenTempo, this.stufe.leiterChance);
+                               this.stufe.wolkenTempo, this.stufe.leiterChance, sturm);
       }
       return null;
     }

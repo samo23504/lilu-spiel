@@ -24,6 +24,7 @@
     this.coyote = 0;           // Restzeit, in der ein Sprung noch erlaubt ist
     this.puffer = 0;           // gemerkter Sprungwunsch
     this.schutz = 0;           // Restzeit der Unverwundbarkeit nach Treffer
+    this.sternZeit = 0;        // Restzeit der Stern-Kraft
     this.sprungPunkte = new Set(); // Wolken, für die es in diesem Sprung schon Punkte gab
     this.laufZeit = 0;         // für Animationen
   };
@@ -46,6 +47,7 @@
   P.update = function (dt, ein, level) {
     const c = C.spieler;
     this.schutz = Math.max(0, this.schutz - dt);
+    this.sternZeit = Math.max(0, this.sternZeit - dt);
     this.puffer = Math.max(0, this.puffer - dt);
 
     /* ---------- Klettern ---------- */

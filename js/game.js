@@ -3,7 +3,8 @@
    Zustände:
      'spielen'   normales Spiel
      'getroffen' Treffer-Animation läuft, alles steht still
-     'geschafft' Sternenlicht erreicht
+     'geschafft' Sternenlicht erreicht -> weiter zur nächsten Stufe
+     'gewonnen'  Stufe 5 geschafft -> Gewinn-Bildschirm
      'gameover'  keine Leben mehr
    ========================================================= */
 
@@ -41,6 +42,9 @@
     animZeit: 0,      // läuft immer weiter (für Blinken usw.)
     letzterBonus: 0,
     trefferTimer: 0,  // Restzeit der Treffer-Animation
+    stern: null,      // Stern auf dem Spielfeld (oder null)
+    sternTimer: 0,    // Zeit, bis der nächste Stern erscheint
+    effekte: [],      // kleine Wölkchen, wenn sich eine Wolke auflöst
 
     neuesSpiel: function () {
       this.punkte = 0;
@@ -56,14 +60,22 @@
       this.boss = new Spiel.Boss(this.level, this.stufe);
       this.wolken = [];
       this.texte = [];
+      this.effekte = [];
+      this.stern = null;
+      this.sternTimer = this.neueSternZeit();
       this.zeit = 0;
       this.zustand = 'spielen';
     },
+
+    istLetzteStufe: function () { return this.stufeIndex === C.stufen.length - 1; },
+
+    neueSternZeit: function () { return Spiel.zufall(this.stufe.sternAlle[0], this.stufe.sternAlle[1]); },
 
     update: function (dt) {
       const ein = Spiel.eingabe;
       this.animZeit += dt;
       this.aktualisiereTexte(dt);
+      this.aktualisiereEffekte(dt);
 
       if (this.zustand === 'getroffen') {
         // Während der Animation zählen keine Tasten
@@ -79,8 +91,8 @@
       if (this.zustand !== 'spielen') {
         // Warten auf Bestätigung (Leertaste, Enter, Tippen)
         if (ein.nimmBestaetigung()) {
-          if (this.zustand === 'gameover') this.neuesSpiel();
-          else this.starteStufe(this.stufeIndex); // Etappe 2: hier geht es zur nächsten Stufe
+          if (this.zustand === 'geschafft') this.starteStufe(this.stufeIndex + 1);
+          else this.neuesSpiel();   // nach Game Over oder Gewinn von vorn
         }
         return;
       }
@@ -96,6 +108,7 @@
       for (const w of this.wolken) w.update(dt, this.level);
       this.wolken = this.wolken.filter(function (w) { return w.zustand !== 'weg'; });
 
+      this.aktualisiereStern(dt);
       this.pruefeSprungPunkte();
       this.pruefeTreffer();
       this.pruefeZiel();
@@ -115,11 +128,46 @@
       }
     },
 
+    /* Stern: erscheint nach Zufallszeit, verschwindet nach einer Weile,
+       beim Einsammeln bekommt Lilu die Stern-Kraft. */
+    aktualisiereStern: function (dt) {
+      const sp = this.spieler;
+      if (this.stern) {
+        if (!this.stern.update(dt)) {           // zu lange liegen geblieben
+          this.stern = null;
+          this.sternTimer = this.neueSternZeit();
+        } else if (kreisTrifftRechteck(this.stern.trefferkreis(), sp.trefferzone())) {
+          sp.sternZeit = C.stern.dauer;
+          this.gibPunkte(C.punkte.sternGesammelt, this.stern.x, this.stern.y - 10);
+          this.stern = null;
+          this.sternTimer = this.neueSternZeit();
+          if (Spiel.beiStern) Spiel.beiStern();
+        }
+        return;
+      }
+      this.sternTimer -= dt;
+      if (this.sternTimer <= 0) this.stern = new Spiel.Stern(this.level);
+    },
+
     pruefeTreffer: function () {
       const sp = this.spieler;
-      if (sp.schutz > 0) return;
       const zone = sp.trefferzone();
 
+      // Mit Stern-Kraft lösen sich berührte Wolken auf und geben Bonuspunkte
+      if (sp.sternZeit > 0) {
+        for (const w of this.wolken) {
+          if (kreisTrifftRechteck(w.trefferkreis(), zone)) {
+            w.zustand = 'weg';
+            this.effekte.push({ x: w.x, y: w.y, t: 0 });
+            this.gibPunkte(C.punkte.wolkeMitStern, w.x, w.y - 12);
+            if (Spiel.beiWolkeAufgeloest) Spiel.beiWolkeAufgeloest();
+          }
+        }
+        this.wolken = this.wolken.filter(function (w) { return w.zustand !== 'weg'; });
+        return;   // auch Graf Gewitter kann Lilu jetzt nichts anhaben
+      }
+
+      if (sp.schutz > 0) return;
       for (const w of this.wolken) {
         if (kreisTrifftRechteck(w.trefferkreis(), zone)) { this.verliereLeben(); return; }
       }
@@ -151,7 +199,8 @@
         const p = C.punkte;
         this.letzterBonus = Math.max(0, p.zeitBonusStart - Math.floor(this.zeit) * p.zeitBonusProSekunde);
         this.gibPunkte(p.stufeGeschafft + this.letzterBonus, sp.x, sp.y - 30);
-        this.zustand = 'geschafft';
+        this.zustand = this.istLetzteStufe() ? 'gewonnen' : 'geschafft';
+        if (Spiel.beiZiel) Spiel.beiZiel(this.zustand);
       }
     },
 
@@ -163,6 +212,11 @@
     aktualisiereTexte: function (dt) {
       for (const t of this.texte) { t.t += dt; t.y -= 22 * dt; }
       this.texte = this.texte.filter(function (t) { return t.t < 1.2; });
+    },
+
+    aktualisiereEffekte: function (dt) {
+      for (const e of this.effekte) e.t += dt;
+      this.effekte = this.effekte.filter(function (e) { return e.t < 0.5; });
     },
   };
 })();

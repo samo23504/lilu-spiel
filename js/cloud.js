@@ -12,8 +12,11 @@
 
   const C = Spiel.CONFIG;
 
-  Spiel.Wolke = function (level, traeger, x, tempo, leiterChance) {
+  Spiel.Wolke = function (level, traeger, x, tempo, leiterChance, sturm) {
     this.r = C.wolke.radius;
+    this.sturm = !!sturm;          // Sturmwolke: hüpft beim Rollen
+    this.huepfPhase = 0;           // 0..1 innerhalb eines Hüpfers
+    this.huepf = 0;                // aktuelle Hüpfhöhe über dem Träger
     this.traeger = traeger;
     this.x = x;
     this.y = Spiel.traegerY(level.traeger[traeger], x) - this.r;
@@ -53,17 +56,27 @@
         this.zustand = 'leiter';
         this.leiter = L;
         this.x = L.x;
+        this.huepf = 0;
+        this.huepfPhase = 0;
+        this.y = Spiel.traegerY(t, L.x) - this.r;
         return;
       }
     }
 
     if (Spiel.aufTraeger(t, this.x)) {
-      this.y = Spiel.traegerY(t, this.x) - this.r;
+      if (this.sturm) {
+        // Hüpfen in Bögen: Höhe folgt einer Sinus-Kurve
+        this.huepfPhase = (this.huepfPhase + dt / C.wolke.sturmHuepfDauer) % 1;
+        this.huepf = Math.sin(this.huepfPhase * Math.PI) * C.wolke.sturmHuepfHoehe;
+      }
+      this.y = Spiel.traegerY(t, this.x) - this.r - this.huepf;
     } else {
       // Ende des Trägers erreicht -> hinunterfallen
       this.zustand = 'fallen';
       this.vx = this.richtung * this.tempo * 0.6;
       this.vy = 0;
+      this.huepf = 0;
+      this.huepfPhase = 0;
     }
   };
 

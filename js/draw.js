@@ -16,14 +16,55 @@
     for (const t of g.level.traeger) zeichneTraeger(ctx, t);
     zeichneZiel(ctx, g);
     zeichneBoss(ctx, g.boss);
+    if (g.stern) zeichneStern(ctx, g.stern, g.animZeit);
     for (const w of g.wolken) zeichneWolke(ctx, w);
+    zeichneEffekte(ctx, g.effekte);
     if (g.zustand === 'getroffen') zeichneTreffer(ctx, g);
     else zeichneSpieler(ctx, g.spieler, g.animZeit);
     zeichneTexte(ctx, g.texte);
     if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g);
-    if (g.zustand === 'geschafft') zeichneMeldung(ctx, 'Geschafft!', 'Zeitbonus: ' + g.letzterBonus, g);
+    if (g.zustand === 'spielen' && g.zeit < 1.6) zeichneBanner(ctx, g);
+    if (g.zustand === 'geschafft') zeichneMeldung(ctx, (g.stufeIndex + 1) + '. Stufe geschafft!', 'Zeitbonus: ' + g.letzterBonus, g);
+    if (g.zustand === 'gewonnen') zeichneMeldung(ctx, 'Gewonnen!', 'Punkte: ' + g.punkte, g, 'Das Sternenlicht leuchtet wieder!');
     if (g.zustand === 'gameover') zeichneMeldung(ctx, 'Game Over', 'Punkte: ' + g.punkte, g);
   };
+
+  // "Stufe 3" groß einblenden, wenn eine Stufe beginnt
+  function zeichneBanner(ctx, g) {
+    const alpha = Math.min(1, (1.6 - g.zeit) * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha + ')';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(g.stufe.name, C.breite / 2, C.hoehe / 2);
+  }
+
+  // Platzhalter-Stern: fünfzackig, dreht sich, blinkt kurz bevor er verschwindet
+  function zeichneStern(ctx, s, zeit) {
+    if (s.blinktGleichWeg() && Math.floor(zeit * 8) % 2 === 0) return;
+    ctx.save();
+    ctx.translate(s.x, s.y + Math.sin(zeit * 3) * 2);
+    ctx.rotate(zeit * 1.5);
+    ctx.fillStyle = '#ffe766';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? s.r + 2 : s.r * 0.45;
+      const w = i * Math.PI / 5 - Math.PI / 2;
+      ctx.lineTo(Math.cos(w) * r, Math.sin(w) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Wolke löst sich auf: wachsender, verblassender Ring
+  function zeichneEffekte(ctx, effekte) {
+    for (const e of effekte) {
+      const p = e.t / 0.5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, ' + (1 - p) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, 6 + p * 16, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
 
   function zeichneHimmel(ctx) {
     const verlauf = ctx.createLinearGradient(0, 0, 0, C.hoehe);
@@ -81,8 +122,10 @@
   }
 
   function zeichneWolke(ctx, w) {
-    ctx.fillStyle = '#3d3a55';
+    // Sturmwolken sind lila mit gelbem Rand
+    ctx.fillStyle = w.sturm ? '#5a3f7d' : '#3d3a55';
     ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.fill();
+    if (w.sturm) { ctx.strokeStyle = '#ffd86b'; ctx.lineWidth = 1.5; ctx.stroke(); }
     // Strich, damit man das Drehen sieht
     ctx.strokeStyle = '#8e88b0';
     ctx.lineWidth = 2;
@@ -96,8 +139,19 @@
     // Nach einem Treffer blinkt Lilu
     if (sp.schutz > 0 && Math.floor(zeit * 10) % 2 === 0) return;
     const c = C.spieler;
-    ctx.fillStyle = '#ff8fb8';
+    // Stern-Kraft: Regenbogen-Farbe; in der letzten Sekunde schnelles Warnblinken
+    let regenbogen = sp.sternZeit > 0;
+    if (regenbogen && sp.sternZeit < C.stern.warnZeit && Math.floor(zeit * 12) % 2 === 0) regenbogen = false;
+    ctx.fillStyle = regenbogen ? 'hsl(' + Math.floor(zeit * 360) % 360 + ', 90%, 70%)' : '#ff8fb8';
     ctx.fillRect(sp.x - c.breite / 2, sp.y - c.hoehe, c.breite, c.hoehe);
+    if (regenbogen) {
+      // Glitzerpunkte rund um Lilu
+      for (let i = 0; i < 4; i++) {
+        const w = zeit * 5 + i * Math.PI / 2;
+        ctx.fillStyle = 'hsl(' + (i * 90 + Math.floor(zeit * 300)) % 360 + ', 100%, 80%)';
+        ctx.fillRect(sp.x + Math.cos(w) * 14 - 1.5, sp.y - c.hoehe / 2 + Math.sin(w) * 14 - 1.5, 3, 3);
+      }
+    }
     // Auge zeigt die Blickrichtung
     ctx.fillStyle = '#2b2040';
     ctx.fillRect(sp.x + sp.blick * 4 - 2, sp.y - c.hoehe + 6, 4, 4);
@@ -142,12 +196,16 @@
     }
   }
 
-  function zeichneMeldung(ctx, titel, zeile, g) {
+  function zeichneMeldung(ctx, titel, zeile, g, oberzeile) {
     ctx.fillStyle = 'rgba(30, 20, 60, 0.6)';
     ctx.fillRect(0, 0, C.breite, C.hoehe);
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
-    ctx.font = 'bold 34px sans-serif';
+    if (oberzeile) {
+      ctx.font = '15px sans-serif';
+      ctx.fillText(oberzeile, C.breite / 2, C.hoehe / 2 - 62);
+    }
+    ctx.font = 'bold 30px sans-serif';
     ctx.fillText(titel, C.breite / 2, C.hoehe / 2 - 20);
     ctx.font = '16px sans-serif';
     ctx.fillText(zeile, C.breite / 2, C.hoehe / 2 + 12);
@@ -165,6 +223,7 @@
     ctx.strokeRect(z.x, z.y, z.b, z.h);
     const bz = g.boss.trefferzone();
     ctx.strokeRect(bz.x, bz.y, bz.b, bz.h);
+    if (g.stern) { const s = g.stern.trefferkreis(); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke(); }
     for (const w of g.wolken) {
       const k = w.trefferkreis();
       ctx.beginPath(); ctx.arc(k.x, k.y, k.r, 0, Math.PI * 2); ctx.stroke();

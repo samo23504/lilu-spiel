@@ -44,6 +44,66 @@
       wurfX: 88,                     // hier setzt Graf Gewitter die Wolke ab
       ziel:  { x: 172, traeger: 5 }, // Position des Sternenlichts
     },
+
+    // Layout B: 6 Ebenen, engere Abstände. Graf Gewitter sitzt diesmal oben RECHTS.
+    B: {
+      traeger: [
+        T(0,   452, 360, 460),  // 0 Boden: rollt nach rechts hinaus
+        T(60,  390, 340, 382),  // 1 rollt nach links
+        T(20,  316, 300, 324),  // 2 rollt nach rechts
+        T(60,  254, 340, 246),  // 3 rollt nach links
+        T(20,  180, 300, 188),  // 4 rollt nach rechts
+        T(60,  120, 340, 112),  // 5 Ebene von Graf Gewitter, rollt nach links
+        T(110,  56, 200,  56),  // 6 Zielplattform
+      ],
+      leitern: [
+        { x: 300, unten: 0, oben: 1 },
+        { x: 120, unten: 0, oben: 1 },
+        { x: 80,  unten: 1, oben: 2 },
+        { x: 250, unten: 1, oben: 2 },
+        { x: 280, unten: 2, oben: 3 },
+        { x: 160, unten: 2, oben: 3 },
+        { x: 90,  unten: 3, oben: 4 },
+        { x: 220, unten: 3, oben: 4 },
+        { x: 150, unten: 4, oben: 5 },
+        { x: 240, unten: 4, oben: 5 },
+        { x: 185, unten: 5, oben: 6 },
+      ],
+      start: { x: 30, traeger: 0 },
+      boss:  { x: 314, traeger: 5 },
+      wurfX: 272,
+      ziel:  { x: 130, traeger: 6 },
+    },
+
+    // Layout C: 6 steilere Ebenen, weniger Leitern, Start unten RECHTS.
+    C: {
+      traeger: [
+        T(0,   464, 360, 452),  // 0 Boden: rollt nach links hinaus
+        T(20,  381, 310, 393),  // 1 rollt nach rechts
+        T(50,  323, 340, 309),  // 2 rollt nach links
+        T(20,  240, 310, 252),  // 3 rollt nach rechts
+        T(50,  182, 340, 168),  // 4 rollt nach links
+        T(20,   98, 300, 110),  // 5 Ebene von Graf Gewitter, rollt nach rechts
+        T(200,  46, 290,  46),  // 6 Zielplattform
+      ],
+      leitern: [
+        { x: 60,  unten: 0, oben: 1 },
+        { x: 250, unten: 0, oben: 1 },
+        { x: 290, unten: 1, oben: 2 },
+        { x: 110, unten: 1, oben: 2 },
+        { x: 70,  unten: 2, oben: 3 },
+        { x: 200, unten: 2, oben: 3 },
+        { x: 280, unten: 3, oben: 4 },
+        { x: 140, unten: 3, oben: 4 },
+        { x: 180, unten: 4, oben: 5 },
+        { x: 250, unten: 4, oben: 5 },
+        { x: 270, unten: 5, oben: 6 },
+      ],
+      start: { x: 330, traeger: 0 },
+      boss:  { x: 46, traeger: 5 },
+      wurfX: 88,
+      ziel:  { x: 215, traeger: 6 },
+    },
   };
 
   /* ---------- Hilfsfunktionen rund um Träger ---------- */
@@ -74,6 +134,9 @@
     });
     return beste;
   };
+
+  // Für Tests: alle Layouts nachschlagen
+  Spiel.LAYOUTS = LAYOUTS;
 
   // Erstellt eine frische Kopie eines Layouts (damit nichts versehentlich verändert wird)
   Spiel.baueLevel = function (name) {
