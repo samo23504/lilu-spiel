@@ -41,6 +41,8 @@
     zeit: 0,          // Zeit in der aktuellen Stufe
     animZeit: 0,      // läuft immer weiter (für Blinken usw.)
     letzterBonus: 0,
+    punkteBeiStufenstart: 0, // für "Stufe neu starten"
+    rekordVorher: 0,         // Highscore vor diesem Spiel (für "Neuer Rekord!")
     trefferTimer: 0,  // Restzeit der Treffer-Animation
     stern: null,      // Stern auf dem Spielfeld (oder null)
     sternTimer: 0,    // Zeit, bis der nächste Stern erscheint
@@ -50,13 +52,23 @@
     zielFrei: false,  // Sternenlicht freigeschaltet (alle Eiswaffeln gesammelt)?
     hinweisZeit: 0,   // damit der Hinweis "Erst Eis sammeln" nicht dauernd erscheint
 
-    neuesSpiel: function () {
+    /** Neues Spiel: 3 Leben, 0 Punkte. startIndex = Stufe für "Weiterspielen" (sonst Stufe 1). */
+    neuesSpiel: function (startIndex) {
       this.punkte = 0;
       this.leben = C.spieler.startLeben;
-      this.starteStufe(0);
+      this.rekordVorher = Spiel.speicher ? Spiel.speicher.daten.highscore : 0;
+      this.starteStufe(startIndex || 0);
+    },
+
+    /** "Stufe neu starten" im Pausenmenü: Punkte wie beim Stufenbeginn, Leben bleiben. */
+    stufeNeuStarten: function () {
+      this.punkte = this.punkteBeiStufenstart;
+      this.starteStufe(this.stufeIndex);
     },
 
     starteStufe: function (index) {
+      if (Spiel.speicher) Spiel.speicher.merkeStufe(index);
+      this.punkteBeiStufenstart = this.punkte;
       this.stufeIndex = index;
       this.stufe = C.stufen[index];
       this.level = Spiel.baueLevel(this.stufe.layout);
@@ -145,14 +157,8 @@
         return;
       }
 
-      if (this.zustand !== 'spielen') {
-        // Warten auf Bestätigung (Leertaste, Enter, Tippen)
-        if (ein.nimmBestaetigung()) {
-          if (this.zustand === 'geschafft') this.starteStufe(this.stufeIndex + 1);
-          else this.neuesSpiel();   // nach Game Over oder Gewinn von vorn
-        }
-        return;
-      }
+      // 'geschafft', 'gewonnen', 'gameover': Das Spiel wartet; die Menüs (ui.js) übernehmen.
+      if (this.zustand !== 'spielen') return;
       ein._bestaetigen = false; // Tippen aufs Spielfeld hat während des Spiels keine Bedeutung
 
       this.zeit += dt;

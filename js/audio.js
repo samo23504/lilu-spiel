@@ -2,6 +2,7 @@
    audio.js – Töne mit der Web Audio API (keine Sounddateien).
    Bisher: kurze Effekte für Eiswaffel und freigeschaltetes
    Sternenlicht. In Etappe 4 kommen Musik und weitere Sounds dazu.
+   Die Effekt-Lautstärke kommt aus den Einstellungen (storage.js).
 
    Wichtig: Browser erlauben Ton erst nach der ersten Eingabe
    (Taste oder Tippen). Deshalb wird der Audio-Kontext erst dann erzeugt.
@@ -27,9 +28,16 @@
   window.addEventListener('keydown', audioStarten);
   window.addEventListener('pointerdown', audioStarten);
 
+  /** Effekt-Lautstärke aus den Einstellungen (0..1). */
+  function effektLautstaerke() {
+    return Spiel.speicher ? Spiel.speicher.daten.einstellungen.effektLautstaerke : 1;
+  }
+
   /** Spielt einen einzelnen Ton: Frequenz (Hz), Start (s ab jetzt), Dauer (s). */
   function ton(frequenz, start, dauer, typ, lautstaerke) {
     if (!ctx || ctx.state !== 'running') return;
+    lautstaerke = (lautstaerke || 0.12) * effektLautstaerke();
+    if (lautstaerke < 0.001) return;   // Regler auf 0 % -> stumm
     try {
       const t0 = ctx.currentTime + start;
       const osz = ctx.createOscillator();
@@ -38,7 +46,7 @@
       osz.frequency.value = frequenz;
       // Kurzer Anschlag, dann sanft ausklingen (kein Knacken)
       huelle.gain.setValueAtTime(0, t0);
-      huelle.gain.linearRampToValueAtTime(lautstaerke || 0.12, t0 + 0.01);
+      huelle.gain.linearRampToValueAtTime(lautstaerke, t0 + 0.01);
       huelle.gain.exponentialRampToValueAtTime(0.001, t0 + dauer);
       osz.connect(huelle).connect(ctx.destination);
       osz.start(t0);

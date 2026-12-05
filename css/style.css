@@ -41,6 +41,12 @@ body {
 }
 /* Handy quer: Sprung-Knopf unten, wo der Daumen ist */
 .touch.quer #rechts { justify-content: flex-end; }
+/* Handy quer: Anzeige kompakt in 2 Spalten, damit das Steuerkreuz darunter Platz hat */
+.touch.quer .seite { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+.touch.quer .hud { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.touch.quer .hud-name { font-size: 9px; }
+.touch.quer .hud-feld span:last-child { font-size: 16px; }
+.touch.quer .hud-feld #hud-leben { font-size: 20px; }
 .quer #hud-oben,
 .quer #steuerung { display: none; }
 
@@ -56,7 +62,59 @@ body {
   justify-content: center;
 }
 
-#rahmen { line-height: 0; }
+#rahmen { line-height: 0; position: relative; }
+
+/* ---------- Menüs über dem Spielfeld ----------
+   --s = Skalierung des Spielfelds (von main.js gesetzt), damit die
+   Menüs auf jedem Bildschirm im gleichen Verhältnis erscheinen. */
+#menue {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(30, 20, 60, 0.62);
+  line-height: 1.3;
+  font-size: calc(var(--s, 1) * 15px);
+  text-align: center;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+#menue[hidden] { display: none; }
+#menue.menue-start { background: rgba(30, 20, 60, 0.45); }
+
+.karte {
+  width: 78%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7em;
+}
+.karte h1 { font-size: 2.2em; line-height: 1.1; margin-bottom: 0.2em; }
+.karte h2 { font-size: 1.7em; margin-bottom: 0.2em; }
+.karte .untertitel { opacity: 0.85; font-size: 0.95em; }
+.karte .gross { font-size: 1.4em; font-weight: 700; }
+.karte .rekord { color: #ffe766; font-weight: 700; margin-top: 0.3em; }
+
+.menue-knopf {
+  width: 100%;
+  padding: 0.65em 0.5em;
+  border-radius: 0.9em;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.08s, background 0.08s;
+}
+.menue-knopf:hover,
+.menue-knopf:focus { outline: none; background: rgba(255, 150, 195, 0.55); border-color: #fff; transform: scale(1.04); }
+
+.regler { width: 100%; display: flex; flex-direction: column; gap: 0.3em; font-weight: 700; }
+.regler span { font-weight: 400; opacity: 0.85; }
+.regler input { width: 100%; accent-color: #ff8fb8; height: 1.6em; cursor: pointer; }
+.regler input:focus { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
 
 #leinwand {
   display: block;
@@ -144,6 +202,14 @@ body:not(.touch) #pad-rechts { display: none; }
   touch-action: none;
 }
 .knopf.aktiv { background: rgba(255, 255, 255, 0.45); }
+
+.knopf.pause {
+  width: calc(var(--k) * 0.85);
+  height: calc(var(--k) * 0.85);
+  border-radius: 50%;
+  font-size: calc(var(--k) * 0.3);
+  font-weight: 700;
+}
 
 .knopf.sprung {
   width: calc(var(--k) * 1.7);

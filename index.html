@@ -17,7 +17,11 @@
 
     <main id="mitte">
       <div id="hud-oben"></div>
-      <div id="rahmen"><canvas id="leinwand"></canvas></div>
+      <div id="rahmen">
+        <canvas id="leinwand"></canvas>
+        <!-- Menüs (Start, Pause, Einstellungen, ...) – Inhalt kommt aus js/ui.js -->
+        <div id="menue" hidden></div>
+      </div>
       <div id="steuerung"></div>
     </main>
 
@@ -27,6 +31,7 @@
         <p><b>← →</b> oder <b>A D</b> laufen</p>
         <p><b>↑ ↓</b> oder <b>W S</b> klettern</p>
         <p><b>Leertaste</b> springen</p>
+        <p><b>Esc</b> Pause</p>
       </div>
     </aside>
   </div>
@@ -48,12 +53,14 @@
     </div>
 
     <div id="pad-rechts" class="pad">
+      <button class="knopf pause" data-ui="pause" aria-label="Pause">II</button>
       <button class="knopf sprung" data-taste="sprung" aria-label="Springen">Sprung</button>
     </div>
   </div>
 
   <!-- Skripte in fester Reihenfolge (keine Module, damit Doppelklick auf index.html funktioniert) -->
   <script src="js/config.js"></script>
+  <script src="js/storage.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/input.js"></script>
   <script src="js/player.js"></script>
@@ -63,6 +70,7 @@
   <script src="js/game.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/draw.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

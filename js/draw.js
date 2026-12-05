@@ -25,10 +25,9 @@
     zeichneTexte(ctx, g.texte);
     zeichneEisPfeil(ctx, g);
     if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g);
-    if (g.zustand === 'spielen' && g.zeit < 1.6) zeichneBanner(ctx, g);
-    if (g.zustand === 'geschafft') zeichneMeldung(ctx, (g.stufeIndex + 1) + '. Stufe geschafft!', 'Zeitbonus: ' + g.letzterBonus, g);
-    if (g.zustand === 'gewonnen') zeichneMeldung(ctx, 'Gewonnen!', 'Punkte: ' + g.punkte, g, 'Das Sternenlicht leuchtet wieder!');
-    if (g.zustand === 'gameover') zeichneMeldung(ctx, 'Game Over', 'Punkte: ' + g.punkte, g);
+    // "Stufe N" am Anfang – nicht, solange ein Menü darüber liegt
+    if (g.zustand === 'spielen' && g.zeit < 1.6 && !Spiel.ui.offen()) zeichneBanner(ctx, g);
+    // Meldungen wie "Game Over" zeigen die Menüs in ui.js
   };
 
   // "Stufe 3" groß einblenden, wenn eine Stufe beginnt
@@ -161,7 +160,7 @@
      über (▲) oder unter (▼) Lilu liegt – oder auf gleicher Höhe (◀ / ▶). */
   function zeichneEisPfeil(ctx, g) {
     const e = g.eis, sp = g.spieler;
-    if (!e || g.zustand !== 'spielen') return;
+    if (!e || g.zustand !== 'spielen' || Spiel.ui.offen()) return;
     const dy = e.y - (sp.y - 10);
     const rechts = e.x > C.breite / 2;
     const x = rechts ? C.breite - 13 : 13;
@@ -273,26 +272,6 @@
     for (const t of texte) {
       ctx.fillStyle = 'rgba(255, 255, 255, ' + (1 - t.t / 1.2) + ')';
       ctx.fillText(t.text, t.x, t.y);
-    }
-  }
-
-  function zeichneMeldung(ctx, titel, zeile, g, oberzeile) {
-    ctx.fillStyle = 'rgba(30, 20, 60, 0.6)';
-    ctx.fillRect(0, 0, C.breite, C.hoehe);
-    ctx.fillStyle = '#fff';
-    ctx.textAlign = 'center';
-    if (oberzeile) {
-      ctx.font = '15px sans-serif';
-      ctx.fillText(oberzeile, C.breite / 2, C.hoehe / 2 - 62);
-    }
-    ctx.font = 'bold 30px sans-serif';
-    ctx.fillText(titel, C.breite / 2, C.hoehe / 2 - 20);
-    ctx.font = '16px sans-serif';
-    ctx.fillText(zeile, C.breite / 2, C.hoehe / 2 + 12);
-    if (Math.floor(g.animZeit * 2) % 2 === 0) {
-      ctx.font = '13px sans-serif';
-      ctx.fillText(Spiel.eingabe.istTouch ? 'Tippen zum Weitermachen' : 'Leertaste zum Weitermachen',
-                   C.breite / 2, C.hoehe / 2 + 46);
     }
   }
 

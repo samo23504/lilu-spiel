@@ -49,7 +49,9 @@
       breite = Math.min((vh - 16) * verhaeltnis, vb - 2 * seiteMin);
       if (breite < 200) breite = Math.min((vh - 16) * verhaeltnis, vb);
       const seite = (vb - breite) / 2;
-      knopf = Spiel.begrenze(Math.min(seite / 3.4, vh / 7), 40, 70);
+      // Das Steuerkreuz (3 Knöpfe hoch) muss unter die Anzeige passen
+      const platzUnterHud = vh - el('hud').offsetHeight - 40;
+      knopf = Spiel.begrenze(Math.min(seite / 3.4, platzUnterHud / 3.2), 36, 70);
     }
     breite = Math.floor(breite);
     const hoehe = Math.floor(breite / verhaeltnis);
@@ -62,6 +64,7 @@
     leinwand.width = Math.round(breite * dpr);
     leinwand.height = Math.round(hoehe * dpr);
     skalierung = leinwand.width / C.breite;
+    el('rahmen').style.setProperty('--s', (breite / C.breite).toFixed(3));  // für die Menü-Schriftgröße
   }
 
   window.addEventListener('resize', layout);
@@ -109,11 +112,17 @@
     if (dt > 0) Spiel.fps = Spiel.fps * 0.95 + (1 / dt) * 0.05;
     if (dt > 0.1) dt = 0.1;            // nach Tab-Wechsel nicht "vorspulen"
 
-    rest += dt;
-    while (rest >= C.physikSchritt) {
-      Spiel.game.update(C.physikSchritt);
-      rest -= C.physikSchritt;
+    // Ist ein Menü offen (Start, Pause, ...), steht das Spiel still
+    if (Spiel.ui.offen()) {
+      rest = 0;
+    } else {
+      rest += dt;
+      while (rest >= C.physikSchritt) {
+        Spiel.game.update(C.physikSchritt);
+        rest -= C.physikSchritt;
+      }
     }
+    Spiel.ui.pruefeSpielzustand();
 
     ctx.setTransform(skalierung, 0, 0, skalierung, 0, 0);
     Spiel.zeichne(ctx, Spiel.game);
@@ -125,11 +134,11 @@
   if (Spiel.DEBUG) {
     window.addEventListener('keydown', function (e) {
       const n = parseInt(e.key, 10);
-      if (n >= 1 && n <= C.stufen.length) Spiel.game.starteStufe(n - 1);
+      if (n >= 1 && n <= C.stufen.length && !Spiel.ui.offen()) Spiel.game.starteStufe(n - 1);
     });
   }
 
   layout();
-  Spiel.game.neuesSpiel();
+  Spiel.ui.zeigeStart();   // das Spiel beginnt mit dem Startbildschirm
   requestAnimationFrame(bild);
 })();

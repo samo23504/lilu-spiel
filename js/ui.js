@@ -1,0 +1,225 @@
+/* =========================================================
+   ui.js – Alle Menüs als HTML-Ebene über dem Spielfeld:
+     start        Startbildschirm
+     pause        Pausenmenü (Escape oder Pause-Knopf)
+     einstellungen Musik-/Effekt-Lautstärke, Musik an/aus
+     geschafft    Stufe geschafft
+     gameover     Game Over mit Punkten und Highscore
+     gewonnen     Gewinn-Bildschirm nach Stufe 5
+   Solange ein Menü offen ist, steht das Spiel still (siehe main.js).
+   Bedienung: Maus/Touch oder Tastatur (↑ ↓, Enter/Leertaste, ← → bei Reglern, Escape).
+   ========================================================= */
+
+(function () {
+  'use strict';
+
+  const C = Spiel.CONFIG;
+  const ebene = document.getElementById('menue');
+  let aktuell = null;          // Name des offenen Bildschirms oder null
+  let vorEinstellungen = null; // wohin "Zurück" aus den Einstellungen führt
+  let letzterZustand = null;   // um Wechsel im Spielzustand zu bemerken
+  let neuerRekord = false;
+
+  const game = function () { return Spiel.game; };
+
+  /* ---------- Bildschirm-Vorlagen ---------- */
+  function knopf(aktion, text) {
+    return '<button class="menue-knopf" data-aktion="' + aktion + '">' + text + '</button>';
+  }
+
+  function rekordZeile() {
+    return '<p class="rekord">' + (neuerRekord ? '★ Neuer Rekord! ★' : 'Rekord: ' + Spiel.speicher.daten.highscore) + '</p>';
+  }
+
+  const VORLAGEN = {
+    start: function () {
+      const sp = Spiel.speicher;
+      return '<h1>Lilu und das<br>Sternenlicht</h1>' +
+        '<p class="untertitel">Hol das Sternenlicht von Graf Gewitter zurück!</p>' +
+        knopf('neuesSpiel', 'Neues Spiel') +
+        (sp.hatSpielstand() ? knopf('weiterspielen', 'Weiterspielen (Stufe ' + (sp.daten.hoechsteStufe + 1) + ')') : '') +
+        knopf('einstellungen', 'Einstellungen') +
+        '<p class="rekord">Rekord: ' + sp.daten.highscore + '</p>';
+    },
+    pause: function () {
+      return '<h2>Pause</h2>' +
+        knopf('fortsetzen', 'Weiterspielen') +
+        knopf('einstellungen', 'Einstellungen') +
+        knopf('stufeNeu', 'Stufe neu starten') +
+        knopf('hauptmenue', 'Zum Hauptmenü');
+    },
+    einstellungen: function () {
+      const e = Spiel.speicher.daten.einstellungen;
+      return '<h2>Einstellungen</h2>' +
+        regler('musikLautstaerke', 'Musik-Lautstärke', e.musikLautstaerke) +
+        regler('effektLautstaerke', 'Effekt-Lautstärke', e.effektLautstaerke) +
+        knopf('musikUmschalten', 'Musik: ' + (e.musikAn ? 'An' : 'Aus')) +
+        knopf('zurueck', 'Zurück');
+    },
+    geschafft: function () {
+      const g = game();
+      return '<h2>' + (g.stufeIndex + 1) + '. Stufe geschafft!</h2>' +
+        '<p>Zeitbonus: ' + g.letzterBonus + '</p>' +
+        '<p>Punkte: ' + g.punkte + '</p>' +
+        knopf('weiter', 'Weiter zu Stufe ' + (g.stufeIndex + 2));
+    },
+    gameover: function () {
+      return '<h1>Game Over</h1>' +
+        '<p class="gross">Punkte: ' + game().punkte + '</p>' + rekordZeile() +
+        knopf('nochmal', 'Nochmal') + knopf('hauptmenue', 'Zum Hauptmenü');
+    },
+    gewonnen: function () {
+      return '<p class="untertitel">Das Sternenlicht leuchtet wieder!</p>' +
+        '<h1>Gewonnen!</h1>' +
+        '<p class="gross">Punkte: ' + game().punkte + '</p>' + rekordZeile() +
+        knopf('nochmal', 'Nochmal') + knopf('hauptmenue', 'Zum Hauptmenü');
+    },
+  };
+
+  function regler(name, text, wert) {
+    return '<label class="regler">' + text + ' <span>' + Math.round(wert * 100) + ' %</span>' +
+      '<input type="range" min="0" max="100" step="5" value="' + Math.round(wert * 100) + '" data-einstellung="' + name + '">' +
+      '</label>';
+  }
+
+  /* ---------- Was die Knöpfe tun ---------- */
+  const AKTIONEN = {
+    neuesSpiel: function () { game().neuesSpiel(); schliessen(); },
+    weiterspielen: function () {
+      // Am Anfang der höchsten erreichten Stufe, mit 3 Leben und 0 Punkten
+      game().neuesSpiel(Spiel.speicher.daten.hoechsteStufe);
+      schliessen();
+    },
+    einstellungen: function () { vorEinstellungen = aktuell; zeige('einstellungen'); },
+    zurueck: function () { zeige(vorEinstellungen || 'start'); },
+    musikUmschalten: function () {
+      const e = Spiel.speicher.daten.einstellungen;
+      Spiel.speicher.setzeEinstellung('musikAn', !e.musikAn);
+      if (Spiel.beiEinstellungen) Spiel.beiEinstellungen();
+      zeige('einstellungen', 'musikUmschalten');
+    },
+    fortsetzen: function () { schliessen(); },
+    stufeNeu: function () { game().stufeNeuStarten(); schliessen(); },
+    hauptmenue: function () { Spiel.speicher.merkePunkte(game().punkte); zeigeStart(); },
+    weiter: function () { game().starteStufe(game().stufeIndex + 1); schliessen(); },
+    nochmal: function () { game().neuesSpiel(); schliessen(); },
+  };
+
+  /* ---------- Öffnen / Schließen ---------- */
+  function zeige(name, fokusAktion) {
+    aktuell = name;
+    ebene.innerHTML = '<div class="karte">' + VORLAGEN[name]() + '</div>';
+    ebene.hidden = false;
+    ebene.className = 'menue-' + name;
+
+    ebene.querySelectorAll('[data-aktion]').forEach(function (k) {
+      k.addEventListener('click', function () { AKTIONEN[k.dataset.aktion](); });
+    });
+    ebene.querySelectorAll('[data-einstellung]').forEach(function (r) {
+      r.addEventListener('input', function () {
+        const wert = Number(r.value) / 100;
+        Spiel.speicher.setzeEinstellung(r.dataset.einstellung, wert);
+        r.previousElementSibling.textContent = Math.round(wert * 100) + ' %';
+        if (Spiel.beiEinstellungen) Spiel.beiEinstellungen();
+        if (r.dataset.einstellung === 'effektLautstaerke' && Spiel.sound) Spiel.sound.eis(); // Hörprobe
+      });
+    });
+
+    // Fokus auf den ersten (oder gewünschten) Eintrag -> Tastatur-Bedienung
+    const ziel = (fokusAktion && ebene.querySelector('[data-aktion="' + fokusAktion + '"]')) || fokusierbare()[0];
+    if (ziel) ziel.focus({ preventScroll: true });
+  }
+
+  function schliessen() {
+    aktuell = null;
+    ebene.hidden = true;
+    ebene.innerHTML = '';
+    Spiel.eingabe.leeren();       // gedrückte Tasten aus dem Menü nicht ins Spiel mitnehmen
+    letzterZustand = game().zustand;
+  }
+
+  function zeigeStart() {
+    // Hinter dem Startmenü steht Stufe 1 als Kulisse
+    game().neuesSpiel();
+    letzterZustand = game().zustand;
+    zeige('start');
+  }
+
+  function pausiere() {
+    const z = game().zustand;
+    if (aktuell === null && (z === 'spielen' || z === 'getroffen')) zeige('pause');
+  }
+
+  function fokusierbare() {
+    return Array.prototype.slice.call(ebene.querySelectorAll('button, input'));
+  }
+
+  /* ---------- Tastatur im Menü ---------- */
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      if (aktuell === null) pausiere();
+      else if (aktuell === 'pause') schliessen();
+      else if (aktuell === 'einstellungen') AKTIONEN.zurueck();
+      return;
+    }
+    if (aktuell === null) return;
+
+    const liste = fokusierbare();
+    const i = liste.indexOf(document.activeElement);
+    const runter = e.code === 'ArrowDown' || e.code === 'KeyS';
+    const hoch = e.code === 'ArrowUp' || e.code === 'KeyW';
+    if (runter || hoch) {
+      e.preventDefault();
+      const neu = i < 0 ? 0 : (i + (runter ? 1 : -1) + liste.length) % liste.length;
+      liste[neu].focus({ preventScroll: true });
+    } else if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat && document.activeElement && document.activeElement.tagName === 'BUTTON') {
+        document.activeElement.click();
+      }
+    } else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'KeyD') &&
+               document.activeElement && document.activeElement.type === 'range') {
+      e.preventDefault();
+      const r = document.activeElement;
+      const plus = e.code === 'ArrowRight' || e.code === 'KeyD';
+      r.value = Math.max(0, Math.min(100, Number(r.value) + (plus ? 5 : -5)));
+      r.dispatchEvent(new Event('input'));
+    }
+  });
+
+  // Pause-Knopf (Touch)
+  document.querySelectorAll('[data-ui="pause"]').forEach(function (k) {
+    k.addEventListener('pointerdown', function (e) { e.preventDefault(); pausiere(); });
+  });
+
+  // Tab gewechselt oder Handy gesperrt -> automatisch Pause
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) pausiere();
+  });
+
+  Spiel.ui = {
+    /** Ist gerade ein Menü offen? Dann steht das Spiel still. */
+    offen: function () { return aktuell !== null; },
+    aktuell: function () { return aktuell; },
+    zeigeStart: zeigeStart,
+    pausiere: pausiere,
+
+    /** Wird jedes Bild aufgerufen: öffnet passende Bildschirme, wenn sich der Spielzustand ändert. */
+    pruefeSpielzustand: function () {
+      const g = game();
+      if (g.zustand === letzterZustand) return;
+      letzterZustand = g.zustand;
+      if (g.zustand === 'geschafft') {
+        Spiel.speicher.merkePunkte(g.punkte);
+        Spiel.speicher.merkeStufe(g.stufeIndex + 1);   // nächste Stufe gilt schon als erreicht
+        zeige('geschafft');
+      } else if (g.zustand === 'gameover' || g.zustand === 'gewonnen') {
+        Spiel.speicher.merkePunkte(g.punkte);
+        // Neuer Rekord = besser als vor diesem Spiel UND mindestens so gut wie der gespeicherte
+        neuerRekord = g.punkte > g.rekordVorher && g.punkte >= Spiel.speicher.daten.highscore;
+        zeige(g.zustand);
+      }
+    },
+  };
+})();

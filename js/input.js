@@ -32,7 +32,10 @@
     /** Gibt true zurück, wenn seit dem letzten Abholen Springen gedrückt wurde. */
     nimmSprung: function () { const s = this._sprung; this._sprung = false; return s; },
 
-    /** Für Meldungen wie "Game Over": Springen, Enter oder Tippen zählt als Bestätigung. */
+    /** Vergisst alle Einmal-Ereignisse (z. B. wenn ein Menü geschlossen wird). */
+    leeren: function () { this._sprung = false; this._bestaetigen = false; },
+
+    /** Springen, Enter oder Tippen zählt als Bestätigung. */
     nimmBestaetigung: function () {
       const b = this._bestaetigen || this._sprung;
       this._bestaetigen = false; this._sprung = false;
