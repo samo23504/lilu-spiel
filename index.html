@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <!-- Handy: nicht zoomen, ganze Fläche nutzen -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2e2a5a">
+  <title>Lilu und das Sternenlicht</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Grundaufbau: linke Seite | Spielfeld | rechte Seite.
+       Im Hochformat werden die Seiten ausgeblendet und Anzeige/Knöpfe
+       wandern über bzw. unter das Spielfeld (siehe js/main.js). -->
+  <div id="app">
+    <aside id="links" class="seite"></aside>
+
+    <main id="mitte">
+      <div id="hud-oben"></div>
+      <div id="rahmen"><canvas id="leinwand"></canvas></div>
+      <div id="steuerung"></div>
+    </main>
+
+    <aside id="rechts" class="seite">
+      <div id="tasten-info" class="info">
+        <h2>Steuerung</h2>
+        <p><b>← →</b> oder <b>A D</b> laufen</p>
+        <p><b>↑ ↓</b> oder <b>W S</b> klettern</p>
+        <p><b>Leertaste</b> springen</p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Bausteine, die je nach Bildschirmformat an die passende Stelle verschoben werden -->
+  <div id="ablage" hidden>
+    <div id="hud" class="hud">
+      <div class="hud-feld"><span class="hud-name">Stufe</span><span id="hud-stufe">1</span></div>
+      <div class="hud-feld"><span class="hud-name">Punkte</span><span id="hud-punkte">0</span></div>
+      <div class="hud-feld"><span class="hud-name">Leben</span><span id="hud-leben">♥♥♥</span></div>
+    </div>
+
+    <div id="pad-links" class="pad">
+      <button class="knopf" data-taste="hoch" aria-label="Hoch">▲</button>
+      <button class="knopf" data-taste="links" aria-label="Links">◀</button>
+      <button class="knopf" data-taste="rechts" aria-label="Rechts">▶</button>
+      <button class="knopf" data-taste="runter" aria-label="Runter">▼</button>
+    </div>
+
+    <div id="pad-rechts" class="pad">
+      <button class="knopf sprung" data-taste="sprung" aria-label="Springen">Sprung</button>
+    </div>
+  </div>
+
+  <!-- Skripte in fester Reihenfolge (keine Module, damit Doppelklick auf index.html funktioniert) -->
+  <script src="js/config.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/boss.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

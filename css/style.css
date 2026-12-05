@@ -1,0 +1,139 @@
+/* =========================================================
+   style.css – Seitenlayout, Anzeige (HUD) und Touch-Knöpfe
+   Die Größe des Spielfelds rechnet js/main.js aus.
+   ========================================================= */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  /* Abendhimmel – läuft links/rechts neben dem Spielfeld weiter */
+  background: linear-gradient(to bottom, #2e2a5a 0%, #5d4a8a 40%, #c97fa6 75%, #f4bf9a 100%);
+  color: #fff;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  /* Handy: kein Scrollen, kein Text markieren, kein Lupen-Menü */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Querformat: Seite | Spielfeld | Seite ---------- */
+.seite {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 12px;
+}
+/* Handy quer: Sprung-Knopf unten, wo der Daumen ist */
+.touch.quer #rechts { justify-content: flex-end; }
+.quer #hud-oben,
+.quer #steuerung { display: none; }
+
+/* ---------- Hochformat: Anzeige / Spielfeld / Knöpfe ---------- */
+.hoch #app { flex-direction: column; }
+.hoch .seite { display: none; }
+.hoch #mitte { width: 100%; height: 100%; }
+
+#mitte {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+#rahmen { line-height: 0; }
+
+#leinwand {
+  display: block;
+  border-radius: 8px;
+  box-shadow: 0 6px 30px rgba(20, 10, 50, 0.45);
+}
+
+#hud-oben { width: 100%; padding: calc(4px + env(safe-area-inset-top)) 8px 4px; }
+
+#steuerung {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 18px calc(8px + env(safe-area-inset-bottom));
+}
+
+/* ---------- Anzeige (Stufe, Punkte, Leben) ---------- */
+.hud {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+.hud-feld { display: flex; flex-direction: column; align-items: center; }
+.hud-name { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8; }
+.hud-feld span:last-child { font-size: 24px; font-weight: 700; }
+#hud-leben { color: #ffb3cf; letter-spacing: 2px; }
+
+/* Im Hochformat: kompakt in einer Zeile */
+.hoch .hud { flex-direction: row; justify-content: space-around; gap: 8px; }
+.hoch .hud-name { font-size: 10px; }
+.hoch .hud-feld span:last-child { font-size: 18px; }
+
+.info { text-align: center; line-height: 1.7; font-size: 15px; opacity: 0.9; }
+.info h2 { font-size: 16px; margin-bottom: 6px; letter-spacing: 1px; }
+.info b { background: rgba(255, 255, 255, 0.18); border-radius: 4px; padding: 0 5px; }
+
+/* ---------- Touch-Knöpfe ---------- */
+body:not(.touch) #pad-links,
+body:not(.touch) #pad-rechts { display: none; }
+.touch #tasten-info { display: none; }
+
+.pad { --k: 58px; }
+
+#pad-links {
+  display: grid;
+  grid-template-columns: repeat(3, var(--k));
+  grid-template-rows: repeat(3, var(--k));
+  gap: 4px;
+}
+#pad-links [data-taste="hoch"]   { grid-column: 2; grid-row: 1; }
+#pad-links [data-taste="links"]  { grid-column: 1; grid-row: 2; }
+#pad-links [data-taste="rechts"] { grid-column: 3; grid-row: 2; }
+#pad-links [data-taste="runter"] { grid-column: 2; grid-row: 3; }
+
+#pad-rechts { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+.knopf {
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: calc(var(--k) * 0.38);
+  font-family: inherit;
+  touch-action: none;
+}
+.knopf.aktiv { background: rgba(255, 255, 255, 0.45); }
+
+.knopf.sprung {
+  width: calc(var(--k) * 1.7);
+  height: calc(var(--k) * 1.7);
+  border-radius: 50%;
+  font-size: calc(var(--k) * 0.3);
+  font-weight: 700;
+  background: rgba(255, 170, 205, 0.3);
+}
