@@ -97,6 +97,25 @@ body {
 .karte .rekord { color: #ffe766; font-weight: 700; margin-top: 0.3em; }
 .karte .klein { font-size: 0.8em; opacity: 0.75; margin-top: -0.3em; }
 
+/* Intro / Anleitung: Zeilen blenden nacheinander ein */
+#menue.menue-intro { background: rgba(22, 12, 48, 0.8); }
+.intro { max-width: 21em; }
+.intro .intro-zeile:first-child { font-size: 1.3em; }
+.intro .intro-zeile {
+  font-size: 1.05em; line-height: 1.35; margin: 0.35em 0;
+  opacity: 0; animation: intro-ein 0.6s ease-out forwards;
+  animation-delay: calc(var(--v) * 0.55s);
+}
+.intro .intro-zeile.klein { font-size: 0.82em; margin-top: 0.5em; }
+.intro .intro-zeile b { color: #ffd1e3; }
+.intro-steuerung { display: flex; gap: 1.2em; justify-content: center; margin-top: 0.8em !important; text-align: left; }
+.intro-steuerung h3 { font-size: 0.9em; color: #ffe766; margin-bottom: 0.2em; }
+.intro-steuerung p { font-size: 0.8em; line-height: 1.5; }
+.intro-steuerung b { background: rgba(255, 255, 255, 0.18); border-radius: 4px; padding: 0 4px; color: #fff !important; }
+.intro-weiter { margin-top: 1em; font-size: 0.8em; opacity: 0.8; animation: intro-blinken 1.2s ease-in-out infinite alternate; }
+@keyframes intro-ein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes intro-blinken { from { opacity: 0.35; } to { opacity: 0.9; } }
+
 .menue-knopf {
   width: 100%;
   padding: 0.65em 0.5em;

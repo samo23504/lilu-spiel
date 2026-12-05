@@ -19,6 +19,8 @@
   let vorEinstellungen = null; // wohin "Zurück" aus den Einstellungen führt
   let letzterZustand = null;   // um Wechsel im Spielzustand zu bemerken
   let neuerRekord = false;
+  let introModus = null;       // Intro vor einem neuen Spiel: gewählter Modus; null = Anleitung aus dem Hauptmenü
+  let introBereitAb = 0;       // kurze Sperre, damit der Auswahl-Klick das Intro nicht gleich überspringt
 
   const game = function () { return Spiel.game; };
 
@@ -44,6 +46,7 @@
           return st ? knopf('weiterspielen', 'Weiterspielen: ' + C.modi[m].name + ' (Stufe ' + (st.stufe + 1) + ' · ' +
                             '♥'.repeat(st.leben) + ')', m) : '';
         }).join('') +
+        knopf('anleitung', 'Anleitung') +
         knopf('einstellungen', 'Einstellungen') +
         '<p class="rekord">Rekord ' + Spiel.MODI.map(function (m) { return C.modi[m].name + ': ' + sp.highscore(m); }).join(' · ') + '</p>';
     },
@@ -54,6 +57,20 @@
         knopf('waehleModus', 'Schwer', 'schwer') +
         '<p class="klein">Schneller, mehr Sturmwolken – und es wird heiß!</p>' +
         knopf('zurueckStart', 'Zurück');
+    },
+    intro: function () {
+      // Die Zeilen blenden nacheinander ein (--v = Verzögerung, siehe style.css)
+      return '<div class="intro">' +
+        '<p class="intro-zeile" style="--v:0"><b>Graf Gewitter</b> hat das Sternenlicht gestohlen!</p>' +
+        '<p class="intro-zeile" style="--v:1">Schnapp dir <b>3 Eiswaffeln</b>, um sein Schloss zu knacken,</p>' +
+        '<p class="intro-zeile" style="--v:2">und hol es dir zurück, <b>bevor die Zeit abläuft!</b></p>' +
+        '<p class="intro-zeile klein" style="--v:3">Weiche seinen Wolken aus oder spring drüber. Ein Stern macht dich kurz unbesiegbar.</p>' +
+        '<div class="intro-steuerung intro-zeile" style="--v:4">' +
+          '<div><h3>Tastatur</h3><p><b>← →</b> laufen<br><b>↑ ↓</b> klettern<br><b>Leertaste</b> springen<br><b>Esc</b> Pause</p></div>' +
+          '<div><h3>Touch</h3><p><b>◀ ▶</b> laufen<br><b>▲ ▼</b> klettern<br><b>Sprung</b> springen<br><b>II</b> Pause</p></div>' +
+        '</div>' +
+        '<p class="intro-weiter">Weiter mit beliebiger Taste oder Tippen</p>' +
+        '</div>';
     },
     pause: function () {
       return '<h2>Pause</h2>' +
@@ -99,7 +116,13 @@
   /* ---------- Was die Knöpfe tun ---------- */
   const AKTIONEN = {
     neuesSpiel: function () { zeige('modus'); },
-    waehleModus: function (k) { game().neuesSpiel(k.dataset.modus); schliessen(); },
+    // Modus gewählt -> erst das Intro (Kulisse schon im Look des Modus), dann Stufe 1
+    waehleModus: function (k) {
+      introModus = k.dataset.modus;
+      game().zeigeKulisse(introModus);
+      zeigeIntro();
+    },
+    anleitung: function () { introModus = null; zeigeIntro(); },
     zurueckStart: function () { zeige('start'); },
     weiterspielen: function (k) {
       // Am Anfang der gespeicherten Stufe, mit genau den gespeicherten Leben und Punkten
@@ -163,6 +186,18 @@
     if (g.aktiv && !g.geschummelt) Spiel.speicher.merkePunkte(g.modus, g.punkte);
   }
 
+  function zeigeIntro() {
+    introBereitAb = performance.now() + 300;
+    zeige('intro');
+  }
+
+  /** Intro überspringen: neues Spiel starten bzw. zurück ins Hauptmenü. */
+  function weiterNachIntro() {
+    if (aktuell !== 'intro' || performance.now() < introBereitAb) return;
+    if (introModus) { game().neuesSpiel(introModus); schliessen(); }
+    else zeigeStart();
+  }
+
   function zeigeStart() {
     // Hinter dem Startmenü steht Stufe 1 als Kulisse (wird nicht gespeichert)
     game().zeigeKulisse();
@@ -181,6 +216,12 @@
 
   /* ---------- Tastatur im Menü ---------- */
   window.addEventListener('keydown', function (e) {
+    // Intro: jede Taste geht weiter
+    if (aktuell === 'intro') {
+      e.preventDefault();
+      if (!e.repeat) weiterNachIntro();
+      return;
+    }
     if (e.code === 'Escape') {
       e.preventDefault();
       if (aktuell === null) pausiere();
@@ -212,6 +253,13 @@
       r.value = Math.max(0, Math.min(100, Number(r.value) + (plus ? 5 : -5)));
       r.dispatchEvent(new Event('input'));
     }
+  });
+
+  // Intro: Tippen irgendwo geht weiter. "click" kommt erst nach dem Loslassen –
+  // so landet der Finger nicht versehentlich auf einem Knopf des nächsten Menüs,
+  // und ein Druck auf "Sprung" lässt Lilu nicht gleich springen.
+  window.addEventListener('click', function () {
+    if (aktuell === 'intro') weiterNachIntro();
   });
 
   // Pause-Knopf (Touch)
