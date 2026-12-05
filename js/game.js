@@ -188,8 +188,10 @@
         ein.nimmBestaetigung();
         this.trefferTimer -= dt;
         if (this.trefferTimer <= 0) {
-          if (this.leben <= 0) this.zustand = 'gameover';
-          else this.neustartNachTreffer();
+          if (this.leben <= 0) {
+            this.zustand = 'gameover';
+            if (Spiel.beiGameOver) Spiel.beiGameOver();
+          } else this.neustartNachTreffer();
         }
         return;
       }
@@ -226,6 +228,7 @@
         if (darunter && Math.abs(w.x - sp.x) < 8) {
           sp.sprungPunkte.add(w);
           this.gibPunkte(C.punkte.wolkeUebersprungen, sp.x, sp.y - 26);
+          if (Spiel.beiWolkeUebersprungen) Spiel.beiWolkeUebersprungen();
         }
       }
     },

@@ -1,17 +1,31 @@
 /* =========================================================
-   audio.js – Töne mit der Web Audio API (keine Sounddateien).
-   Bisher: kurze Effekte für Eiswaffel und freigeschaltetes
-   Sternenlicht. In Etappe 4 kommen Musik und weitere Sounds dazu.
-   Die Effekt-Lautstärke kommt aus den Einstellungen (storage.js).
+   audio.js – Musik und Soundeffekte mit der Web Audio API
+   (keine Sounddateien: jeder Ton wird im Browser erzeugt).
+
+   - Musik: eigene fröhliche Chiptune-Melodie (Rechteck-Welle),
+     Bass (Dreieck-Welle) und leises Schlagzeug (Rauschen).
+     Die Noten werden immer ein kleines Stück im Voraus geplant,
+     damit der Takt exakt bleibt.
+   - Effekte: Sprung, Eis, Stern, Treffer, Wolke aufgelöst,
+     Stufe geschafft, Sieg, Game Over ...
+   - Lautstärken und Musik an/aus kommen aus den Einstellungen.
 
    Wichtig: Browser erlauben Ton erst nach der ersten Eingabe
-   (Taste oder Tippen). Deshalb wird der Audio-Kontext erst dann erzeugt.
+   (Taste oder Tippen). Deshalb startet der Ton erst dann.
+   Ton ist nett, aber nie wichtig: jeder Fehler wird abgefangen.
    ========================================================= */
 
 (function () {
   'use strict';
 
-  let ctx = null;
+  let ctx = null;          // Audio-Kontext
+  let musikBus = null;     // Lautstärkeregler für die ganze Musik
+  let rauschen = null;     // vorbereitetes Rauschen (für Schlagzeug, Treffer, Puff)
+
+  function einstellungen() {
+    return Spiel.speicher ? Spiel.speicher.daten.einstellungen
+                          : { musikLautstaerke: 0.6, effektLautstaerke: 0.8, musikAn: true };
+  }
 
   function audioStarten() {
     try {
@@ -19,61 +33,265 @@
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         ctx = new AC();
+        musikBus = ctx.createGain();
+        musikBus.gain.value = 0;
+        musikBus.connect(ctx.destination);
+        // 0,3 Sekunden weißes Rauschen
+        rauschen = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.3), ctx.sampleRate);
+        const d = rauschen.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        setInterval(planeMusik, 25);
       }
       if (ctx.state === 'suspended') ctx.resume();
     } catch (e) {
-      ctx = null;   // Ton ist nett, aber nie wichtig genug, um das Spiel zu stören
+      ctx = null;
     }
   }
   window.addEventListener('keydown', audioStarten);
   window.addEventListener('pointerdown', audioStarten);
 
-  /** Effekt-Lautstärke aus den Einstellungen (0..1). */
-  function effektLautstaerke() {
-    return Spiel.speicher ? Spiel.speicher.daten.einstellungen.effektLautstaerke : 1;
-  }
+  // Tab im Hintergrund / Handy gesperrt -> Ton anhalten
+  document.addEventListener('visibilitychange', function () {
+    if (!ctx) return;
+    try { if (document.hidden) ctx.suspend(); else ctx.resume(); } catch (e) { /* egal */ }
+  });
 
-  /** Spielt einen einzelnen Ton: Frequenz (Hz), Start (s ab jetzt), Dauer (s). */
-  function ton(frequenz, start, dauer, typ, lautstaerke) {
-    if (!ctx || ctx.state !== 'running') return;
-    lautstaerke = (lautstaerke || 0.12) * effektLautstaerke();
-    if (lautstaerke < 0.001) return;   // Regler auf 0 % -> stumm
+  function laeuft() { return ctx && ctx.state === 'running'; }
+
+  /* ================= Bausteine für Töne ================= */
+
+  /** Ein Ton mit Hüllkurve. ziel = musikBus oder null (= Effekt). */
+  function ton(frequenz, start, dauer, typ, laut, ziel, frequenzEnde) {
+    if (!laeuft()) return;
+    if (!ziel) laut = (laut || 0.12) * einstellungen().effektLautstaerke;
+    if (laut < 0.001) return;   // Regler auf 0 % -> stumm
     try {
-      const t0 = ctx.currentTime + start;
+      const t0 = Math.max(ctx.currentTime, start === undefined ? 0 : (ziel ? start : ctx.currentTime + start));
       const osz = ctx.createOscillator();
       const huelle = ctx.createGain();
       osz.type = typ || 'square';
-      osz.frequency.value = frequenz;
+      osz.frequency.setValueAtTime(frequenz, t0);
+      if (frequenzEnde) osz.frequency.exponentialRampToValueAtTime(frequenzEnde, t0 + dauer);
       // Kurzer Anschlag, dann sanft ausklingen (kein Knacken)
       huelle.gain.setValueAtTime(0, t0);
-      huelle.gain.linearRampToValueAtTime(lautstaerke, t0 + 0.01);
+      huelle.gain.linearRampToValueAtTime(laut, t0 + 0.008);
       huelle.gain.exponentialRampToValueAtTime(0.001, t0 + dauer);
-      osz.connect(huelle).connect(ctx.destination);
+      osz.connect(huelle).connect(ziel || ctx.destination);
       osz.start(t0);
       osz.stop(t0 + dauer + 0.02);
     } catch (e) { /* ignorieren */ }
   }
 
+  /** Gefiltertes Rauschen: für Schlagzeug, "Puff" und Treffer. */
+  function geraeusch(start, dauer, filterTyp, filterFrequenz, laut, ziel) {
+    if (!laeuft() || !rauschen) return;
+    if (!ziel) laut = laut * einstellungen().effektLautstaerke;
+    if (laut < 0.001) return;
+    try {
+      const t0 = Math.max(ctx.currentTime, ziel ? start : ctx.currentTime + start);
+      const quelle = ctx.createBufferSource();
+      quelle.buffer = rauschen;
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterTyp;
+      filter.frequency.value = filterFrequenz;
+      const huelle = ctx.createGain();
+      huelle.gain.setValueAtTime(laut, t0);
+      huelle.gain.exponentialRampToValueAtTime(0.001, t0 + dauer);
+      quelle.connect(filter).connect(huelle).connect(ziel || ctx.destination);
+      quelle.start(t0);
+      quelle.stop(t0 + dauer + 0.02);
+    } catch (e) { /* ignorieren */ }
+  }
+
+  // Notenname -> Frequenz, z. B. 'A4' = 440 Hz, 'C5' ≈ 523 Hz
+  const HALBTOENE = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+  function hz(name) {
+    const oktave = Number(name[name.length - 1]);
+    let halb = HALBTOENE[name[0]] + (oktave - 4) * 12;
+    if (name[1] === '#') halb += 1;
+    return 440 * Math.pow(2, halb / 12);
+  }
+
+  /* ================= Musik ================= */
+
+  /* Eigene Melodie in C-Dur, 8 Takte zu je 8 Achteln, läuft in Schleife.
+     Jeder Eintrag: [Note, Länge in Achteln]. */
+  const MELODIE = [
+    // Teil A
+    ['C5', 2], ['E5', 1], ['G5', 1], ['A5', 2], ['G5', 2],
+    ['F5', 1], ['E5', 1], ['D5', 2], ['E5', 2], ['C5', 2],
+    ['D5', 2], ['F5', 1], ['A5', 1], ['G5', 2], ['E5', 1], ['D5', 1],
+    ['C5', 2], ['D5', 1], ['E5', 1], ['G4', 4],
+    // Teil B
+    ['A4', 1], ['C5', 1], ['F5', 2], ['E5', 1], ['D5', 1], ['C5', 2],
+    ['B4', 1], ['D5', 1], ['G5', 2], ['F5', 1], ['E5', 1], ['D5', 2],
+    ['E5', 1], ['G5', 1], ['C6', 2], ['B5', 1], ['A5', 1], ['G5', 1], ['E5', 1],
+    ['F5', 2], ['D5', 2], ['C5', 4],
+  ];
+  // Bass: Grundton pro halbem Takt (gespielt: Grundton, dann Quinte)
+  const BASS = ['C3', 'C3', 'G2', 'G2', 'D3', 'D3', 'G2', 'G2', 'F2', 'F2', 'G2', 'G2', 'C3', 'C3', 'G2', 'C3'];
+  const SCHRITTE = 64;
+  const ACHTEL = 60 / 138 / 2;   // 138 Schläge pro Minute
+
+  // Melodie in eine Liste "was beginnt bei welchem Achtel" umrechnen
+  const MELODIE_SCHRITTE = new Array(SCHRITTE).fill(null);
+  (function () {
+    let s = 0;
+    for (const n of MELODIE) { MELODIE_SCHRITTE[s] = { f: hz(n[0]), laenge: n[1] }; s += n[1]; }
+  })();
+
+  let schritt = 0;           // aktuelles Achtel (0..63)
+  let naechsteZeit = 0;      // wann (Audio-Uhr) das nächste Achtel beginnt
+  let musikPauseBis = 0;     // während einer Fanfare schweigt die Musik
+
+  function spieleSchritt(s, t) {
+    const m = MELODIE_SCHRITTE[s];
+    if (m) {
+      ton(m.f, t, m.laenge * ACHTEL * 0.9, 'square', 0.06, musikBus);
+      ton(m.f * 2, t, Math.min(0.12, m.laenge * ACHTEL * 0.5), 'triangle', 0.025, musikBus);   // Glitzer obendrauf
+    }
+    // Bass auf jedem Viertel: Grundton, dann Quinte
+    if (s % 2 === 0) {
+      const grund = hz(BASS[Math.floor(s / 4)]);
+      ton(s % 4 === 0 ? grund : grund * 1.5, t, ACHTEL * 1.7, 'triangle', 0.17, musikBus);
+    }
+    // Schlagzeug: "Bumm" auf 1 und 3, leises Zischen auf jedem Achtel, "Tschak" auf 2 und 4
+    if (s % 4 === 0) ton(140, t, 0.12, 'sine', 0.22, musikBus, 45);
+    geraeusch(t, s % 2 === 1 ? 0.03 : 0.02, 'highpass', 7000, s % 2 === 1 ? 0.05 : 0.025, musikBus);
+    if (s % 8 === 4) geraeusch(t, 0.1, 'bandpass', 1800, 0.08, musikBus);
+  }
+
+  /** Wird alle 25 ms aufgerufen und plant die Noten der nächsten ~0,12 s. */
+  function planeMusik() {
+    if (!laeuft()) return;
+    const e = einstellungen();
+    // Lautstärke: aus den Einstellungen, im Pausenmenü etwas leiser
+    const pause = Spiel.ui && Spiel.ui.aktuell() === 'pause';
+    const ziel = e.musikAn ? e.musikLautstaerke * 0.7 * (pause ? 0.45 : 1) : 0;
+    musikBus.gain.setTargetAtTime(ziel, ctx.currentTime, 0.08);
+
+    const jetzt = ctx.currentTime;
+    if (!e.musikAn || jetzt < musikPauseBis) {
+      // Musik aus oder Fanfare läuft: später wieder am Anfang einsetzen
+      schritt = 0;
+      naechsteZeit = Math.max(jetzt, musikPauseBis) + 0.05;
+      return;
+    }
+    if (naechsteZeit < jetzt - 0.2) naechsteZeit = jetzt + 0.05;   // z. B. nach Tab-Wechsel
+    while (naechsteZeit < jetzt + 0.12) {
+      spieleSchritt(schritt, naechsteZeit);
+      naechsteZeit += ACHTEL;
+      schritt = (schritt + 1) % SCHRITTE;
+    }
+  }
+
+  /** Musik für eine Fanfare kurz anhalten (danach beginnt sie von vorn). */
+  function musikPause(sekunden) {
+    if (!laeuft()) return;
+    musikPauseBis = ctx.currentTime + sekunden;
+    musikBus.gain.cancelScheduledValues(ctx.currentTime);
+    musikBus.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+  }
+
+  /** Spielt eine Tonfolge: [[Note, Start, Dauer], ...] */
+  function folge(noten, typ, laut) {
+    for (const n of noten) ton(hz(n[0]), n[1], n[2], typ, laut);
+  }
+
+  /* ================= Soundeffekte ================= */
+
   Spiel.sound = {
+    // Sprung: kurzer Ton, der schnell nach oben gleitet
+    sprung: function () { ton(330, 0, 0.13, 'square', 0.06, null, 700); },
+
+    // Über eine Wolke gesprungen: kleines "Pling"
+    wolkeUebersprungen: function () {
+      ton(988, 0, 0.06, 'square', 0.05);
+      ton(1319, 0.05, 0.09, 'square', 0.05);
+    },
+
     // Eiswaffel gesammelt: zwei kurze, helle Töne
     eis: function () {
       ton(880, 0, 0.08, 'square', 0.08);
       ton(1320, 0.07, 0.12, 'square', 0.08);
     },
+
     // Neue Eiswaffel erscheint: kurzes "Plopp" nach oben
     eisErscheint: function () {
       ton(600, 0, 0.06, 'triangle', 0.12);
       ton(1200, 0.04, 0.1, 'sine', 0.08);
     },
+
     // Sternenlicht frei: kleine aufsteigende Tonfolge mit Glitzer
     zielFrei: function () {
       [523, 659, 784, 1047].forEach(function (f, i) { ton(f, i * 0.09, 0.25, 'triangle', 0.16); });
       ton(2093, 0.36, 0.4, 'sine', 0.07);
     },
+
+    // Stern-Kraft: schnelles Glitzer-Arpeggio
+    stern: function () {
+      ['G5', 'B5', 'D6', 'G6', 'D6', 'G6', 'B6'].forEach(function (n, i) {
+        ton(hz(n), i * 0.05, 0.12, 'square', 0.06);
+      });
+      ton(hz('G6'), 0.35, 0.4, 'sine', 0.06);
+    },
+
+    // Wolke mit Stern-Kraft aufgelöst: "Puff" + heller Glitzerton
+    wolkeAufgeloest: function () {
+      geraeusch(0, 0.18, 'bandpass', 1400, 0.25);
+      ton(1568, 0.03, 0.12, 'sine', 0.08);
+    },
+
+    // Treffer: absteigendes Brummen mit Rauschen
+    treffer: function () {
+      ton(520, 0, 0.45, 'sawtooth', 0.09, null, 80);
+      geraeusch(0, 0.25, 'lowpass', 900, 0.25);
+    },
+
+    // Stufe geschafft: kurze fröhliche Fanfare
+    geschafft: function () {
+      musikPause(1.8);
+      folge([['C5', 0, 0.12], ['E5', 0.12, 0.12], ['G5', 0.24, 0.12], ['C6', 0.36, 0.5]], 'square', 0.08);
+      folge([['C4', 0, 0.3], ['G3', 0.36, 0.5]], 'triangle', 0.18);
+    },
+
+    // Gewonnen: längere Sieges-Fanfare
+    gewonnen: function () {
+      musikPause(3.6);
+      folge([['G4', 0, 0.14], ['C5', 0.15, 0.14], ['E5', 0.3, 0.14], ['G5', 0.45, 0.3],
+             ['E5', 0.78, 0.14], ['G5', 0.93, 0.14], ['C6', 1.08, 0.9]], 'square', 0.08);
+      folge([['C4', 0, 0.4], ['E4', 0.45, 0.3], ['C4', 0.78, 0.3], ['C3', 1.08, 0.9]], 'triangle', 0.2);
+      ton(hz('C7'), 1.1, 0.8, 'sine', 0.04);
+    },
+
+    // Game Over: langsam absteigende, traurige Töne
+    gameOver: function () {
+      musikPause(3);
+      folge([['G4', 0, 0.3], ['F#4', 0.32, 0.3], ['F4', 0.64, 0.3], ['E4', 0.96, 0.8]], 'triangle', 0.18);
+      folge([['C3', 0.96, 0.8]], 'triangle', 0.15);
+    },
+
+    // Die Musik-Einstellungen haben sich geändert -> sofort übernehmen
+    einstellungen: function () { if (laeuft()) planeMusik(); },
   };
 
-  // Verbindung zur Spiellogik (game.js ruft diese Haken auf)
+  // Verbindung zur Spiellogik (game.js, player.js und ui.js rufen diese Haken auf)
+  Spiel.beiSprung = Spiel.sound.sprung;
+  Spiel.beiWolkeUebersprungen = Spiel.sound.wolkeUebersprungen;
   Spiel.beiEis = Spiel.sound.eis;
   Spiel.beiEisErscheint = Spiel.sound.eisErscheint;
   Spiel.beiZielFrei = Spiel.sound.zielFrei;
+  Spiel.beiStern = Spiel.sound.stern;
+  Spiel.beiWolkeAufgeloest = Spiel.sound.wolkeAufgeloest;
+  Spiel.beiTreffer = Spiel.sound.treffer;
+  Spiel.beiGameOver = Spiel.sound.gameOver;
+  Spiel.beiZiel = function (zustand) {
+    if (zustand === 'gewonnen') Spiel.sound.gewonnen(); else Spiel.sound.geschafft();
+  };
+  Spiel.beiEinstellungen = Spiel.sound.einstellungen;
+
+  // Nur zum Testen in der Konsole
+  Spiel.audioInfo = function () {
+    return { zustand: ctx ? ctx.state : 'aus', schritt: schritt, musikLautstaerke: musikBus ? musikBus.gain.value : 0 };
+  };
 })();
