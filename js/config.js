@@ -16,6 +16,9 @@ Spiel.CONFIG = {
   // Physik wird in festen kleinen Schritten gerechnet -> gleich schnell auf jedem Bildschirm
   physikSchritt: 1 / 120,
 
+  // Countdown pro Stufe in Sekunden – gilt für ALLE Modi (Mittel, Schwer und später Koop)
+  zeitLimit: 120,
+
   spieler: {
     laufTempo: 85,
     sprungKraft: 235,        // Startgeschwindigkeit nach oben (ergibt ca. 42 px Sprunghöhe)
@@ -94,7 +97,6 @@ Spiel.CONFIG = {
   /* Die beiden Schwierigkeitsstufen ("Modi"), jeder mit 5 eigenen Stufen.
      Pro Modus:
        name       wird im Menü angezeigt
-       zeitLimit  Sekunden Countdown pro Stufe
        look       'abend' = Pastell-Abendhimmel, 'lava' = dunkelroter Himmel mit Lava
        musik      grundTempo  Schläge pro Minute in Stufe 1
                   proStufe    so viel schneller wird die Musik mit jeder Stufe
@@ -113,7 +115,6 @@ Spiel.CONFIG = {
   modi: {
     mittel: {
       name: 'Mittel',
-      zeitLimit: 45,
       look: 'abend',
       musik: { grundTempo: 138, proStufe: 4, eilFaktor: 1.15, duester: false },
       stufen: [
@@ -126,7 +127,6 @@ Spiel.CONFIG = {
     },
     schwer: {
       name: 'Schwer',
-      zeitLimit: 40,
       look: 'lava',
       musik: { grundTempo: 150, proStufe: 5, eilFaktor: 1.15, duester: true },
       // Stufe 1 ist so schwer wie Mittel-Stufe 5 (mit mehr Sturmwolken), dann immer schwerer.

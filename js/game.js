@@ -126,7 +126,7 @@
       this.zielFrei = false;
       this.hinweisZeit = 0;
       this.zeit = 0;
-      this.zeitRest = this.modusDaten().zeitLimit;
+      this.zeitRest = C.zeitLimit;
       this.trefferGrund = null;
       this.zustand = 'spielen';
       this.eis = this.neueEiswaffel();
