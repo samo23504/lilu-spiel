@@ -41,7 +41,9 @@
     zeit: 0,          // Zeit in der aktuellen Stufe
     animZeit: 0,      // läuft immer weiter (für Blinken usw.)
     letzterBonus: 0,
-    punkteBeiStufenstart: 0, // für "Stufe neu starten"
+    punkteBeiStufenstart: 0, // für "Stufe neu starten" und den Spielstand
+    aktiv: false,            // false = nur Kulisse hinter dem Startmenü
+    geschummelt: false,      // true = Debug-Tasten benutzt -> nichts speichern
     rekordVorher: 0,         // Highscore vor diesem Spiel (für "Neuer Rekord!")
     trefferTimer: 0,  // Restzeit der Treffer-Animation
     stern: null,      // Stern auf dem Spielfeld (oder null)
@@ -52,23 +54,58 @@
     zielFrei: false,  // Sternenlicht freigeschaltet (alle Eiswaffeln gesammelt)?
     hinweisZeit: 0,   // damit der Hinweis "Erst Eis sammeln" nicht dauernd erscheint
 
-    /** Neues Spiel: 3 Leben, 0 Punkte. startIndex = Stufe für "Weiterspielen" (sonst Stufe 1). */
-    neuesSpiel: function (startIndex) {
-      this.punkte = 0;
-      this.leben = C.spieler.startLeben;
-      this.rekordVorher = Spiel.speicher ? Spiel.speicher.daten.highscore : 0;
-      this.starteStufe(startIndex || 0);
+    /** Neues Spiel: das EINZIGE, was mit vollen 3 Leben und 0 Punkten beginnt. */
+    neuesSpiel: function () {
+      this.beginneSpiel(0, C.spieler.startLeben, 0);
     },
 
-    /** "Stufe neu starten" im Pausenmenü: Punkte wie beim Stufenbeginn, Leben bleiben. */
+    /** "Weiterspielen": genau mit gespeicherter Stufe, Leben und Punkten. */
+    fortsetzen: function (stand) {
+      this.beginneSpiel(stand.stufe, stand.leben, stand.punkte);
+    },
+
+    beginneSpiel: function (stufe, leben, punkte) {
+      this.aktiv = true;
+      this.geschummelt = false;
+      this.punkte = punkte;
+      this.leben = leben;
+      this.rekordVorher = Spiel.speicher ? Spiel.speicher.daten.highscore : 0;
+      this.starteStufe(stufe);
+    },
+
+    /** Nur Kulisse hinter dem Startmenü: wird NICHT gespeichert. */
+    zeigeKulisse: function () {
+      this.aktiv = false;
+      this.punkte = 0;
+      this.leben = C.spieler.startLeben;
+      this.starteStufe(0);
+    },
+
+    /** "Stufe neu starten" im Pausenmenü: Punkte wie beim Stufenbeginn, Leben bleiben wie sie sind. */
     stufeNeuStarten: function () {
       this.punkte = this.punkteBeiStufenstart;
       this.starteStufe(this.stufeIndex);
     },
 
+    /* ---------- Spielstand speichern ----------
+       Gespeichert werden Stufe, aktuelle Leben und die Punkte zu Beginn
+       der Stufe (weitergespielt wird ja am Stufenanfang – so kann man
+       Punkte nicht durch Neuladen mehrfach sammeln).
+       Nicht gespeichert wird die Kulisse hinter dem Startmenü und ein
+       Spiel, in dem mit den Debug-Tasten Stufen übersprungen wurden. */
+    darfSpeichern: function () { return this.aktiv && !this.geschummelt && !!Spiel.speicher; },
+
+    speichereSpielstand: function (stufe, punkte) {
+      if (this.darfSpeichern()) Spiel.speicher.setzeSpielstand({ stufe: stufe, leben: this.leben, punkte: punkte });
+    },
+
+    loescheSpielstand: function () {
+      if (this.darfSpeichern()) Spiel.speicher.loescheSpielstand();
+    },
+
     starteStufe: function (index) {
-      if (Spiel.speicher) Spiel.speicher.merkeStufe(index);
       this.punkteBeiStufenstart = this.punkte;
+      this.speichereSpielstand(index, this.punkte);
       this.stufeIndex = index;
       this.stufe = C.stufen[index];
       this.level = Spiel.baueLevel(this.stufe.layout);
@@ -275,6 +312,10 @@
        Danach geht es in update() mit Neustart oder Game Over weiter. */
     verliereLeben: function () {
       this.leben = Math.max(0, this.leben - 1);
+      // Sofort speichern, damit Hauptmenü/Neuladen die Leben nicht wieder auffüllt.
+      // Letztes Leben weg -> Spielstand löschen (auch wenn das Menü vor "Game Over" geöffnet wird).
+      if (this.leben > 0) this.speichereSpielstand(this.stufeIndex, this.punkteBeiStufenstart);
+      else this.loescheSpielstand();
       this.zustand = 'getroffen';
       this.trefferTimer = C.treffer.animDauer;
       if (Spiel.beiTreffer) Spiel.beiTreffer();
@@ -306,6 +347,10 @@
         this.letzterBonus = Math.max(0, p.zeitBonusStart - Math.floor(this.zeit) * p.zeitBonusProSekunde);
         this.gibPunkte(p.stufeGeschafft + this.letzterBonus, sp.x, sp.y - 30);
         this.zustand = this.istLetzteStufe() ? 'gewonnen' : 'geschafft';
+        // Geschafft: es geht an der nächsten Stufe weiter (mit allen Punkten bis jetzt).
+        // Gewonnen: Spiel ist zu Ende, kein "Weiterspielen" mehr.
+        if (this.zustand === 'geschafft') this.speichereSpielstand(this.stufeIndex + 1, this.punkte);
+        else this.loescheSpielstand();
         if (Spiel.beiZiel) Spiel.beiZiel(this.zustand);
       }
     },

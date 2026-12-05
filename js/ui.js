@@ -37,7 +37,10 @@
       return '<h1>Lilu und das<br>Sternenlicht</h1>' +
         '<p class="untertitel">Hol das Sternenlicht von Graf Gewitter zurück!</p>' +
         knopf('neuesSpiel', 'Neues Spiel') +
-        (sp.hatSpielstand() ? knopf('weiterspielen', 'Weiterspielen (Stufe ' + (sp.daten.hoechsteStufe + 1) + ')') : '') +
+        (sp.hatSpielstand()
+          ? knopf('weiterspielen', 'Weiterspielen (Stufe ' + (sp.daten.spielstand.stufe + 1) + ' · ' +
+                  '♥'.repeat(sp.daten.spielstand.leben) + ')')
+          : '') +
         knopf('einstellungen', 'Einstellungen') +
         '<p class="rekord">Rekord: ' + sp.daten.highscore + '</p>';
     },
@@ -86,8 +89,10 @@
   const AKTIONEN = {
     neuesSpiel: function () { game().neuesSpiel(); schliessen(); },
     weiterspielen: function () {
-      // Am Anfang der höchsten erreichten Stufe, mit 3 Leben und 0 Punkten
-      game().neuesSpiel(Spiel.speicher.daten.hoechsteStufe);
+      // Am Anfang der gespeicherten Stufe, mit genau den gespeicherten Leben und Punkten
+      const stand = Spiel.speicher.daten.spielstand;
+      if (!stand) { zeigeStart(); return; }
+      game().fortsetzen(stand);
       schliessen();
     },
     einstellungen: function () { vorEinstellungen = aktuell; zeige('einstellungen'); },
@@ -100,7 +105,7 @@
     },
     fortsetzen: function () { schliessen(); },
     stufeNeu: function () { game().stufeNeuStarten(); schliessen(); },
-    hauptmenue: function () { Spiel.speicher.merkePunkte(game().punkte); zeigeStart(); },
+    hauptmenue: function () { merkeRekord(); zeigeStart(); },
     weiter: function () { game().starteStufe(game().stufeIndex + 1); schliessen(); },
     nochmal: function () { game().neuesSpiel(); schliessen(); },
   };
@@ -138,9 +143,15 @@
     letzterZustand = game().zustand;
   }
 
+  /** Highscore merken – aber nicht, wenn mit Debug-Tasten geschummelt wurde. */
+  function merkeRekord() {
+    const g = game();
+    if (g.aktiv && !g.geschummelt) Spiel.speicher.merkePunkte(g.punkte);
+  }
+
   function zeigeStart() {
-    // Hinter dem Startmenü steht Stufe 1 als Kulisse
-    game().neuesSpiel();
+    // Hinter dem Startmenü steht Stufe 1 als Kulisse (wird nicht gespeichert)
+    game().zeigeKulisse();
     letzterZustand = game().zustand;
     zeige('start');
   }
@@ -210,14 +221,14 @@
       const g = game();
       if (g.zustand === letzterZustand) return;
       letzterZustand = g.zustand;
+      // (Den Spielstand für "Weiterspielen" speichert/löscht game.js selbst.)
       if (g.zustand === 'geschafft') {
-        Spiel.speicher.merkePunkte(g.punkte);
-        Spiel.speicher.merkeStufe(g.stufeIndex + 1);   // nächste Stufe gilt schon als erreicht
+        merkeRekord();
         zeige('geschafft');
       } else if (g.zustand === 'gameover' || g.zustand === 'gewonnen') {
-        Spiel.speicher.merkePunkte(g.punkte);
+        merkeRekord();
         // Neuer Rekord = besser als vor diesem Spiel UND mindestens so gut wie der gespeicherte
-        neuerRekord = g.punkte > g.rekordVorher && g.punkte >= Spiel.speicher.daten.highscore;
+        neuerRekord = !g.geschummelt && g.punkte > g.rekordVorher && g.punkte >= Spiel.speicher.daten.highscore;
         zeige(g.zustand);
       }
     },

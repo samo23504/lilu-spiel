@@ -156,34 +156,47 @@
     ctx.restore();
   }
 
-  /* Kleiner Pfeil am Spielfeldrand auf Lilus Höhe: zeigt, ob die Eiswaffel
-     über (▲) oder unter (▼) Lilu liegt – oder auf gleicher Höhe (◀ / ▶). */
+  /* Kleiner, halb durchsichtiger Pfeil, der in kurzem Abstand um Lilu kreist
+     und immer zur aktuellen Eiswaffel zeigt. Ist die Eiswaffel nah (gleiche
+     Plattform oder kurze Strecke), blendet er sich sanft aus.
+     Drehung und Ein-/Ausblenden werden weich nachgeführt (kein Zappeln). */
+  const pfeil = { winkel: 0, sichtbar: 0, letzteZeit: 0, aktiv: false };
+  Spiel.eisPfeil = pfeil;   // nur zum Testen in der Konsole
+
   function zeichneEisPfeil(ctx, g) {
-    const e = g.eis, sp = g.spieler;
-    if (!e || g.zustand !== 'spielen' || Spiel.ui.offen()) return;
-    const dy = e.y - (sp.y - 10);
-    const rechts = e.x > C.breite / 2;
-    const x = rechts ? C.breite - 13 : 13;
-    const y = Spiel.begrenze(sp.y - 12, 24, C.hoehe - 16);
-    const wippen = Math.sin(g.animZeit * 6) * 2;
+    const e = g.eis, sp = g.spieler, P = C.eisPfeil;
+    const dt = Math.max(0, Math.min(0.1, g.animZeit - pfeil.letzteZeit));
+    pfeil.letzteZeit = g.animZeit;
+    if (!e || g.zustand !== 'spielen' || Spiel.ui.offen()) { pfeil.sichtbar = 0; pfeil.aktiv = false; return; }
+
+    const mx = sp.x, my = sp.y - C.spieler.hoehe / 2;          // Mitte von Lilu
+    const dx = e.x - mx, dy = e.y - my;
+    const nah = e.traeger === g.ebeneVonLilu() || Math.hypot(dx, dy) < P.nahAbstand;
+    const ziel = Math.atan2(dy, dx);
+
+    // Winkel weich nachführen (über den kürzesten Weg); beim ersten Mal direkt setzen
+    if (!pfeil.aktiv) { pfeil.winkel = ziel; pfeil.aktiv = true; }
+    let diff = ziel - pfeil.winkel;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    pfeil.winkel += diff * Math.min(1, dt * 10);
+    pfeil.sichtbar += ((nah ? 0 : 1) - pfeil.sichtbar) * Math.min(1, dt * 6);
+    if (pfeil.sichtbar < 0.02) return;
+
+    const puls = 0.5 + 0.5 * Math.sin(g.animZeit * 4);
+    const alpha = (P.alphaMin + (P.alphaMax - P.alphaMin) * puls) * pfeil.sichtbar;
+    const r = P.radius + puls * 1.5;
 
     ctx.save();
-    ctx.translate(x, y);
-    // Hintergrund-Kreis
-    ctx.fillStyle = 'rgba(40, 25, 70, 0.55)';
-    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffd1e6';
+    ctx.translate(mx + Math.cos(pfeil.winkel) * r, my + Math.sin(pfeil.winkel) * r);
+    ctx.rotate(pfeil.winkel);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#fff4fa';
+    ctx.strokeStyle = 'rgba(120, 60, 120, 0.8)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    if (Math.abs(dy) < 30) {
-      // gleiche Ebene: Pfeil zur Seite
-      const r = rechts ? 1 : -1;
-      ctx.moveTo(r * (6 + wippen), 0); ctx.lineTo(-r * 3, -5); ctx.lineTo(-r * 3, 5);
-    } else if (dy < 0) {
-      ctx.moveTo(0, -6 - wippen); ctx.lineTo(-5, 3); ctx.lineTo(5, 3);     // ▲ darüber
-    } else {
-      ctx.moveTo(0, 6 + wippen); ctx.lineTo(-5, -3); ctx.lineTo(5, -3);    // ▼ darunter
-    }
-    ctx.closePath(); ctx.fill();
+    ctx.moveTo(5, 0); ctx.lineTo(-3, -4.5); ctx.lineTo(-1.5, 0); ctx.lineTo(-3, 4.5);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 

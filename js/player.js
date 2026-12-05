@@ -25,6 +25,7 @@
     this.puffer = 0;           // gemerkter Sprungwunsch
     this.schutz = 0;           // Restzeit der Unverwundbarkeit nach Treffer
     this.sternZeit = 0;        // Restzeit der Stern-Kraft
+    this.leiterSperre = 0;     // kurz nach einem Absprung keine Leiter greifen
     this.sprungPunkte = new Set(); // Wolken, für die es in diesem Sprung schon Punkte gab
     this.laufZeit = 0;         // für Animationen
   };
@@ -75,26 +76,38 @@
         const L = this.findeLeiter(level, 'oben');
         if (L) this.betreteLeiter(L);
       }
-    } else if (this.zustand === 'luft' && ein.hoch && !ein.runter) {
+    } else if (this.zustand === 'luft' && ein.hoch && !ein.runter && this.leiterSperre <= 0) {
       const L = this.findeLeiterInDerLuft(level);
       if (L) this.betreteLeiter(L);
     }
+    this.leiterSperre = Math.max(0, this.leiterSperre - dt);
 
     /* ---------- Klettern ---------- */
     if (this.zustand === 'leiter') {
       const L = this.leiter;
-      // Weich in die Mitte der Leiter rutschen
-      const dx = L.x - this.x, schritt = c.leiterRutschTempo * dt;
-      this.x = Math.abs(dx) <= schritt ? L.x : this.x + Math.sign(dx) * schritt;
-
       const oben = Spiel.traegerY(level.traeger[L.oben], L.x);
       const unten = Spiel.traegerY(level.traeger[L.unten], L.x);
-      const richtung = (ein.runter ? 1 : 0) - (ein.hoch ? 1 : 0);
-      this.y += richtung * c.kletterTempo * dt;
-      if (richtung !== 0) this.laufZeit += dt;
-      if (this.y <= oben) this.steigeAb(L.oben, oben);
-      else if (this.y >= unten) this.steigeAb(L.unten, unten);
-      return;
+      const seite = (ein.rechts ? 1 : 0) - (ein.links ? 1 : 0);
+
+      if (this.puffer > 0) {
+        // Sprung von der Leiter: mit Richtung seitlich weg, ohne Richtung kleiner Hopser
+        this.springeVonLeiter(seite);
+      } else if (seite !== 0 && Math.abs(this.y - oben) <= c.leiterAbsteigen) {
+        this.steigeAb(L.oben, oben);           // auf Plattformhöhe: einfach seitlich weglaufen
+      } else if (seite !== 0 && Math.abs(this.y - unten) <= c.leiterAbsteigen) {
+        this.steigeAb(L.unten, unten);
+      } else {
+        // Normales Klettern; dabei weich in die Mitte der Leiter rutschen
+        const dx = L.x - this.x, schritt = c.leiterRutschTempo * dt;
+        this.x = Math.abs(dx) <= schritt ? L.x : this.x + Math.sign(dx) * schritt;
+        const richtung = (ein.runter ? 1 : 0) - (ein.hoch ? 1 : 0);
+        this.y += richtung * c.kletterTempo * dt;
+        if (richtung !== 0) this.laufZeit += dt;
+        if (this.y <= oben) this.steigeAb(L.oben, oben);
+        else if (this.y >= unten) this.steigeAb(L.unten, unten);
+        return;
+      }
+      // Abgesprungen oder abgestiegen: im selben Schritt normal weiter (laufen/fliegen) -> keine Verzögerung
     }
 
     /* ---------- Laufen ---------- */
@@ -149,6 +162,20 @@
     this.leiter = L;            // x rutscht beim Klettern weich zur Leitermitte
     this.vx = 0;
     this.vy = 0;
+  };
+
+  /** Absprung von der Leiter. seite: -1 links, 1 rechts, 0 = kleiner Hopser nach oben. */
+  P.springeVonLeiter = function (seite) {
+    const c = C.spieler;
+    this.zustand = 'luft';
+    this.leiter = null;
+    this.vy = -c.sprungKraft * (seite !== 0 ? c.leiterSprungFaktor : c.leiterHopserFaktor);
+    if (seite !== 0) this.blick = seite;
+    this.puffer = 0;
+    this.coyote = 0;
+    this.leiterSperre = c.leiterSperre;   // nicht sofort wieder an derselben Leiter festhalten
+    this.sprungPunkte.clear();
+    if (Spiel.beiSprung) Spiel.beiSprung();
   };
 
   P.steigeAb = function (traeger, y) {

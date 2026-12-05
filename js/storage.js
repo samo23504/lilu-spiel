@@ -15,7 +15,11 @@
 
   function standard() {
     return {
-      hoechsteStufe: 0,        // Index der höchsten erreichten Stufe (0 = Stufe 1)
+      // Laufendes Spiel zum Weiterspielen, oder null (kein Spiel / nach Game Over)
+      //   stufe  = Stufe, an deren Anfang es weitergeht (0 = Stufe 1)
+      //   leben  = aktuelle Leben
+      //   punkte = Punkte zu Beginn dieser Stufe
+      spielstand: null,
       highscore: 0,
       einstellungen: {
         musikLautstaerke: 0.6, // 0..1
@@ -30,12 +34,24 @@
     return (typeof wert === 'number' && isFinite(wert)) ? Math.max(min, Math.min(max, wert)) : std;
   }
 
-  /** Macht aus beliebigen (evtl. kaputten) Daten einen gültigen Spielstand. */
+  /** Prüft einen gespeicherten Spielstand; ungültig -> null (dann kein "Weiterspielen"). */
+  function bereinigeSpielstand(st) {
+    if (!st || typeof st !== 'object') return null;
+    const maxStufe = Spiel.CONFIG.stufen.length - 1;
+    const leben = zahl(st.leben, 0, Spiel.CONFIG.spieler.startLeben, 0);
+    if (leben < 1) return null;           // ohne Leben gibt es nichts weiterzuspielen
+    return {
+      stufe: Math.floor(zahl(st.stufe, 0, maxStufe, 0)),
+      leben: Math.floor(leben),
+      punkte: Math.floor(zahl(st.punkte, 0, 1e9, 0)),
+    };
+  }
+
+  /** Macht aus beliebigen (evtl. kaputten) Daten einen gültigen Speicherinhalt. */
   function bereinige(roh) {
     const s = standard();
     if (!roh || typeof roh !== 'object') return s;
-    const maxStufe = Spiel.CONFIG.stufen.length - 1;
-    s.hoechsteStufe = Math.floor(zahl(roh.hoechsteStufe, 0, maxStufe, 0));
+    s.spielstand = bereinigeSpielstand(roh.spielstand);
     s.highscore = Math.floor(zahl(roh.highscore, 0, 1e9, 0));
     const e = roh.einstellungen;
     if (e && typeof e === 'object') {
@@ -70,12 +86,19 @@
     /** Aktuelle Daten (nur lesen; ändern über die Funktionen unten). */
     get daten() { return daten; },
 
-    /** Gibt es einen Spielstand, bei dem sich "Weiterspielen" lohnt? (ab Stufe 2) */
-    hatSpielstand: function () { return daten.hoechsteStufe >= 1; },
+    /** Gibt es ein laufendes Spiel zum Weiterspielen? */
+    hatSpielstand: function () { return daten.spielstand !== null; },
 
-    /** Merkt sich die erreichte Stufe (nur wenn sie höher ist als bisher). */
-    merkeStufe: function (index) {
-      if (index > daten.hoechsteStufe) { daten.hoechsteStufe = index; speichern(); }
+    /** Speichert das laufende Spiel ({stufe, leben, punkte}). */
+    setzeSpielstand: function (stand) {
+      daten.spielstand = bereinigeSpielstand(stand);
+      speichern();
+    },
+
+    /** Löscht das laufende Spiel (nach Game Over oder Gewinn). */
+    loescheSpielstand: function () {
+      daten.spielstand = null;
+      speichern();
     },
 
     /** Neue Punktzahl melden. Gibt true zurück, wenn es ein neuer Rekord ist. */

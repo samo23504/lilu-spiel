@@ -25,6 +25,10 @@ Spiel.CONFIG = {
     sprungPuffer: 0.12,      // so lange "merkt" sich das Spiel einen zu früh gedrückten Sprung
     leiterFang: 12,          // so nah (seitlich) muss man an der Leiter sein, um sie zu greifen
     leiterRutschTempo: 260,  // so schnell rutscht Lilu beim Greifen mittig auf die Leiter
+    leiterSprungFaktor: 0.8, // Sprung seitlich von der Leiter: 80 % der normalen Sprungkraft
+    leiterHopserFaktor: 0.55,// Sprung ohne Richtung: kleiner Hopser
+    leiterSperre: 0.25,      // Sekunden nach dem Absprung, bevor wieder eine Leiter gegriffen wird
+    leiterAbsteigen: 8,      // so nah an einer Plattform kann man seitlich von der Leiter gehen
     breite: 18, hoehe: 22,   // Grafikgröße
     trefferBreite: 10,       // Trefferzone (kleiner als die Grafik = faires Spielgefühl)
     trefferHoehe: 14,
@@ -54,6 +58,14 @@ Spiel.CONFIG = {
     abstandWolke: 45,        // nicht so nah an einer Wolke auf derselben Plattform
     randAbstand: 20,         // nicht ganz am Ende einer Plattform
     popDauer: 0.5,           // Dauer der Aufplopp-Animation
+  },
+
+  // Kleiner Pfeil, der um Lilu kreist und zur Eiswaffel zeigt
+  eisPfeil: {
+    radius: 24,              // Abstand von Lilus Mitte (Lilu bleibt frei)
+    alphaMin: 0.35,          // Durchsichtigkeit beim Pulsieren (0 = unsichtbar, 1 = voll)
+    alphaMax: 0.7,
+    nahAbstand: 70,          // näher als das (oder gleiche Plattform) -> ausblenden
   },
 
   stern: {
