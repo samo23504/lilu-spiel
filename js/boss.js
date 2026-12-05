@@ -39,6 +39,12 @@
     return null;
   };
 
+  /** Lässt Graf Gewitter eine Weile nicht werfen (z. B. nach einem Treffer). */
+  B.pausiere = function (sekunden) {
+    this.timer = sekunden;
+    this.ausholen = 0;
+  };
+
   /** Wer Graf Gewitter berührt, verliert ebenfalls ein Leben. */
   B.trefferzone = function () {
     return { x: this.x - 18, y: this.y - 32, b: 36, h: 30 };

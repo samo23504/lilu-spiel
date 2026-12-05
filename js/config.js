@@ -27,8 +27,13 @@ Spiel.CONFIG = {
     breite: 18, hoehe: 22,   // Grafikgröße
     trefferBreite: 10,       // Trefferzone (kleiner als die Grafik = faires Spielgefühl)
     trefferHoehe: 14,
-    startLeben: 3,
-    schutzNachTreffer: 2.0,  // Sekunden unverwundbar nach einem Treffer
+    startLeben: 3,           // gelten für das ganze Spiel, nicht pro Stufe
+    schutzNachTreffer: 2.0,  // Sekunden unverwundbar nach dem Neustart (Lilu blinkt)
+  },
+
+  treffer: {
+    animDauer: 1.3,          // so lange läuft die Treffer-Animation (Spiel steht still)
+    bossPause: 2.5,          // so lange wirft Graf Gewitter nach dem Neustart nicht
   },
 
   wolke: {

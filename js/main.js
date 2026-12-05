@@ -79,7 +79,18 @@
     const g = Spiel.game;
     setzeHud('hud-stufe', String(g.stufeIndex + 1));
     setzeHud('hud-punkte', String(g.punkte));
-    setzeHud('hud-leben', g.leben > 0 ? '♥'.repeat(g.leben) : '–');
+    // Volle Herzen = übrige Leben, leere Herzen = verlorene Leben
+    const voll = '♥'.repeat(g.leben);
+    const leer = '♡'.repeat(Math.max(0, C.spieler.startLeben - g.leben));
+    const vorher = hudWerte['hud-leben'];
+    setzeHud('hud-leben', voll + leer);
+    // Leben verloren -> Anzeige blinkt kurz rot auf
+    if (vorher !== undefined && vorher !== hudWerte['hud-leben'] && g.zustand === 'getroffen') {
+      const anzeige = el('hud-leben');
+      anzeige.classList.remove('verloren');
+      void anzeige.offsetWidth;            // Trick: startet die CSS-Animation neu
+      anzeige.classList.add('verloren');
+    }
   }
 
   /* ---------- Spielschleife ----------

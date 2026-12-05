@@ -17,7 +17,8 @@
     zeichneZiel(ctx, g);
     zeichneBoss(ctx, g.boss);
     for (const w of g.wolken) zeichneWolke(ctx, w);
-    zeichneSpieler(ctx, g.spieler, g.animZeit);
+    if (g.zustand === 'getroffen') zeichneTreffer(ctx, g);
+    else zeichneSpieler(ctx, g.spieler, g.animZeit);
     zeichneTexte(ctx, g.texte);
     if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g);
     if (g.zustand === 'geschafft') zeichneMeldung(ctx, 'Geschafft!', 'Zeitbonus: ' + g.letzterBonus, g);
@@ -100,6 +101,36 @@
     // Auge zeigt die Blickrichtung
     ctx.fillStyle = '#2b2040';
     ctx.fillRect(sp.x + sp.blick * 4 - 2, sp.y - c.hoehe + 6, 4, 4);
+  }
+
+  /* Treffer-Animation: Lilu hüpft hoch, dreht sich, flackert,
+     und kleine Sternchen kreisen um sie herum. */
+  function zeichneTreffer(ctx, g) {
+    const sp = g.spieler, c = C.spieler;
+    const p = 1 - g.trefferTimer / C.treffer.animDauer;   // Fortschritt 0 → 1
+    const hops = Math.sin(Math.min(p * 2, 1) * Math.PI) * 16;
+    const mx = sp.x, my = sp.y - c.hoehe / 2 - hops;
+
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(p * Math.PI * 4);
+    ctx.fillStyle = Math.floor(p * 20) % 2 === 0 ? '#ffffff' : '#ff8fb8';
+    ctx.fillRect(-c.breite / 2, -c.hoehe / 2, c.breite, c.hoehe);
+    ctx.restore();
+
+    // Kreisende Sternchen
+    ctx.fillStyle = '#fff3a0';
+    for (let i = 0; i < 5; i++) {
+      const w = p * Math.PI * 3 + i * Math.PI * 2 / 5;
+      ctx.beginPath();
+      ctx.arc(mx + Math.cos(w) * 18, my + Math.sin(w) * 8 - 14, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Autsch!', mx, my - 30);
   }
 
   function zeichneTexte(ctx, texte) {

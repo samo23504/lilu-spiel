@@ -2,6 +2,7 @@
    game.js – Der Spielzustand: Punkte, Leben, Stufe, Kollisionen.
    Zustände:
      'spielen'   normales Spiel
+     'getroffen' Treffer-Animation läuft, alles steht still
      'geschafft' Sternenlicht erreicht
      'gameover'  keine Leben mehr
    ========================================================= */
@@ -39,6 +40,7 @@
     zeit: 0,          // Zeit in der aktuellen Stufe
     animZeit: 0,      // läuft immer weiter (für Blinken usw.)
     letzterBonus: 0,
+    trefferTimer: 0,  // Restzeit der Treffer-Animation
 
     neuesSpiel: function () {
       this.punkte = 0;
@@ -62,6 +64,17 @@
       const ein = Spiel.eingabe;
       this.animZeit += dt;
       this.aktualisiereTexte(dt);
+
+      if (this.zustand === 'getroffen') {
+        // Während der Animation zählen keine Tasten
+        ein.nimmBestaetigung();
+        this.trefferTimer -= dt;
+        if (this.trefferTimer <= 0) {
+          if (this.leben <= 0) this.zustand = 'gameover';
+          else this.neustartNachTreffer();
+        }
+        return;
+      }
 
       if (this.zustand !== 'spielen') {
         // Warten auf Bestätigung (Leertaste, Enter, Tippen)
@@ -108,23 +121,28 @@
       const zone = sp.trefferzone();
 
       for (const w of this.wolken) {
-        if (kreisTrifftRechteck(w.trefferkreis(), zone)) {
-          w.zustand = 'weg';           // die Wolke verpufft
-          this.verliereLeben();
-          return;
-        }
+        if (kreisTrifftRechteck(w.trefferkreis(), zone)) { this.verliereLeben(); return; }
       }
       if (rechteckTrifftRechteck(this.boss.trefferzone(), zone)) this.verliereLeben();
     },
 
+    /* Treffer: 1 Leben weg, Spiel friert für die Treffer-Animation ein.
+       Danach geht es in update() mit Neustart oder Game Over weiter. */
     verliereLeben: function () {
-      this.leben -= 1;
-      this.spieler.schutz = C.spieler.schutzNachTreffer;
+      this.leben = Math.max(0, this.leben - 1);
+      this.zustand = 'getroffen';
+      this.trefferTimer = C.treffer.animDauer;
       if (Spiel.beiTreffer) Spiel.beiTreffer();
-      if (this.leben <= 0) {
-        this.leben = 0;
-        this.zustand = 'gameover';
-      }
+    },
+
+    /* Lilu beginnt wieder unten am Anfang der aktuellen Stufe.
+       Alle Wolken verschwinden, Graf Gewitter macht kurz Pause. */
+    neustartNachTreffer: function () {
+      this.spieler = new Spiel.Spieler(this.level);
+      this.spieler.schutz = C.spieler.schutzNachTreffer;
+      this.wolken = [];
+      this.boss.pausiere(C.treffer.bossPause);
+      this.zustand = 'spielen';
     },
 
     pruefeZiel: function () {

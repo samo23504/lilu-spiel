@@ -85,7 +85,21 @@ body {
 .hud-feld { display: flex; flex-direction: column; align-items: center; }
 .hud-name { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8; }
 .hud-feld span:last-child { font-size: 24px; font-weight: 700; }
-#hud-leben { color: #ffb3cf; letter-spacing: 2px; }
+/* Lebensanzeige: groß und gut sichtbar */
+.hud-feld #hud-leben {
+  display: inline-block;   /* nötig, damit die Blink-Animation vergrößern kann */
+  color: #ff6fa3;
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: 3px;
+  text-shadow: 0 0 8px rgba(255, 120, 170, 0.8), 0 2px 3px rgba(0, 0, 0, 0.4);
+}
+.hoch .hud-feld #hud-leben { font-size: 26px; }
+#hud-leben.verloren { animation: leben-weg 0.9s ease-out; }
+@keyframes leben-weg {
+  0%, 40%, 80% { transform: scale(1.35); color: #ff2244; }
+  20%, 60%, 100% { transform: scale(1); }
+}
 
 /* Im Hochformat: kompakt in einer Zeile */
 .hoch .hud { flex-direction: row; justify-content: space-around; gap: 8px; }
