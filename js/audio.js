@@ -130,37 +130,68 @@
   ];
   // Bass: Grundton pro halbem Takt (gespielt: Grundton, dann Quinte)
   const BASS = ['C3', 'C3', 'G2', 'G2', 'D3', 'D3', 'G2', 'G2', 'F2', 'F2', 'G2', 'G2', 'C3', 'C3', 'G2', 'C3'];
+  // Düstere Fassung für "Schwer": gleiche Melodie in c-Moll (E->Es, A->As, B->B), dunklerer Bass
+  const MOLL = { E: 'D#', A: 'G#', B: 'A#' };
+  const BASS_MOLL = ['C3', 'C3', 'G2', 'G2', 'G#2', 'G#2', 'G2', 'G2', 'F2', 'F2', 'G2', 'G2', 'C3', 'C3', 'G2', 'C3'];
   const SCHRITTE = 64;
-  const ACHTEL = 60 / 138 / 2;   // 138 Schläge pro Minute
 
-  // Melodie in eine Liste "was beginnt bei welchem Achtel" umrechnen
-  const MELODIE_SCHRITTE = new Array(SCHRITTE).fill(null);
-  (function () {
+  // Melodie in eine Liste "was beginnt bei welchem Achtel" umrechnen (Dur und Moll)
+  function schrittListe(moll) {
+    const liste = new Array(SCHRITTE).fill(null);
     let s = 0;
-    for (const n of MELODIE) { MELODIE_SCHRITTE[s] = { f: hz(n[0]), laenge: n[1] }; s += n[1]; }
-  })();
+    for (const n of MELODIE) {
+      const name = moll && MOLL[n[0][0]] ? MOLL[n[0][0]] + n[0].slice(1) : n[0];
+      liste[s] = { f: hz(name), laenge: n[1] };
+      s += n[1];
+    }
+    return liste;
+  }
+  const MELODIE_DUR = schrittListe(false);
+  const MELODIE_MOLL = schrittListe(true);
 
   let schritt = 0;           // aktuelles Achtel (0..63)
   let naechsteZeit = 0;      // wann (Audio-Uhr) das nächste Achtel beginnt
   let musikPauseBis = 0;     // während einer Fanfare schweigt die Musik
 
-  function spieleSchritt(s, t) {
-    const m = MELODIE_SCHRITTE[s];
-    if (m) {
-      ton(m.f, t, m.laenge * ACHTEL * 0.9, 'square', 0.06, musikBus);
-      ton(m.f * 2, t, Math.min(0.12, m.laenge * ACHTEL * 0.5), 'triangle', 0.025, musikBus);   // Glitzer obendrauf
-    }
-    // Bass auf jedem Viertel: Grundton, dann Quinte
-    if (s % 2 === 0) {
-      const grund = hz(BASS[Math.floor(s / 4)]);
-      ton(s % 4 === 0 ? grund : grund * 1.5, t, ACHTEL * 1.7, 'triangle', 0.17, musikBus);
-    }
-    // Schlagzeug: "Bumm" auf 1 und 3, leises Zischen auf jedem Achtel, "Tschak" auf 2 und 4
-    if (s % 4 === 0) ton(140, t, 0.12, 'sine', 0.22, musikBus, 45);
-    geraeusch(t, s % 2 === 1 ? 0.03 : 0.02, 'highpass', 7000, s % 2 === 1 ? 0.05 : 0.025, musikBus);
-    if (s % 8 === 4) geraeusch(t, 0.1, 'bandpass', 1800, 0.08, musikBus);
+  /* Wie soll die Musik gerade klingen?
+     - Tempo: Grundtempo des Modus + etwas mehr pro Stufe
+     - letzte 10 Sekunden des Countdowns: zusätzlich schneller und "eilig"
+     - Schwer: düster (Moll, harter Bass)
+     Alle Werte stehen in config.js unter modi.*.musik. */
+  function stimmung() {
+    const g = Spiel.game;
+    const m = g.modusDaten().musik;
+    const eilig = g.aktiv && (g.zustand === 'spielen' || g.zustand === 'getroffen') && g.zeitRest <= 10;
+    let bpm = m.grundTempo + g.stufeIndex * m.proStufe;
+    if (eilig) bpm *= m.eilFaktor;
+    return { bpm: bpm, eilig: eilig, duester: m.duester };
   }
+  Spiel.musikStimmung = stimmung;   // nur zum Testen in der Konsole
 
+  function spieleSchritt(s, t, st) {
+    const achtel = 60 / st.bpm / 2;
+    const m = (st.duester ? MELODIE_MOLL : MELODIE_DUR)[s];
+    if (m) {
+      ton(m.f, t, m.laenge * achtel * 0.9, 'square', 0.06, musikBus);
+      // Glitzer obendrauf (Dur) bzw. tiefe, raue Verdopplung (düster)
+      if (st.duester) ton(m.f / 2, t, m.laenge * achtel * 0.8, 'sawtooth', 0.025, musikBus);
+      else ton(m.f * 2, t, Math.min(0.12, m.laenge * achtel * 0.5), 'triangle', 0.025, musikBus);
+    }
+    // Bass: normal auf jedem Viertel (Grundton, dann Quinte); eilig auf jedem Achtel (pochend)
+    if (s % 2 === 0 || st.eilig) {
+      const grund = hz((st.duester ? BASS_MOLL : BASS)[Math.floor(s / 4)]);
+      const f = s % 4 === 0 ? grund : (s % 2 === 0 ? grund * 1.5 : grund);
+      if (st.duester) ton(f, t, achtel * (st.eilig ? 0.9 : 1.6), 'sawtooth', 0.09, musikBus);
+      else ton(f, t, achtel * (st.eilig ? 0.9 : 1.7), 'triangle', 0.17, musikBus);
+    }
+    // Schlagzeug: "Bumm" auf 1 und 3 (düster: auf jedem Schlag), Zischen, "Tschak" auf 2 und 4
+    if (s % 4 === 0 || (st.duester && s % 2 === 0)) ton(st.duester ? 120 : 140, t, 0.12, 'sine', 0.24, musikBus, 45);
+    geraeusch(t, s % 2 === 1 ? 0.03 : 0.02, 'highpass', 7000, s % 2 === 1 ? 0.05 : 0.025, musikBus);
+    if (st.eilig) geraeusch(t + achtel / 2, 0.02, 'highpass', 8000, 0.04, musikBus);   // doppelt so schnelles Zischen
+    if (s % 8 === 4) geraeusch(t, 0.1, 'bandpass', st.duester ? 1300 : 1800, 0.08, musikBus);
+    // Eilig: kurzer, hoher Warnton am Anfang jedes Takts
+    if (st.eilig && s % 8 === 0) ton(hz('C7'), t, 0.06, 'square', 0.02, musikBus);
+  }
   /** Wird alle 25 ms aufgerufen und plant die Noten der nächsten ~0,12 s. */
   function planeMusik() {
     if (!laeuft()) return;
@@ -178,9 +209,10 @@
       return;
     }
     if (naechsteZeit < jetzt - 0.2) naechsteZeit = jetzt + 0.05;   // z. B. nach Tab-Wechsel
+    const st = stimmung();
     while (naechsteZeit < jetzt + 0.12) {
-      spieleSchritt(schritt, naechsteZeit);
-      naechsteZeit += ACHTEL;
+      spieleSchritt(schritt, naechsteZeit, st);
+      naechsteZeit += 60 / st.bpm / 2;
       schritt = (schritt + 1) % SCHRITTE;
     }
   }
