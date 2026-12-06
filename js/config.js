@@ -187,8 +187,12 @@ Spiel.CONFIG.koop = {
       tasten: { links: ['KeyA'], rechts: ['KeyD'], hoch: ['KeyW'], runter: ['KeyS'], springen: ['Space'], aktion: ['KeyE'] },
       tastenText: { laufen: 'W A S D', springen: 'Leertaste', aktion: 'E' } },
     { name: 'Blubb', farben: { haut: '#a6d8ff', bauch: '#ddf1ff', rand: '#5b95d6', kiemen: '#4f8fe8', kiemenSpitze: '#c4e4ff', auge: '#1d2a4a' },
-      tasten: { links: ['ArrowLeft'], rechts: ['ArrowRight'], hoch: ['ArrowUp'], runter: ['ArrowDown'], springen: ['KeyL'], aktion: ['KeyK'] },
-      tastenText: { laufen: 'Pfeiltasten', springen: 'L', aktion: 'K' } },
+      // Für kleine Tastaturen ohne Pfeiltasten: P L Ö Ä wie W A S D, nur rechts.
+      // (Auf der Tastatur heißt Ö "Semicolon" und Ä "Quote" – das ist die Position, nicht der Buchstabe.)
+      // Die Pfeiltasten gehen zusätzlich, falls doch welche da sind.
+      tasten: { links: ['KeyL', 'ArrowLeft'], rechts: ['Quote', 'ArrowRight'], hoch: ['KeyP', 'ArrowUp'], runter: ['Semicolon', 'ArrowDown'],
+                springen: ['Enter', 'NumpadEnter'], aktion: ['KeyO'] },
+      tastenText: { laufen: 'P L Ö Ä', springen: 'Enter', aktion: 'O' } },
   ],
 
   // Tragen: jeder kann EINEN Gegenstand tragen. Aktionstaste:
