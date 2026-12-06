@@ -279,7 +279,7 @@
       if (gesperrt) {
         ctx.save();
         ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = 'rgba(35, 25, 65, 0.92)';
+        ctx.fillStyle = 'rgba(215, 205, 245, 0.5)';   // blasse Silhouette (Menü ist dunkel)
         ctx.fillRect(0, 0, b, h);
         ctx.restore();
       }

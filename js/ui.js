@@ -30,6 +30,7 @@
   let loeschFrage = null;      // Spiel laden: bei diesem Modus steht gerade "Wirklich löschen?"
   let koopWahl = null;         // Koop-Farbwahl: Liste der Farben, z. B. ['rosa', 'blau']
   let farbMeldung = '';        // Hinweis unter der Koop-Farbwahl (z. B. "Blau hat schon Blubb")
+  let accMeldung = null;       // Hinweis zu einem gesperrten Accessoire: { nr, text }
   // Welche Spieler an DIESEM Gerät wählen dürfen. An einer Tastatur beide.
   // Online (später) nur der eigene – die Spalte des anderen zeigt dann nur seine Wahl an.
   let lokaleSpieler = [0, 1];
@@ -159,7 +160,8 @@
       const o = Spiel.online, L = o.lobby, ich = o.meineNr;
       const spalte = function (nr) {
         const zusatz = '<p class="bereit-anzeige' + (L.bereit[nr] ? ' an' : '') + '">' + (L.bereit[nr] ? '✓ Bereit' : 'wählt noch …') + '</p>';
-        return farbSpalte(nr, L.farben, nr === ich, 'lobbyFarbe', nr === ich ? ' (du)' : '', zusatz);
+        const acc = (L.accessoires || [null, null])[nr];
+        return farbSpalte(nr, L.farben, nr === ich, 'lobbyFarbe', nr === ich ? ' (du)' : '', zusatz, acc, 'lobbyAccessoire');
       };
       const standText = function (st) {
         return 'Weiterspielen: Stufe ' + (st.stufe + 1) + ' · ' + '♥'.repeat(st.leben) + ' · ' + st.punkte.toLocaleString('de-DE') + ' Punkte';
@@ -205,11 +207,12 @@
     },
     // Aussehen im Einzelspiel: Vorschau + 5 Farben. Antippen speichert sofort.
     aussehen: function () {
-      const id = Spiel.speicher.farbe();
+      const id = Spiel.speicher.farbe(), acc = Spiel.speicher.accessoire();
       return '<h2>Aussehen</h2>' +
-        '<canvas class="vorschau" data-vorschau="' + id + '" style="' + farbStil(id) + '" aria-hidden="true"></canvas>' +
+        '<canvas class="vorschau" data-vorschau="' + id + '" data-accessoire="' + (acc || '') + '" style="' + farbStil(id) + '" aria-hidden="true"></canvas>' +
         '<p class="farb-name" style="' + farbStil(id) + '">' + Spiel.farbwahl.palette(id).name + '</p>' +
         farbKnoepfe('farbeWaehlen', -1, id, function () { return false; }, true) +
+        accKnoepfe('accessoireWaehlen', -1, acc, true) +
         knopf('zurueckStart', 'Fertig');
     },
     // Zu zweit: jeder wählt seine Farbe, beide Figuren nebeneinander
@@ -217,7 +220,8 @@
       const spalte = function (nr) {
         const T = Spiel.tasten;
         return farbSpalte(nr, koopWahl, lokaleSpieler.indexOf(nr) >= 0, 'koopFarbe', '',
-          '<p class="klein nur-pc-text">' + html(T.text(nr, 'links')) + ' / ' + html(T.text(nr, 'rechts')) + ' wechseln</p>');
+          '<p class="klein nur-pc-text">' + html(T.text(nr, 'links')) + ' / ' + html(T.text(nr, 'rechts')) + ' wechseln</p>',
+          Spiel.speicher.koopAccessoires()[nr], 'koopAccessoire');
       };
       return '<h2>Wer hat welche Farbe?</h2>' +
         '<div class="farbwahl-zwei">' + spalte(0) + spalte(1) + '</div>' +
@@ -474,15 +478,57 @@
    * Eine Spalte der Koop-Farbwahl: Name, Vorschau, Farbname, 5 Farbknöpfe.
    * wahl = Farben beider Spieler, bedienbar = darf an diesem Gerät gewählt werden.
    */
-  function farbSpalte(nr, wahl, bedienbar, aktion, nameZusatz, zusatz) {
+  function farbSpalte(nr, wahl, bedienbar, aktion, nameZusatz, zusatz, acc, accAktion) {
     const id = wahl[nr];
     return '<div class="farbwahl-spieler" style="' + farbStil(id) + '">' +
       '<h3>' + C.koop.spieler[nr].name + nameZusatz + '</h3>' +
-      '<canvas class="vorschau" data-vorschau="' + id + '" style="' + farbStil(id) + '" aria-hidden="true"></canvas>' +
+      '<canvas class="vorschau" data-vorschau="' + id + '" data-accessoire="' + (acc || '') + '" style="' + farbStil(id) + '" aria-hidden="true"></canvas>' +
       '<p class="farb-name">' + Spiel.farbwahl.palette(id).name + '</p>' +
       farbKnoepfe(aktion, nr, id, function (f) { return Spiel.farbwahl.belegt(wahl, nr, f); }, bedienbar) +
+      // Accessoire: wer hier wählt, sieht die Knöpfe; online sieht man beim anderen nur den Namen
+      (bedienbar ? accKnoepfe(accAktion, nr, acc, true)
+                 : '<p class="acc-name klein">' + (acc ? html(Spiel.accessoires.info(acc).name) : 'Ohne Accessoire') + '</p>') +
       zusatz +
       '</div>';
+  }
+
+  /**
+   * Accessoire-Knöpfe: "Ohne" + eins pro Accessoire. Gesperrte sind eine dunkle
+   * Silhouette mit Schloss; antippen zeigt, wie man sie bekommt.
+   * nr = Spieler (-1 = Einzelspiel), gewaehlt = id oder null.
+   */
+  function accKnoepfe(aktion, nr, gewaehlt) {
+    const ids = [null].concat(Spiel.accessoires.liste.map(function (a) { return a.id; }));
+    const knoepfe = ids.map(function (id) {
+      const info = id && Spiel.accessoires.info(id);
+      const frei = !id || Spiel.speicher.istFrei(id);
+      const an = (gewaehlt || null) === id;
+      const titel = !id ? 'Ohne Accessoire' : frei ? info.name : info.name + ' – gesperrt: ' + info.hinweis;
+      return '<button class="acc-knopf' + (an ? ' gewaehlt' : '') + (frei ? '' : ' gesperrt') + '"' +
+        ' data-aktion="' + aktion + '" data-acc="' + (id || '') + '" data-nr="' + nr + '"' +
+        ' title="' + html(titel) + '" aria-label="' + html(titel) + '" aria-pressed="' + an + '"' + (frei ? '' : ' aria-disabled="true"') + '>' +
+        (id ? '<canvas class="acc-bild" data-acc-bild="' + id + '"' + (frei ? '' : ' data-gesperrt="1"') + ' aria-hidden="true"></canvas>'
+            : '<span class="acc-ohne" aria-hidden="true">✕</span>') +
+        '</button>';
+    });
+    const m = accMeldung && accMeldung.nr === nr ? accMeldung.text : '';
+    const name = gewaehlt ? Spiel.accessoires.info(gewaehlt).name : 'Ohne Accessoire';
+    return '<div class="acc-knoepfe">' + knoepfe.join('') + '</div>' +
+      '<p class="acc-name' + (m ? ' acc-hinweis' : '') + '" role="status">' + html(m || name) + '</p>';
+  }
+
+  /** Accessoire-Knopf gedrückt: gesperrt -> Hinweis zeigen, sonst wählen (setze(id)). */
+  function accessoireGedrueckt(k, setze, bildschirm) {
+    const nr = Number(k.dataset.nr), id = k.dataset.acc || null;
+    if (id && !Spiel.speicher.istFrei(id)) {
+      const info = Spiel.accessoires.info(id);
+      accMeldung = { nr: nr, text: '🔒 ' + info.name + ': ' + info.hinweis };
+    } else {
+      accMeldung = null;
+      setze(nr, id);
+    }
+    if (bildschirm) zeige(bildschirm);
+    fokussiere('.acc-knopf[data-nr="' + nr + '"][data-acc="' + (id || '') + '"]');
   }
 
   /** Nach einer Änderung neu aufbauen und den Fokus auf denselben Farbknopf legen. */
@@ -517,10 +563,11 @@
   function vorschauBild(jetzt) {
     const flaechen = ebene.querySelectorAll('canvas[data-vorschau]');
     if (!flaechen.length) { vorschauLaeuft = false; return; }
-    flaechen.forEach(function (c, i) { maleVorschau(c, c.dataset.vorschau, jetzt / 1000 + i * 1.3); });
+    flaechen.forEach(function (c, i) { maleVorschau(c, c.dataset.vorschau, jetzt / 1000 + i * 1.3, c.dataset.accessoire || null); });
+    ebene.querySelectorAll('canvas[data-acc-bild]').forEach(function (c) { maleAccBild(c, jetzt / 1000); });
     requestAnimationFrame(vorschauBild);
   }
-  function maleVorschau(c, id, t) {
+  function maleVorschau(c, id, t, acc) {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     const b = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
     if (!b || !h) return;
@@ -528,14 +575,25 @@
     const ctx = c.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, b, h);
-    const s = h / 31;                                   // die Figur ist etwa 26 Einheiten hoch
+    const s = h / 35;                                   // die Figur ist etwa 26 Einheiten hoch (+ Platz für einen Hut)
     const blick = Math.floor(t / 2.6) % 2 === 0 ? 1 : -1;
     ctx.setTransform(s, 0, 0, s, b / 2 + 2 * s * blick, h - 3 * s);
     // Schatten am Boden
     ctx.fillStyle = 'rgba(10, 5, 30, 0.35)';
     ctx.beginPath(); ctx.ellipse(-2 * blick, 0.6, 11, 2, 0, 0, Math.PI * 2); ctx.fill();
     const P = Spiel.farbwahl.palette(id);
-    Spiel.mal.figurMitSchein(ctx, { pose: 'stehen', blick: blick, vy: 0, phase: 0, zeit: t, farben: P, haut: P.haut, bauch: P.bauch });
+    Spiel.mal.figurMitSchein(ctx, { pose: 'stehen', blick: blick, vy: 0, phase: 0, zeit: t, farben: P, haut: P.haut, bauch: P.bauch, accessoire: acc });
+  }
+  // Kleines Bild in einem Accessoire-Knopf (gesperrt = dunkle Silhouette)
+  function maleAccBild(c, t) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const b = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (!b || !h) return;
+    if (c.width !== b || c.height !== h) { c.width = b; c.height = h; }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, b, h);
+    Spiel.accessoires.maleSymbol(ctx, c.dataset.accBild, b, h, t, !!c.dataset.gesperrt);
   }
 
   function regler(name, text, wert) {
@@ -570,7 +628,15 @@
       introModus = koopZiel === 'endlos' ? 'endlosKoop' : 'koop';
       zeigeIntro();
     },
-    aussehen: function () { zeige('aussehen'); fokussiere('.farb-knopf.gewaehlt'); },
+    aussehen: function () { accMeldung = null; zeige('aussehen'); fokussiere('.farb-knopf.gewaehlt'); },
+    accessoireWaehlen: function (k) { accessoireGedrueckt(k, function (nr, id) { Spiel.speicher.setzeAccessoire(id); }, 'aussehen'); },
+    koopAccessoire: function (k) { accessoireGedrueckt(k, function (nr, id) { Spiel.speicher.setzeKoopAccessoire(nr, id); }, 'koopFarben'); },
+    lobbyAccessoire: function (k) {
+      if (Number(k.dataset.nr) !== Spiel.online.meineNr) return;
+      // Wählen schickt es an den anderen und baut die Lobby neu auf; gesperrt -> nur Hinweis zeigen
+      const gesperrt = k.dataset.acc && !Spiel.speicher.istFrei(k.dataset.acc);
+      accessoireGedrueckt(k, function (nr, id) { Spiel.online.accessoireWaehlen(id); }, gesperrt ? 'lobby' : null);
+    },
     farbeWaehlen: function (k) {
       Spiel.speicher.setzeFarbe(k.dataset.farbe);
       zeigeFarbwahl('aussehen', -1, k.dataset.farbe);
@@ -680,6 +746,7 @@
     koopWahl = Spiel.speicher.koopFarben();
     lokaleSpieler = [0, 1];
     farbMeldung = '';
+    accMeldung = null;
     zeige('koopFarben');
     fokussiere('.farb-knopf[data-nr="0"].gewaehlt');
   }

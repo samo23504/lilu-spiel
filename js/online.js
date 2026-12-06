@@ -54,6 +54,7 @@
     beitreten: beitreten,
     verlassen: verlassen,
     farbeWaehlen: farbeWaehlen,
+    accessoireWaehlen: accessoireWaehlen,
     bereitUmschalten: bereitUmschalten,
     auswahlSetzen: auswahlSetzen,
     starten: starten,
@@ -70,6 +71,7 @@
     online.meldung = ''; online.pausiertVon = -1;
     Spiel.koop.netzRolle = null;
     Spiel.endlos.netzRolle = null;
+    Spiel.accessoires.netzWahl = null;
     netzModus = 'koop';
   }
 
@@ -105,6 +107,7 @@
         const stand = Spiel.speicher.spielstand('koop');
         online.lobby = {
           farben: Spiel.farbwahl.bereinige(Spiel.speicher.koopFarben(), K.spieler.length),
+          accessoires: [Spiel.speicher.accessoire(), null],   // jeder trägt, was auf SEINEM Gerät frei ist
           bereit: [false, false],
           auswahl: stand ? 'stand' : 'neu',
           stand: stand ? { stufe: stand.stufe, leben: stand.leben, punkte: stand.punkte } : null,
@@ -191,6 +194,19 @@
     }
   }
 
+  /** Accessoire für die eigene Figur (id oder null). Jeder wählt nur aus dem, was er selbst freigeschaltet hat. */
+  function accessoireWaehlen(id) {
+    const L = online.lobby;
+    if (!L) return;
+    id = Spiel.speicher.istFrei(id) ? id : null;
+    Spiel.speicher.setzeAccessoire(id);
+    L.accessoires = (L.accessoires || [null, null]).slice();
+    L.accessoires[online.meineNr] = id;
+    if (online.rolle === 'host') sendeLobby();
+    else netz.senden({ typ: 'accessoire', id: id });
+    ui().onlineAktualisieren();
+  }
+
   function bereitUmschalten() {
     const L = online.lobby;
     if (!L) return;
@@ -214,6 +230,7 @@
     const L = online.lobby;
     if (online.rolle !== 'host' || !L || !L.bereit[0] || !L.bereit[1] || !netz.verbunden) return;
     Spiel.speicher.setzeKoopFarben(L.farben);     // Koop- und Endlos-Spiel nehmen die Farben von hier
+    Spiel.accessoires.netzWahl = (L.accessoires || [null, null]).slice();   // ... und die Accessoires
     Spiel.koop.netzRolle = null;
     Spiel.endlos.netzRolle = null;
     netzModus = L.auswahl === 'endlos' ? 'endlos' : 'koop';
@@ -248,6 +265,13 @@
         ui().onlineAktualisieren();
         break;
       }
+      case 'accessoire':
+        if (online.phase !== 'lobby') return;
+        online.lobby.accessoires = (online.lobby.accessoires || [null, null]).slice();
+        online.lobby.accessoires[1] = Spiel.accessoires.gueltig(m.id) ? m.id : null;
+        sendeLobby();
+        ui().onlineAktualisieren();
+        break;
       case 'bereit':
         if (online.phase !== 'lobby') return;
         online.lobby.bereit[1] = !!m.wert;
@@ -267,6 +291,8 @@
         const neu = !online.lobby;
         online.lobby = m.lobby;
         if (online.phase !== 'spiel') online.phase = 'lobby';
+        // Neu in der Lobby: dem Host sagen, welches Accessoire ich trage
+        if (neu && Spiel.speicher.accessoire()) netz.senden({ typ: 'accessoire', id: Spiel.speicher.accessoire() });
         if (neu) ui().zeigeOnline('lobby'); else ui().onlineAktualisieren();
         break;
       }

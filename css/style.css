@@ -501,3 +501,42 @@ body.endlos #knopf-aktion { display: none; }
   background: linear-gradient(90deg, #ffb3c7, #ffd6a5, #fdf3a7, #c4f5c0, #a9d6ff, #cdb9ff);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+
+/* ---------- Accessoires: Auswahl-Knöpfe ---------- */
+.acc-knoepfe { display: flex; justify-content: center; gap: 0.35em; flex-wrap: wrap; }
+.acc-knopf {
+  position: relative;
+  width: 2.4em; height: 2.4em; min-width: 40px; min-height: 40px;   /* groß genug für Finger */
+  padding: 0.15em; border-radius: 0.6em;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.acc-knopf:hover, .acc-knopf:focus { outline: none; transform: scale(1.1); border-color: #fff; box-shadow: 0 0 8px rgba(255, 255, 255, 0.7); }
+.acc-knopf.gewaehlt { border-color: #ffe766; border-width: 3px; background: rgba(255, 231, 102, 0.25); box-shadow: 0 0 10px rgba(255, 231, 102, 0.7); }
+.acc-knopf .acc-bild { display: block; width: 100%; height: 100%; pointer-events: none; }
+.acc-knopf .acc-ohne { font-size: 1.1em; font-weight: 900; opacity: 0.7; color: #fff; }
+/* Gesperrt: dunkle Silhouette mit Schloss */
+.acc-knopf.gesperrt { background: rgba(0, 0, 0, 0.25); border-style: dashed; cursor: help; }
+.acc-knopf.gesperrt::after {
+  content: '🔒'; position: absolute; right: -0.3em; bottom: -0.3em; font-size: 0.75em;
+  filter: drop-shadow(0 0 2px #000);
+}
+.acc-name { min-height: 1.3em; font-weight: 700; font-size: 0.9em; margin-top: -0.2em; }
+.acc-name.acc-hinweis { color: #ffe766; }
+.farbwahl-spieler .acc-knoepfe { gap: 0.25em; }
+.farbwahl-spieler .acc-knopf { width: 2.1em; height: 2.1em; min-width: 34px; min-height: 34px; }
+.farbwahl-spieler .acc-name { font-size: 0.8em; }
+/* Mit Accessoires wird die Farbwahl höher: notfalls scrollen */
+#menue.menue-koopFarben .karte, #menue.menue-aussehen .karte { max-height: 100%; overflow-y: auto; }
+@media (max-width: 500px) {
+  .farbwahl-spieler .acc-knoepfe { max-width: 134px; gap: 6px; }
+  .farbwahl-spieler .acc-knopf { min-width: 38px; min-height: 38px; }
+}
+@media (max-height: 500px) {
+  #menue.menue-koopFarben .vorschau { width: 5.5em; height: 4.2em; }
+}
+@media (max-height: 500px) and (min-width: 560px) {
+  .farbwahl-spieler .acc-knoepfe { flex-wrap: nowrap; }
+}
