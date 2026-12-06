@@ -36,6 +36,8 @@
   let codeEingabe = '';        // Online: was im Feld "Raum-Code" steht
   let teilenMeldung = '';      // Online: "Code kopiert!" o. Ä.
   let hinweisText = '';        // Online: warum das Spiel zu Ende ist ("Verbindung verloren …")
+  let koopZiel = 'geschichte'; // "Zu zweit" auf diesem Gerät: 'geschichte' (4 Stufen) oder 'endlos'
+  let endlosNeu = { punkte: false, hoehe: false };   // Endlos: neuer Rekord in diesem Spiel?
 
   // Online-Gast: Weiter/Nochmal entscheidet der Host (Lilu)
   function istGast() { return Spiel.online.imSpiel && Spiel.online.rolle === 'gast'; }
@@ -46,6 +48,8 @@
   // Test-Spiele werden NICHT gespeichert und zählen nicht für den Rekord.
   const TEST = /[?&]test\b/.test(location.search);
   const TEST_DIREKT = /[?&]test=(mittel|schwer|koop)-(\d+)/.exec(location.search);
+  // "?test=endlos", "?test=endlos-koop", "?test=endlos-500" (startet bei 500 m), "?test=endlos-koop-500"
+  const TEST_ENDLOS = /[?&]test=endlos(-koop)?(?:-(\d+))?/.exec(location.search);
 
   const game = function () { return Spiel.spiel; };   // das aktive Spiel (Einzel oder Koop)
   // Am Handy beim Losspielen in den Vollbildmodus wechseln (siehe touch.js)
@@ -69,6 +73,7 @@
         // "Spiel laden" nur, wenn es mindestens einen Spielstand gibt (Auswahl im eigenen Bildschirm)
         (spielstaende().length ? knopf('spielLaden', 'Spiel laden') : '') +
         knopf('neuesSpiel', 'Neues Spiel') +
+        knopf('endlos', 'Endlos <span class="knopf-zusatz">' + endlosRekordText('einzel') + '</span>') +
         knopf('zuZweit', 'Zu zweit') +
         knopf('aussehen', 'Aussehen <span class="farb-punkt" style="' + farbStil(Spiel.speicher.farbe()) + '"></span>') +
         knopf('einstellungen', 'Einstellungen') +
@@ -105,6 +110,8 @@
         '<p class="klein">' + (Spiel.eingabe.istTouch
           ? 'Braucht eine Tastatur für Blubb (Lilu kann auch per Touch spielen).'
           : 'Beide an einer Tastatur. Tasten ändern: Einstellungen → Tastenbelegung.') + '</p>' +
+        knopf('koopEndlos', 'Endlos auf diesem Gerät <span class="knopf-zusatz">' + endlosRekordText('koop') + '</span>') +
+        '<p class="klein">Klettert zusammen immer höher in den Regenbogenhimmel!</p>' +
         knopf('online', 'Online') +
         '<p class="klein">Jeder an seinem eigenen Handy oder PC – übers Internet.</p>' +
         knopf('zurueckStart', 'Zurück');
@@ -226,6 +233,7 @@
     },
     intro: function () {
       if (introModus === 'koop') return koopIntro();
+      if (introModus === 'endlos' || introModus === 'endlosKoop') return endlosIntro(introModus === 'endlosKoop');
       // Die Zeilen blenden nacheinander ein (--v = Verzögerung, siehe style.css)
       return '<div class="intro">' +
         '<p class="intro-zeile" style="--v:0"><b>Graf Gewitter</b> hat das Sternenlicht gestohlen!</p>' +
@@ -251,14 +259,14 @@
           (wer ? '<p class="pause-wer">' + wer + '</p>' : '') +
           knopf('fortsetzen', 'Weiterspielen') +
           knopf('einstellungen', 'Einstellungen') +
-          (o.rolle === 'host' ? knopf('stufeNeu', 'Stufe neu starten') : '') +
+          (o.rolle === 'host' ? knopf('stufeNeu', game().modus === 'endlos' ? 'Neu starten' : 'Stufe neu starten') : '') +
           knopf('hauptmenue', 'Spiel verlassen') +
           '<p class="klein">Weiterspielen geht weiter für euch beide.</p>';
       }
       return '<h2>Pause</h2>' +
         knopf('fortsetzen', 'Weiterspielen') +
         knopf('einstellungen', 'Einstellungen') +
-        knopf('stufeNeu', 'Stufe neu starten') +
+        knopf('stufeNeu', game().modus === 'endlos' ? 'Neu starten' : 'Stufe neu starten') +
         knopf('hauptmenue', 'Zum Hauptmenü');
     },
     einstellungen: function () {
@@ -304,6 +312,18 @@
         '<p class="gross">Punkte: ' + game().punkte + '</p>' + rekordZeile() +
         (istGast() ? warteAufHost() : knopf('nochmal', 'Nochmal')) + knopf('hauptmenue', 'Zum Hauptmenü');
     },
+    // Endlos: Game Over mit Höhe, Punkten und Rekord
+    endlosEnde: function () {
+      const g = game(), r = Spiel.speicher.endlosRekord(g.art);
+      const rekord = endlosNeu.punkte || endlosNeu.hoehe
+        ? '<p class="rekord">★ Neuer Rekord' + (endlosNeu.punkte && endlosNeu.hoehe ? '' : endlosNeu.hoehe ? ' (Höhe)' : ' (Punkte)') + '! ★</p>'
+        : '<p class="rekord">Rekord: ' + r.hoehe.toLocaleString('de-DE') + ' m · ' + r.punkte.toLocaleString('de-DE') + ' Punkte</p>';
+      return '<h1>Game Over</h1>' +
+        '<p class="endlos-hoehe">' + g.hoehe.toLocaleString('de-DE') + ' m</p>' +
+        '<p class="gross">Punkte: ' + g.punkte.toLocaleString('de-DE') + '</p>' + rekord +
+        (g.geschummelt ? '<p class="klein">Test-Spiel – zählt nicht für den Rekord.</p>' : '') +
+        (istGast() ? warteAufHost() : knopf('nochmal', 'Nochmal')) + knopf('hauptmenue', 'Zum Hauptmenü');
+    },
     gewonnen: function () {
       const satz = game().modus === 'koop' ? 'Graf Gewitter ist zerplatzt – das Sternenlicht leuchtet wieder!' : 'Das Sternenlicht leuchtet wieder!';
       return '<p class="untertitel">' + satz + '</p>' +
@@ -329,6 +349,38 @@
       '<div class="intro-steuerung intro-zeile" style="--v:3">' + spalte(0) + spalte(1) + '</div>' +
       '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen, weitergeben, rühren (halten), Blasen schießen oder Eis werfen · <b>Esc</b> Pause' +
         '<span class="nur-touch-text"><br>Lilu geht auch per Touch: Joystick links, ⇧ springen, ✋ Aktion</span></p>' +
+      knopf('introWeiter', 'Los geht\'s!') +
+      '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +
+      '</div>';
+  }
+
+  /** Kurzer Text für den Rekord im Endlos-Modus ("Rekord 230 m"). */
+  function endlosRekordText(art) {
+    const r = Spiel.speicher.endlosRekord(art);
+    return r.hoehe > 0 ? 'Rekord ' + r.hoehe.toLocaleString('de-DE') + ' m' : 'Neu!';
+  }
+
+  /** Anleitung vor dem Endlos-Modus (allein oder zu zweit). */
+  function endlosIntro(zuZweit) {
+    const E = C.endlos, T = Spiel.tasten;
+    const steuerung = zuZweit
+      ? '<div class="intro-steuerung intro-zeile" style="--v:3">' + [0, 1].map(function (nr) {
+          return '<div><h3 style="color:' + Spiel.farbwahl.palette(Spiel.speicher.koopFarben()[nr]).ui + '">' + C.koop.spieler[nr].name +
+            '</h3><p><b>' + html(T.laufenText(nr)) + '</b> laufen &amp; klettern<br><b>' + html(T.text(nr, 'springen')) + '</b> springen</p></div>';
+        }).join('') + '</div>'
+      : '<div class="intro-steuerung intro-zeile" style="--v:3">' +
+          '<div class="nur-pc"><h3>Tastatur</h3><p><b>← →</b> laufen<br><b>↑ ↓</b> klettern<br><b>Leertaste</b> springen<br><b>Esc</b> Pause</p></div>' +
+          '<div class="nur-touch"><h3>Touch</h3><p><b>Linke Hälfte</b> laufen &amp; klettern<br><b>⇧</b> springen<br><b>II</b> Pause</p></div>' +
+        '</div>';
+    return '<div class="intro">' +
+      '<p class="intro-zeile" style="--v:0"><b>Regenbogenhimmel</b> – wie hoch ' + (zuZweit ? 'schafft ihr' : 'schaffst du') + ' es?</p>' +
+      '<p class="intro-zeile" style="--v:1">Der Himmel schiebt sich immer schneller nach oben. ' +
+        (zuZweit ? 'Wer unten herausfällt, wird zur <b>Blase</b> – berührt sie in ' + E.koop.blaseDauer + ' Sekunden, um zu retten!'
+                 : '<b>Fall nicht unten heraus!</b>') + '</p>' +
+      '<p class="intro-zeile klein" style="--v:2">Wolken kosten ein Herz (' + (zuZweit ? 'ihr habt ' : 'du hast ') + E.herzen + '). ' +
+        '♥ gibt ein Herz zurück, ⭐ macht unbesiegbar, Eis gibt Bonuspunkte.' +
+        (zuZweit ? ' Bleibt nah beieinander: <b>doppelte Punkte!</b> Manchmal müsst ihr beide auf Schalter, damit eine Brücke erscheint.' : '') + '</p>' +
+      steuerung +
       knopf('introWeiter', 'Los geht\'s!') +
       '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +
       '</div>';
@@ -503,15 +555,10 @@
       zeigeIntro();
     },
     zuZweit: function () { vollbild(); zeige('koop'); },
+    endlos: function () { vollbild(); introModus = 'endlos'; zeigeIntro(); },
+    koopEndlos: function () { koopZiel = 'endlos'; zeigeKoopFarben(); },
     // "Auf diesem Gerät" -> erst die Farbwahl, dann das Intro
-    koopStarten: function () {
-      vollbild();
-      koopWahl = Spiel.speicher.koopFarben();
-      lokaleSpieler = [0, 1];
-      farbMeldung = '';
-      zeige('koopFarben');
-      fokussiere('.farb-knopf[data-nr="0"].gewaehlt');
-    },
+    koopStarten: function () { koopZiel = 'geschichte'; zeigeKoopFarben(); },
     koopFarbe: function (k) {
       const nr = Number(k.dataset.nr), id = k.dataset.farbe;
       koopFarbeSetzen(nr, id);
@@ -519,7 +566,7 @@
     },
     koopFarbenWeiter: function () {
       Spiel.speicher.setzeKoopFarben(koopWahl);
-      introModus = 'koop';
+      introModus = koopZiel === 'endlos' ? 'endlosKoop' : 'koop';
       zeigeIntro();
     },
     aussehen: function () { zeige('aussehen'); fokussiere('.farb-knopf.gewaehlt'); },
@@ -624,8 +671,17 @@
     testStufen: function () { zeige('testStufen'); },
     testStart: function (k) { testStarte(k.dataset.modus, Number(k.dataset.wert)); },
     weiter: function () { game().starteStufe(game().stufeIndex + 1); schliessen(); },
-    nochmal: function () { game().neuesSpiel(game().modus); schliessen(); },
+    nochmal: function () { endlosNeu = { punkte: false, hoehe: false }; game().neuesSpiel(game().modus); schliessen(); },
   };
+
+  function zeigeKoopFarben() {
+    vollbild();
+    koopWahl = Spiel.speicher.koopFarben();
+    lokaleSpieler = [0, 1];
+    farbMeldung = '';
+    zeige('koopFarben');
+    fokussiere('.farb-knopf[data-nr="0"].gewaehlt');
+  }
 
   /* ---------- Öffnen / Schließen ---------- */
   function zeige(name, fokusAktion) {
@@ -685,7 +741,12 @@
   /** Highscore merken – aber nicht, wenn mit Debug-Tasten geschummelt wurde. */
   function merkeRekord() {
     const g = game();
-    if (g.aktiv && !g.geschummelt) Spiel.speicher.merkePunkte(g.modus, g.punkte);
+    if (!g.aktiv || g.geschummelt) return;
+    if (g.modus === 'endlos') {
+      const neu = Spiel.speicher.merkeEndlos(g.art, g.punkte, g.hoehe);
+      endlosNeu.punkte = endlosNeu.punkte || neu.punkte;
+      endlosNeu.hoehe = endlosNeu.hoehe || neu.hoehe;
+    } else Spiel.speicher.merkePunkte(g.modus, g.punkte);
   }
 
   function zeigeIntro() {
@@ -697,6 +758,11 @@
   function weiterNachIntro() {
     if (aktuell !== 'intro' || performance.now() < introBereitAb) return;
     if (introModus === 'koop') { Spiel.koop.neuesSpiel(); schliessen(); }
+    else if (introModus === 'endlos' || introModus === 'endlosKoop') {
+      endlosNeu = { punkte: false, hoehe: false };
+      Spiel.endlos.beginne(introModus === 'endlosKoop' ? 2 : 1);
+      schliessen();
+    }
     else if (introModus) { game().neuesSpiel(introModus); schliessen(); }
     else zeigeStart();
   }
@@ -909,6 +975,10 @@
     /** "?test=koop-2" in der Adresse: diese Stufe gleich beim Laden starten (nur zum Testen). */
     testDirekt: function () {
       if (TEST_DIREKT) testStarte(TEST_DIREKT[1], Number(TEST_DIREKT[2]) - 1);
+      else if (TEST_ENDLOS) {
+        Spiel.endlos.beginne(TEST_ENDLOS[1] ? 2 : 1, true, Number(TEST_ENDLOS[2] || 0));
+        schliessen();
+      }
     },
     pausiere: pausiere,
 
@@ -923,7 +993,8 @@
         // Steht gerade "Geschafft"/"Game Over" o. Ä. an, bleibt das (sonst fehlt danach der Knopf "Weiter")
         const z = game().zustand;
         if (z === 'geschafft' || z === 'gameover' || z === 'gewonnen') {
-          if (aktuell === 'verbindung' || aktuell === null) { letzterZustand = z; zeige(z); }
+          const name = z === 'gameover' && game().modus === 'endlos' ? 'endlosEnde' : z;
+          if (aktuell === 'verbindung' || aktuell === null) { letzterZustand = z; zeige(name); }
           return;
         }
         if (aktuell === 'einstellungen' || aktuell === 'tasten') return;   // nicht mitten in den Einstellungen stören
@@ -952,11 +1023,15 @@
       if (g.zustand === letzterZustand) return;
       letzterZustand = g.zustand;
       // Online-Gast: Lilu hat "Weiter"/"Nochmal" gedrückt -> es geht wieder los
-      if (istGast() && g.zustand === 'spielen' && (aktuell === 'geschafft' || aktuell === 'gameover' || aktuell === 'gewonnen')) {
+      if (istGast() && g.zustand === 'spielen' && (aktuell === 'geschafft' || aktuell === 'gameover' || aktuell === 'gewonnen' || aktuell === 'endlosEnde')) {
         schliessen();
         return;
       }
       // (Den Spielstand für "Weiterspielen" speichert/löscht game.js selbst.)
+      if (g.modus === 'endlos') {
+        if (g.zustand === 'gameover') { merkeRekord(); zeige('endlosEnde'); }
+        return;
+      }
       if (g.zustand === 'geschafft') {
         merkeRekord();
         zeige('geschafft');

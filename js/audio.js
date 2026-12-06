@@ -287,6 +287,21 @@
       folge([['C4', 0, 0.3], ['G3', 0.36, 0.5]], 'triangle', 0.18);
     },
 
+    // Endlos: wieder 100 m geschafft – kurzer Jubel, die Musik läuft weiter
+    meilenstein: function () {
+      folge([['E5', 0, 0.1], ['G5', 0.1, 0.1], ['C6', 0.2, 0.1], ['E6', 0.3, 0.35]], 'square', 0.06);
+      ton(hz('C7'), 0.32, 0.4, 'sine', 0.05);
+    },
+
+    // Neues Accessoire freigeschaltet: funkelnde Fanfare
+    freigeschaltet: function () {
+      musikPause(2.4);
+      folge([['C5', 0, 0.1], ['E5', 0.1, 0.1], ['G5', 0.2, 0.1], ['C6', 0.3, 0.2],
+             ['G5', 0.55, 0.1], ['C6', 0.65, 0.6]], 'square', 0.07);
+      folge([['C4', 0, 0.3], ['G3', 0.3, 0.25], ['C4', 0.65, 0.6]], 'triangle', 0.18);
+      ['C7', 'E7', 'G7', 'C8'].forEach(function (n, i) { ton(hz(n), 0.7 + i * 0.08, 0.25, 'sine', 0.035); });
+    },
+
     // Gewonnen: längere Sieges-Fanfare
     gewonnen: function () {
       musikPause(3.6);

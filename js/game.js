@@ -406,8 +406,11 @@
   /** Wechselt das aktive Spiel (Spiel.game oder Spiel.koop). */
   Spiel.setzeAktivesSpiel = function (spiel) {
     Spiel.spiel = spiel;
-    const koop = spiel !== game;
-    if (Spiel.koopEingabe) Spiel.koopEingabe.aktiv = koop;   // Koop-Tasten (E, K, L ...) nur im Koop
-    document.body.classList.toggle('koop', koop);           // zeigt am Handy den Aktions-Knopf
+    // Zwei Figuren (Koop oder Endlos zu zweit)? Dann gelten die Koop-Tasten (WASD + PLÖÄ ...)
+    const koop = spiel !== game && spiel.zuZweit !== false;
+    const endlos = spiel.modus === 'endlos';
+    if (Spiel.koopEingabe) Spiel.koopEingabe.aktiv = koop;
+    document.body.classList.toggle('koop', koop && !endlos);  // zeigt am Handy den Aktions-Knopf
+    document.body.classList.toggle('endlos', endlos);         // Endlos: Anzeige ohne Zeit und Stufe
   };
 })();

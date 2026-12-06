@@ -491,3 +491,13 @@ body:not(.touch) .nur-touch-text { display: none; }
 @media (max-width: 500px) {
   #menue.menue-lobby .vorschau { width: 6em; height: 4.4em; }
 }
+
+/* ---------- Endlos-Modus "Regenbogenhimmel" ---------- */
+body.endlos .hud-feld.nicht-endlos { display: none; }      /* kein Countdown, keine Stufe */
+body.endlos #knopf-aktion { display: none; }
+.menue-knopf .knopf-zusatz { display: block; font-size: 0.68em; font-weight: normal; opacity: 0.85; }
+.endlos-hoehe {
+  font-size: 2.6em; font-weight: bold; margin: 0.1em 0;
+  background: linear-gradient(90deg, #ffb3c7, #ffd6a5, #fdf3a7, #c4f5c0, #a9d6ff, #cdb9ff);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
