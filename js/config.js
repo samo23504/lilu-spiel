@@ -19,6 +19,10 @@ Spiel.CONFIG = {
   // Countdown pro Stufe in Sekunden – gilt für ALLE Modi (Mittel, Schwer und später Koop)
   zeitLimit: 120,
 
+  // Anzeige (Leben, Zeit, ...): ab so viel Platz (Bildschirm-Pixel) neben dem Spielfeld
+  // steht sie als Spalte links daneben, sonst als Zeile oben im Bild
+  hudSeiteMin: 120,
+
   /* Handy/Tablet: Spielfeld im Vollbild, Steuerung liegt darüber.
      Größen in Bildschirm-Pixeln (CSS-Pixel), Winkel in Grad. */
   touch: {

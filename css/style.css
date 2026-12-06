@@ -1,64 +1,29 @@
 /* =========================================================
-   style.css – Seitenlayout, Anzeige (HUD) und Touch-Knöpfe
-   Die Größe des Spielfelds rechnet js/main.js aus.
+   style.css – Vollbild-Layout, Menüs, Anzeige (HUD) und Touch-Steuerung
+   Das Spielbild füllt immer das ganze Fenster (PC und Handy).
+   Wie groß das Spielfeld darin ist, rechnet js/main.js aus.
    ========================================================= */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body { height: 100%; overflow: hidden; }
 
-/* Schwer-Modus: auch neben dem Spielfeld glüht der Himmel rot */
-body.schwer { background: linear-gradient(to bottom, #16081f 0%, #3a1035 35%, #7a1a30 70%, #c2402a 100%) !important; }
-
 body {
-  /* Abendhimmel – läuft links/rechts neben dem Spielfeld weiter */
-  background: linear-gradient(to bottom, #2e2a5a 0%, #5d4a8a 40%, #c97fa6 75%, #f4bf9a 100%);
+  /* Abendhimmel – nur zu sehen, bevor das erste Bild gezeichnet ist */
+  background: #2e2a5a;
   color: #fff;
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;
   /* Handy: kein Scrollen, kein Text markieren, kein Lupen-Menü */
   touch-action: none;
   user-select: none;
-  transition: background 0.6s;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-#app {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* ---------- Querformat: Seite | Spielfeld | Seite ---------- */
-.seite {
-  flex: 1;
-  align-self: stretch;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 12px;
-}
-.quer #hud-oben,
-.quer #steuerung { display: none; }
-
-/* ---------- Hochformat: Anzeige / Spielfeld / Knöpfe ---------- */
-.hoch #app { flex-direction: column; }
-.hoch .seite { display: none; }
-.hoch #mitte { width: 100%; height: 100%; }
-
-#mitte {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-#rahmen { line-height: 0; position: relative; }
+/* Spielbild, Anzeige und Menüs liegen übereinander und füllen das ganze Fenster */
+#app, #rahmen { position: fixed; inset: 0; }
+#leinwand { position: absolute; inset: 0; display: block; }
 
 /* ---------- Menüs über dem Spielfeld ----------
    --s = Skalierung des Spielfelds (von main.js gesetzt), damit die
@@ -69,7 +34,6 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
   background: rgba(30, 20, 60, 0.62);
   line-height: 1.3;
   font-size: calc(var(--s, 1) * 15px);
@@ -80,7 +44,7 @@ body {
 #menue.menue-start { background: rgba(30, 20, 60, 0.45); }
 
 .karte {
-  width: 78%;
+  width: min(78%, 22em);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -132,49 +96,78 @@ body {
 .regler input { width: 100%; accent-color: #ff8fb8; height: 1.6em; cursor: pointer; }
 .regler input:focus { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
 
-#leinwand {
-  display: block;
-  border-radius: 8px;
-  box-shadow: 0 6px 30px rgba(20, 10, 50, 0.45);
+
+#menue { z-index: 2; }
+
+/* =========================================================
+   Ebene über dem Spielbild: Anzeige (immer) und Touch-Steuerung (nur Handy).
+   Größen (--joy, --sprung, --rand) setzt js/main.js aus CONFIG.touch.
+   ========================================================= */
+#spiel-ebene {
+  /* Abstand zu Notch und abgerundeten Ecken (touch.js liest das aus) */
+  --sicher-oben: env(safe-area-inset-top, 0px);
+  --sicher-unten: env(safe-area-inset-bottom, 0px);
+  --sicher-links: env(safe-area-inset-left, 0px);
+  --sicher-rechts: env(safe-area-inset-right, 0px);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+  line-height: 1.2;
+  pointer-events: none;            /* am PC gehen Klicks durch */
 }
+.touch #spiel-ebene { pointer-events: auto; }   /* am Handy fängt sie Joystick-Berührungen */
 
-#hud-oben { width: 100%; padding: calc(4px + env(safe-area-inset-top)) 8px 4px; }
-
-#steuerung {
-  width: 100%;
-  flex: 1;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 18px calc(8px + env(safe-area-inset-bottom));
-}
-
-/* ---------- Anzeige (Stufe, Punkte, Leben) ---------- */
+/* ---------- Anzeige (Zeit, Stufe, Punkte, Eis, Leben) ----------
+   Liegt direkt im Bild, ohne eigenen Streifen. main.js wählt:
+     body.hud-oben   Zeile oben quer über das Bild (wenig Platz an den Seiten)
+     body.hud-seite  Spalte oben links neben dem Spielfeld */
 .hud {
+  position: absolute;
   display: flex;
+  gap: 8px;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(20, 8, 40, 0.9), 0 0 8px rgba(20, 8, 40, 0.6);
+}
+.hud-oben .hud {
+  top: calc(5px + var(--sicher-oben));
+  left: calc(8px + var(--sicher-links));
+  right: calc(8px + var(--sicher-rechts));
+  flex-direction: row;
+  justify-content: space-around;
+}
+.touch.hud-oben .hud { right: calc(58px + var(--sicher-rechts)); }   /* Platz für den Pause-Knopf */
+.hud-seite .hud {
+  top: calc(12px + var(--sicher-oben));
+  left: calc(10px + var(--sicher-links));
+  width: var(--hud-breite, 120px);
   flex-direction: column;
-  gap: 14px;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  align-items: center;
+  gap: 10px;
 }
 .hud-feld { display: flex; flex-direction: column; align-items: center; }
-.hud-name { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8; }
-.hud-feld span:last-child { font-size: 24px; font-weight: 700; }
+.hud-name { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85; }
+.hud-feld span:last-child { font-size: 20px; font-weight: 700; }
+.hud-seite .hud-feld span:last-child { font-size: 24px; }
+.touch .hud-name { font-size: 9px; }
+.touch .hud-feld span:last-child { font-size: 17px; }
+
 /* Lebensanzeige: groß und gut sichtbar */
 .hud-feld #hud-leben {
   display: inline-block;   /* nötig, damit die Blink-Animation vergrößern kann */
   color: #ff6fa3;
-  font-size: 34px;
+  font-size: 24px;
   line-height: 1;
-  letter-spacing: 3px;
-  text-shadow: 0 0 8px rgba(255, 120, 170, 0.8), 0 2px 3px rgba(0, 0, 0, 0.4);
+  letter-spacing: 2px;
+  text-shadow: 0 0 8px rgba(255, 120, 170, 0.8), 0 1px 3px rgba(20, 8, 40, 0.9);
 }
-.hoch .hud-feld #hud-leben { font-size: 26px; }
+.hud-seite .hud-feld #hud-leben { font-size: 30px; }
+.touch .hud-feld #hud-leben { font-size: 21px; letter-spacing: 1px; }
 /* Eis-Anzeige wird golden, wenn alle Eiswaffeln gesammelt sind */
 #hud-eis.komplett { color: #ffe766; }
 
-/* Countdown: groß; in den letzten 10 Sekunden rot und pulsierend */
-.hud-feld #hud-zeit { font-size: 30px; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
-.hoch .hud-feld #hud-zeit { font-size: 24px; }
+/* Countdown; in den letzten 10 Sekunden rot und pulsierend */
+.hud-feld #hud-zeit { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
 #hud-zeit.knapp { color: #ff4d5e; animation: zeit-knapp 0.5s ease-in-out infinite alternate; }
 @keyframes zeit-knapp {
   from { transform: scale(1); text-shadow: 0 0 0 rgba(255, 60, 80, 0); }
@@ -186,65 +179,9 @@ body {
   20%, 60%, 100% { transform: scale(1); }
 }
 
-/* Im Hochformat: kompakt in einer Zeile */
-.hoch .hud { flex-direction: row; justify-content: space-around; gap: 8px; }
-.hoch .hud-name { font-size: 10px; }
-.hoch .hud-feld span:last-child { font-size: 18px; }
-
-.info { text-align: center; line-height: 1.7; font-size: 15px; opacity: 0.9; }
-.info h2 { font-size: 16px; margin-bottom: 6px; letter-spacing: 1px; }
-.info b { background: rgba(255, 255, 255, 0.18); border-radius: 4px; padding: 0 5px; }
-
-/* =========================================================
-   Handy/Tablet (body.touch): Spielfeld im Vollbild,
-   Anzeige und Steuerung liegen halb durchsichtig darüber.
-   Größen (--joy, --sprung, --rand, --seite) setzt js/main.js
-   aus CONFIG.touch. Am PC ist das alles unsichtbar.
-   ========================================================= */
-#touch-ebene { display: none; }
-
-.touch #links,
-.touch #rechts,
-.touch #hud-oben,
-.touch #steuerung { display: none; }
-.touch #app { display: block; }
-.touch #rahmen { position: fixed; inset: 0; }
-.touch #leinwand { position: absolute; inset: 0; border-radius: 0; box-shadow: none; }
-.touch #menue { border-radius: 0; z-index: 2; }
-.touch .karte { width: min(78%, 22em); }
-
-.touch #touch-ebene {
-  /* Abstand zu Notch und abgerundeten Ecken (touch.js liest das aus) */
-  --sicher-oben: env(safe-area-inset-top, 0px);
-  --sicher-unten: env(safe-area-inset-bottom, 0px);
-  --sicher-links: env(safe-area-inset-left, 0px);
-  --sicher-rechts: env(safe-area-inset-right, 0px);
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  touch-action: none;
-  line-height: 1.2;
-}
-
-/* Anzeige: hochkant als Leiste oben, quer als Spalte im linken Seitenstreifen */
-#touch-hud { position: absolute; pointer-events: none; }
-.touch.hoch #touch-hud {
-  top: 0; left: 0; right: 0;
-  padding: calc(5px + var(--sicher-oben)) calc(60px + var(--sicher-rechts)) 5px calc(8px + var(--sicher-links));
-  background: linear-gradient(to bottom, rgba(20, 12, 45, 0.55), rgba(20, 12, 45, 0.25));
-}
-.touch.quer #touch-hud {
-  top: calc(8px + var(--sicher-oben));
-  left: calc(6px + var(--sicher-links));
-  width: calc(var(--seite) - 12px - var(--sicher-links));
-}
-.touch .hud { gap: 6px; }
-.touch.quer .hud { flex-direction: column; align-items: center; }
-.touch .hud-name { font-size: 9px; }
-.touch .hud-feld span:last-child { font-size: 17px; }
-.touch .hud-feld #hud-zeit { font-size: 19px; }
-.touch .hud-feld #hud-leben { font-size: 21px; letter-spacing: 1px; }
+/* ---------- Touch-Steuerung (nur Handy/Tablet) ---------- */
+#joystick, .rund-knopf { display: none; }
+.touch #joystick, .touch .rund-knopf { display: block; }
 
 /* Runde, halb durchsichtige Knöpfe */
 .rund-knopf {
@@ -291,6 +228,7 @@ body {
   transition: opacity 0.15s;
 }
 #joystick.aktiv { opacity: 0.85; transition: none; }
+.joystick-bekannt #joystick:not(.aktiv) { opacity: 0; }   /* Hinweis nur, bis man ihn einmal benutzt hat */
 #joystick-knauf {
   position: absolute;
   left: 30%; top: 30%; width: 40%; height: 40%;
@@ -300,9 +238,10 @@ body {
   box-shadow: 0 2px 8px rgba(30, 10, 50, 0.4);
 }
 
-/* Anleitung am Handy: nur die Touch-Steuerung zeigen */
-.touch .intro-steuerung .nur-pc { display: none; }
-.touch .intro-steuerung { text-align: center; }
+/* Anleitung am Handy: nur die Touch-Steuerung zeigen, am PC nur die Tastatur */
+.touch .intro-steuerung .nur-pc,
+body:not(.touch) .intro-steuerung .nur-touch { display: none; }
+.intro-steuerung { text-align: center; }
 
 /* Während ein Menü offen ist: keine Steuerung (die Anzeige bleibt sichtbar) */
 .menue-offen #joystick,

@@ -69,9 +69,11 @@
         '<p class="intro-zeile klein" style="--v:3">Weiche seinen Wolken aus oder spring drüber. Ein Stern macht dich kurz unbesiegbar.</p>' +
         '<div class="intro-steuerung intro-zeile" style="--v:4">' +
           '<div class="nur-pc"><h3>Tastatur</h3><p><b>← →</b> laufen<br><b>↑ ↓</b> klettern<br><b>Leertaste</b> springen<br><b>Esc</b> Pause</p></div>' +
-          '<div><h3>Touch</h3><p><b>Linke Hälfte</b> Daumen auflegen und schieben: laufen &amp; klettern<br><b>⇧</b> rechts springen<br><b>II</b> Pause</p></div>' +
+          '<div class="nur-touch"><h3>Touch</h3><p><b>Linke Hälfte</b> Daumen auflegen und schieben: laufen &amp; klettern<br><b>⇧</b> rechts springen<br><b>II</b> Pause</p></div>' +
         '</div>' +
-        '<p class="intro-weiter">Weiter mit beliebiger Taste oder Tippen</p>' +
+        // Ein echter Knopf funktioniert auf jedem Gerät sicher (Tippen irgendwo und Tasten gehen zusätzlich)
+        knopf('introWeiter', introModus ? 'Los geht\'s!' : 'Zurück') +
+        '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +
         '</div>';
     },
     pause: function () {
@@ -126,6 +128,7 @@
       zeigeIntro();
     },
     anleitung: function () { introModus = null; zeigeIntro(); },
+    introWeiter: function () { weiterNachIntro(); },
     zurueckStart: function () { zeige('start'); },
     weiterspielen: function (k) {
       // Am Anfang der gespeicherten Stufe, mit genau den gespeicherten Leben und Punkten
@@ -266,12 +269,13 @@
      abgefangen – sonst würde derselbe Finger einen Knopf im nächsten
      Menü auslösen (z. B. nach der Anleitung im Hauptmenü). */
   let klickSperreBis = 0;
-  window.addEventListener('pointerup', function () {
+  function tippenImIntro() {
     if (aktuell !== 'intro') return;
-    const vorher = aktuell;
     weiterNachIntro();
-    if (aktuell !== vorher) klickSperreBis = performance.now() + 500;
-  });
+    if (aktuell !== 'intro') klickSperreBis = performance.now() + 500;
+  }
+  window.addEventListener('pointerup', tippenImIntro);
+  window.addEventListener('touchend', tippenImIntro);   // zusätzlich für ältere Handy-Browser
   window.addEventListener('click', function (e) {
     if (performance.now() < klickSperreBis) { e.stopPropagation(); e.preventDefault(); }
   }, true);   // true = vor allen anderen Klick-Behandlungen

@@ -17,50 +17,29 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- Grundaufbau: linke Seite | Spielfeld | rechte Seite.
-       Im Hochformat werden die Seiten ausgeblendet und Anzeige/Knöpfe
-       wandern über bzw. unter das Spielfeld (siehe js/main.js). -->
+  <!-- Grundaufbau: Das Spielbild füllt das ganze Fenster (PC und Handy).
+       Darüber liegen die Anzeige (Zeit, Leben, ...), am Handy die Touch-Steuerung
+       und ganz oben die Menüs. Wie groß das Spielfeld ist, rechnet js/main.js aus. -->
   <div id="app">
-    <aside id="links" class="seite"></aside>
-
-    <main id="mitte">
-      <div id="hud-oben"></div>
-      <div id="rahmen">
-        <canvas id="leinwand"></canvas>
-        <!-- Handy/Tablet: Steuerung über dem Spielfeld (am PC unsichtbar, siehe js/touch.js) -->
-        <div id="touch-ebene">
-          <div id="touch-hud"></div>
-          <div id="joystick"><div id="joystick-knauf"></div></div>
-          <button id="knopf-pause" class="rund-knopf" data-ui="pause" aria-label="Pause">II</button>
-          <button id="knopf-sprung" class="rund-knopf" data-taste="sprung" aria-label="Springen">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 L20 14 H15 V20 H9 V14 H4 Z"/></svg>
-          </button>
+    <div id="rahmen">
+      <canvas id="leinwand"></canvas>
+      <!-- Anzeige + Touch-Steuerung über dem Spielbild (Joystick und Knöpfe nur am Handy, siehe js/touch.js) -->
+      <div id="spiel-ebene">
+        <div id="hud" class="hud">
+          <div class="hud-feld"><span class="hud-name">Zeit</span><span id="hud-zeit">120</span></div>
+          <div class="hud-feld"><span class="hud-name">Stufe</span><span id="hud-stufe">1</span></div>
+          <div class="hud-feld"><span class="hud-name">Punkte</span><span id="hud-punkte">0</span></div>
+          <div class="hud-feld"><span class="hud-name">Eis</span><span id="hud-eis">0/3</span></div>
+          <div class="hud-feld"><span class="hud-name">Leben</span><span id="hud-leben">♥♥♥</span></div>
         </div>
-        <!-- Menüs (Start, Pause, Einstellungen, ...) – Inhalt kommt aus js/ui.js -->
-        <div id="menue" hidden></div>
+        <div id="joystick"><div id="joystick-knauf"></div></div>
+        <button id="knopf-pause" class="rund-knopf" data-ui="pause" aria-label="Pause">II</button>
+        <button id="knopf-sprung" class="rund-knopf" data-taste="sprung" aria-label="Springen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 L20 14 H15 V20 H9 V14 H4 Z"/></svg>
+        </button>
       </div>
-      <div id="steuerung"></div>
-    </main>
-
-    <aside id="rechts" class="seite">
-      <div id="tasten-info" class="info">
-        <h2>Steuerung</h2>
-        <p><b>← →</b> oder <b>A D</b> laufen</p>
-        <p><b>↑ ↓</b> oder <b>W S</b> klettern</p>
-        <p><b>Leertaste</b> springen</p>
-        <p><b>Esc</b> Pause</p>
-      </div>
-    </aside>
-  </div>
-
-  <!-- Bausteine, die je nach Bildschirmformat an die passende Stelle verschoben werden -->
-  <div id="ablage" hidden>
-    <div id="hud" class="hud">
-      <div class="hud-feld"><span class="hud-name">Zeit</span><span id="hud-zeit">120</span></div>
-      <div class="hud-feld"><span class="hud-name">Stufe</span><span id="hud-stufe">1</span></div>
-      <div class="hud-feld"><span class="hud-name">Punkte</span><span id="hud-punkte">0</span></div>
-      <div class="hud-feld"><span class="hud-name">Eis</span><span id="hud-eis">0/3</span></div>
-      <div class="hud-feld"><span class="hud-name">Leben</span><span id="hud-leben">♥♥♥</span></div>
+      <!-- Menüs (Start, Pause, Einstellungen, ...) – Inhalt kommt aus js/ui.js -->
+      <div id="menue" hidden></div>
     </div>
   </div>
 

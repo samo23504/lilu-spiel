@@ -28,12 +28,13 @@
     // Deko (funkelnde Sterne, ziehende Wolken) läuft auch im Menü weiter -> echte Uhrzeit
     const deko = performance.now() / 1000;
     const lava = g.modusDaten().look === 'lava';   // Schwer-Modus: bedrohlicher Look
-    kopiereZwischenbild(ctx, himmelBild(ctx, lava));
+    const B = kulisse();                              // ganzes Fenster, auch neben dem Spielfeld
+    kopiereZwischenbild(ctx, himmelBild(ctx, lava, B), B);
     zeichneMond(ctx, g.level, lava);
-    zeichneHimmelsDeko(ctx, deko, lava);
-    if (lava) zeichneLava(ctx, deko);
-    kopiereZwischenbild(ctx, levelBild(ctx, g.level));
-    if (lava) zeichneFunken(ctx, deko);
+    zeichneHimmelsDeko(ctx, deko, lava, B);
+    if (lava) zeichneLava(ctx, deko, B);
+    kopiereZwischenbild(ctx, levelBild(ctx, g.level), SPIELFELD);
+    if (lava) zeichneFunken(ctx, deko, B);
 
     zeichneZiel(ctx, g, deko);
     zeichneEis(ctx, g);
@@ -52,54 +53,61 @@
 
   /* ================= Zwischenbilder (Cache) ================= */
 
-  // Größe des ganzen Spielfelds in echten Bildpunkten (bei der aktuellen Vergrößerung)
-  function zwischenbildGroesse(ctx) {
-    const k = ctx.getTransform().a;
-    return { b: Math.round(C.breite * k), h: Math.round(C.hoehe * k) };
-  }
+  // Bereich (Spielfeld-Koordinaten), den der Hintergrund füllen muss: das ganze
+  // Fenster, auch links/rechts/oben/unten neben dem Spielfeld (siehe main.js)
+  const SPIELFELD = { x0: 0, y0: 0, x1: C.breite, y1: C.hoehe };
+  function kulisse() { return (Spiel.ansicht && Spiel.ansicht.kulisse) || SPIELFELD; }
 
-  // Legt ein unsichtbares Canvas in der Größe des ganzen Spielfelds an,
-  // in das wir mit Spielfeld-Koordinaten malen können.
-  function neuesZwischenbild(ctx) {
-    const g = zwischenbildGroesse(ctx);
+  // Legt ein unsichtbares Canvas für den Bereich B an (in echten Bildpunkten
+  // bei der aktuellen Vergrößerung), in das wir mit Spielfeld-Koordinaten malen können.
+  function neuesZwischenbild(ctx, B) {
+    const f = ctx.getTransform().a;
     const c = document.createElement('canvas');
-    c.width = g.b;
-    c.height = g.h;
+    c.width = Math.max(1, Math.round((B.x1 - B.x0) * f));
+    c.height = Math.max(1, Math.round((B.y1 - B.y0) * f));
     const k = c.getContext('2d');
-    k.setTransform(c.width / C.breite, 0, 0, c.height / C.hoehe, 0, 0);
+    k.setTransform(c.width / (B.x1 - B.x0), 0, 0, c.height / (B.y1 - B.y0),
+                   -B.x0 * c.width / (B.x1 - B.x0), -B.y0 * c.height / (B.y1 - B.y0));
     return { canvas: c, k: k };
   }
 
-  // Zeichnet das Zwischenbild über das ganze Spielfeld (Rand und Kamera stecken in der Transformation)
-  function kopiereZwischenbild(ctx, bild) {
-    ctx.drawImage(bild, 0, 0, C.breite, C.hoehe);
+  // Zeichnet ein Zwischenbild an seinen Platz (Rand und Kamera stecken in der Transformation)
+  function kopiereZwischenbild(ctx, bild, B) {
+    ctx.drawImage(bild, B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0);
   }
 
-  const himmelCache = { bild: null, b: 0, h: 0, lava: false };
-  function himmelBild(ctx, lava) {
-    const { b, h } = zwischenbildGroesse(ctx);
-    if (himmelCache.bild && himmelCache.b === b && himmelCache.h === h && himmelCache.lava === lava) return himmelCache.bild;
-    const z = neuesZwischenbild(ctx);
-    if (lava) maleLavaHimmel(z.k); else maleHimmel(z.k);
-    himmelCache.bild = z.canvas; himmelCache.b = b; himmelCache.h = h; himmelCache.lava = lava;
+  // Merkt sich, für welche Größe/welchen Bereich ein Zwischenbild gemalt wurde
+  function schluessel(ctx, B, extra) {
+    return [ctx.getTransform().a.toFixed(4), B.x0.toFixed(1), B.y0.toFixed(1), B.x1.toFixed(1), B.y1.toFixed(1), extra].join('|');
+  }
+
+  const himmelCache = { bild: null, schluessel: '' };
+  function himmelBild(ctx, lava, B) {
+    const sch = schluessel(ctx, B, lava);
+    if (himmelCache.bild && himmelCache.schluessel === sch) return himmelCache.bild;
+    const z = neuesZwischenbild(ctx, B);
+    if (lava) maleLavaHimmel(z.k, B); else maleHimmel(z.k, B);
+    himmelCache.bild = z.canvas; himmelCache.schluessel = sch;
     return z.canvas;
   }
 
-  const levelCache = { bild: null, level: null, b: 0, h: 0 };
+  const levelCache = { bild: null, level: null, schluessel: '' };
   function levelBild(ctx, level) {
-    const { b, h } = zwischenbildGroesse(ctx);
-    if (levelCache.bild && levelCache.level === level && levelCache.b === b && levelCache.h === h) return levelCache.bild;
-    const z = neuesZwischenbild(ctx);
+    const sch = schluessel(ctx, SPIELFELD, '');
+    if (levelCache.bild && levelCache.level === level && levelCache.schluessel === sch) return levelCache.bild;
+    const z = neuesZwischenbild(ctx, SPIELFELD);
     for (const L of level.leitern) maleLeiter(z.k, level, L);
     for (const t of level.traeger) maleTraeger(z.k, t);
-    levelCache.bild = z.canvas; levelCache.level = level; levelCache.b = b; levelCache.h = h;
+    levelCache.bild = z.canvas; levelCache.level = level; levelCache.schluessel = sch;
     return z.canvas;
   }
 
   /* ================= Himmel ================= */
 
-  // Pastell-Abendhimmel: oben dunkles Violett, unten warmes Abendrot
-  function maleHimmel(k) {
+  // Pastell-Abendhimmel: oben dunkles Violett, unten warmes Abendrot.
+  // Füllt den ganzen Bereich B; der Farbverlauf gehört zur Spielfeld-Höhe
+  // (darüber/darunter geht er mit der obersten/untersten Farbe weiter).
+  function maleHimmel(k, B) {
     const verlauf = k.createLinearGradient(0, 0, 0, C.hoehe);
     verlauf.addColorStop(0, '#2b2760');
     verlauf.addColorStop(0.35, '#5a4590');
@@ -107,48 +115,70 @@
     verlauf.addColorStop(0.86, '#eea1a6');
     verlauf.addColorStop(1, '#f8c9a0');
     k.fillStyle = verlauf;
-    k.fillRect(0, 0, C.breite, C.hoehe);
+    k.fillRect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0);
 
     // Warmes Leuchten der untergegangenen Sonne
     const sonne = k.createRadialGradient(C.breite / 2, C.hoehe + 30, 10, C.breite / 2, C.hoehe + 30, 240);
     sonne.addColorStop(0, 'rgba(255, 228, 170, 0.6)');
     sonne.addColorStop(1, 'rgba(255, 228, 170, 0)');
     k.fillStyle = sonne;
-    k.fillRect(0, 0, C.breite, C.hoehe);
+    k.fillRect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0);
 
     // Ferne Hügel (zwei Schichten, die hintere heller)
-    maleHuegel(k, 412, 16, 0.021, 'rgba(150, 100, 160, 0.45)');
-    maleHuegel(k, 438, 12, 0.033, 'rgba(110, 70, 135, 0.5)');
+    maleHuegel(k, B, 412, 16, 0.021, 'rgba(150, 100, 160, 0.45)');
+    maleHuegel(k, B, 438, 12, 0.033, 'rgba(110, 70, 135, 0.5)');
+    // Unter dem Spielfeld (z. B. am Handy hochkant, wo die Daumen liegen): dunkler Boden
+    maleBoden(k, B, 'rgba(70, 42, 100, 0)', 'rgba(70, 42, 100, 0.9)');
   }
 
   // Schwer-Modus: dunkelroter bis violetter Himmel, glühender Horizont, dunkle Hügel
-  function maleLavaHimmel(k) {
+  function maleLavaHimmel(k, B) {
     const verlauf = k.createLinearGradient(0, 0, 0, C.hoehe);
     verlauf.addColorStop(0, '#16081f');
     verlauf.addColorStop(0.35, '#3a1035');
     verlauf.addColorStop(0.7, '#7a1a30');
     verlauf.addColorStop(1, '#c2402a');
     k.fillStyle = verlauf;
-    k.fillRect(0, 0, C.breite, C.hoehe);
+    k.fillRect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0);
     const glut = k.createRadialGradient(C.breite / 2, C.hoehe + 20, 10, C.breite / 2, C.hoehe + 20, 260);
     glut.addColorStop(0, 'rgba(255, 120, 40, 0.55)');
     glut.addColorStop(1, 'rgba(255, 120, 40, 0)');
     k.fillStyle = glut;
-    k.fillRect(0, 0, C.breite, C.hoehe);
-    maleHuegel(k, 405, 18, 0.025, 'rgba(60, 15, 40, 0.6)');
-    maleHuegel(k, 432, 13, 0.037, 'rgba(35, 8, 25, 0.75)');
+    k.fillRect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0);
+    maleHuegel(k, B, 405, 18, 0.025, 'rgba(60, 15, 40, 0.6)');
+    maleHuegel(k, B, 432, 13, 0.037, 'rgba(35, 8, 25, 0.75)');
   }
 
-  function maleHuegel(k, hoehe, welle, dichte, farbe) {
+  // Hügelkette quer über den ganzen Bereich, nach unten bis zum Rand gefüllt
+  function maleHuegel(k, B, hoehe, welle, dichte, farbe) {
+    const unten = Math.max(C.hoehe, B.y1);
     k.fillStyle = farbe;
     k.beginPath();
-    k.moveTo(0, C.hoehe);
-    for (let x = 0; x <= C.breite; x += 6) {
+    const start = Math.floor(B.x0 / 6) * 6;
+    k.moveTo(start, unten);
+    for (let x = start; x <= B.x1 + 6; x += 6) {
       k.lineTo(x, hoehe - Math.sin(x * dichte) * welle - Math.sin(x * dichte * 2.7 + 1) * welle * 0.4);
     }
-    k.lineTo(C.breite, C.hoehe);
+    k.lineTo(B.x1 + 6, unten);
     k.closePath();
     k.fill();
+  }
+
+  // Sanfter Übergang zu dunklem Boden unterhalb des Spielfelds
+  function maleBoden(k, B, oben, unten) {
+    if (B.y1 <= C.hoehe) return;
+    const verlauf = k.createLinearGradient(0, C.hoehe - 6, 0, C.hoehe + 50);
+    verlauf.addColorStop(0, oben);
+    verlauf.addColorStop(1, unten);
+    k.fillStyle = verlauf;
+    k.fillRect(B.x0, C.hoehe - 6, B.x1 - B.x0, B.y1 - C.hoehe + 6);
+  }
+
+  // Wiederholt etwas in Abständen von einer Spielfeld-Breite, damit es den
+  // ganzen Bereich B füllt (z. B. Sterne links und rechts neben dem Spielfeld)
+  function kacheln(B, male) {
+    const von = Math.floor(B.x0 / C.breite), bis = Math.floor(B.x1 / C.breite);
+    for (let n = von; n <= bis; n++) male(n * C.breite, n);
   }
 
   // Feste "Zufalls"-Werte für die Hintergrund-Sterne (jedes Mal gleich)
@@ -183,24 +213,31 @@
     ctx.beginPath(); ctx.arc(mx - 4, my - 3, 2.5, 0, PI2); ctx.arc(mx + 4, my + 4, 1.8, 0, PI2); ctx.fill();
   }
 
-  function zeichneHimmelsDeko(ctx, t, lava) {
-    // Funkelnde Sterne (im Schwer-Modus nur wenige, rötlich)
-    for (let i = 0; i < HIMMELSSTERNE.length; i += lava ? 3 : 1) {
-      const s = HIMMELSSTERNE[i];
-      const a = 0.35 + 0.45 * Math.sin(t * s.tempo + s.phase);
-      ctx.fillStyle = (lava ? 'rgba(255, 190, 170, ' : 'rgba(255, 250, 235, ') + a.toFixed(2) + ')';
-      ctx.fillRect(s.x, s.y, s.g, s.g);
-    }
-    // Langsam ziehende, zarte Wölkchen (Schwer: dunkle Rauchschwaden)
+  function zeichneHimmelsDeko(ctx, t, lava, B) {
+    // Funkelnde Sterne (im Schwer-Modus nur wenige, rötlich) – nebeneinander wiederholt,
+    // jede Wiederholung etwas versetzt, damit kein Muster auffällt
+    kacheln(B, function (dx, n) {
+      const dy = ((n * 37) % 50 + 50) % 50 - 25;
+      for (let i = 0; i < HIMMELSSTERNE.length; i += lava ? 3 : 1) {
+        const s = HIMMELSSTERNE[i];
+        const a = 0.35 + 0.45 * Math.sin(t * s.tempo + s.phase + n);
+        ctx.fillStyle = (lava ? 'rgba(255, 190, 170, ' : 'rgba(255, 250, 235, ') + a.toFixed(2) + ')';
+        ctx.fillRect(s.x + dx, s.y + (n === 0 ? 0 : dy), s.g, s.g);
+      }
+    });
+    // Langsam ziehende, zarte Wölkchen (Schwer: dunkle Rauchschwaden) über die ganze Breite
     ctx.fillStyle = lava ? 'rgba(20, 5, 15, 0.35)' : 'rgba(255, 215, 235, 0.16)';
-    for (const w of HIMMELSWOLKEN) {
-      const x = ((w.x + t * w.tempo) % (C.breite + 140)) - 70;
-      ctx.beginPath();
-      ctx.ellipse(x, w.y, 26 * w.s, 8 * w.s, 0, 0, PI2);
-      ctx.ellipse(x - 14 * w.s, w.y + 2, 14 * w.s, 6 * w.s, 0, 0, PI2);
-      ctx.ellipse(x + 10 * w.s, w.y - 5 * w.s, 15 * w.s, 8 * w.s, 0, 0, PI2);
-      ctx.fill();
-    }
+    const breite = B.x1 - B.x0 + 140;
+    kacheln(B, function (dx) {
+      for (const w of HIMMELSWOLKEN) {
+        const x = B.x0 - 70 + (((w.x + dx - B.x0 + t * w.tempo) % breite) + breite) % breite;
+        ctx.beginPath();
+        ctx.ellipse(x, w.y, 26 * w.s, 8 * w.s, 0, 0, PI2);
+        ctx.ellipse(x - 14 * w.s, w.y + 2, 14 * w.s, 6 * w.s, 0, 0, PI2);
+        ctx.ellipse(x + 10 * w.s, w.y - 5 * w.s, 15 * w.s, 8 * w.s, 0, 0, PI2);
+        ctx.fill();
+      }
+    });
   }
 
   /* ================= Lava und Funken (nur Schwer, nur Deko) ================= */
@@ -211,51 +248,57 @@
     return LAVA_OBEN + Math.sin(x * 0.05 + t * 1.5) * 2 + Math.sin(x * 0.13 - t * 2.3) * 1.2;
   }
 
-  // Glühende Lava mit welliger Oberfläche und blubbernden Blasen
-  function zeichneLava(ctx, t) {
+  // Glühende Lava mit welliger Oberfläche und blubbernden Blasen – über die ganze Breite
+  function zeichneLava(ctx, t, B) {
+    const unten = Math.max(C.hoehe, B.y1);
     // Rotes Glühen über der Lava
     const glut = ctx.createLinearGradient(0, LAVA_OBEN - 40, 0, LAVA_OBEN);
     glut.addColorStop(0, 'rgba(255, 90, 40, 0)');
     glut.addColorStop(1, 'rgba(255, 90, 40, 0.35)');
     ctx.fillStyle = glut;
-    ctx.fillRect(0, LAVA_OBEN - 40, C.breite, 40);
+    ctx.fillRect(B.x0, LAVA_OBEN - 40, B.x1 - B.x0, 40);
 
-    const fuellung = ctx.createLinearGradient(0, LAVA_OBEN - 3, 0, C.hoehe);
+    const fuellung = ctx.createLinearGradient(0, LAVA_OBEN - 3, 0, C.hoehe + 40);
     fuellung.addColorStop(0, '#ffc04a');
     fuellung.addColorStop(0.3, '#ff6a1f');
     fuellung.addColorStop(1, '#a81c18');
     ctx.fillStyle = fuellung;
     ctx.beginPath();
-    ctx.moveTo(0, C.hoehe);
-    for (let x = 0; x <= C.breite; x += 6) ctx.lineTo(x, lavaHoehe(x, t));
-    ctx.lineTo(C.breite, C.hoehe);
+    const start = Math.floor(B.x0 / 6) * 6;
+    ctx.moveTo(start, unten);
+    for (let x = start; x <= B.x1 + 6; x += 6) ctx.lineTo(x, lavaHoehe(x, t));
+    ctx.lineTo(B.x1 + 6, unten);
     ctx.closePath();
     ctx.fill();
 
     // Blasen steigen auf, werden größer und platzen
-    for (let i = 0; i < 7; i++) {
-      const dauer = 1.6 + (i % 3) * 0.5;
-      const p = ((t + i * 0.73) / dauer) % 1;
-      const x = (i * 53 + 20) % C.breite;
-      const y = lavaHoehe(x, t) + 4 - p * 6;
-      ctx.strokeStyle = 'rgba(255, 230, 150, ' + (1 - p).toFixed(2) + ')';
-      ctx.fillStyle = 'rgba(255, 140, 50, ' + (0.8 * (1 - p)).toFixed(2) + ')';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath(); ctx.arc(x, y, 1 + p * 2.5, 0, PI2); ctx.fill(); ctx.stroke();
-    }
+    kacheln(B, function (dx) {
+      for (let i = 0; i < 7; i++) {
+        const dauer = 1.6 + (i % 3) * 0.5;
+        const p = ((t + i * 0.73) / dauer) % 1;
+        const x = (i * 53 + 20) % C.breite + dx;
+        const y = lavaHoehe(x, t) + 4 - p * 6;
+        ctx.strokeStyle = 'rgba(255, 230, 150, ' + (1 - p).toFixed(2) + ')';
+        ctx.fillStyle = 'rgba(255, 140, 50, ' + (0.8 * (1 - p)).toFixed(2) + ')';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.arc(x, y, 1 + p * 2.5, 0, PI2); ctx.fill(); ctx.stroke();
+      }
+    });
   }
 
   // Aufsteigende Glut-Funken: feste Anzahl, Position nur aus der Zeit berechnet
-  function zeichneFunken(ctx, t) {
-    for (let i = 0; i < 26; i++) {
-      const tempo = 16 + (i * 7) % 22;
-      const weg = (t * tempo + i * 97) % 300;          // so weit ist der Funke schon gestiegen
-      const x = (i * 41 + 13) % C.breite + Math.sin(t * 1.3 + i) * 8;
-      const y = LAVA_OBEN + 6 - weg;
-      const a = (1 - weg / 300) * 0.9;
-      ctx.fillStyle = 'hsla(' + (18 + (i % 4) * 8) + ', 100%, 62%, ' + a.toFixed(2) + ')';
-      ctx.fillRect(x, y, 1.6, 1.6);
-    }
+  function zeichneFunken(ctx, t, B) {
+    kacheln(B, function (dx) {
+      for (let i = 0; i < 26; i++) {
+        const tempo = 16 + (i * 7) % 22;
+        const weg = (t * tempo + i * 97) % 300;          // so weit ist der Funke schon gestiegen
+        const x = (i * 41 + 13) % C.breite + Math.sin(t * 1.3 + i) * 8 + dx;
+        const y = LAVA_OBEN + 6 - weg;
+        const a = (1 - weg / 300) * 0.9;
+        ctx.fillStyle = 'hsla(' + (18 + (i % 4) * 8) + ', 100%, 62%, ' + a.toFixed(2) + ')';
+        ctx.fillRect(x, y, 1.6, 1.6);
+      }
+    });
   }
 
   /* ================= Plattformen und Leitern ================= */

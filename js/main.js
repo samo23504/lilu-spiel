@@ -16,84 +16,88 @@
        offX/Y   wo die linke obere Ecke des Spielfelds liegt (CSS-Pixel)
        sichtH   so viel Spielfeld-Höhe ist gleichzeitig sichtbar
        kamera   true = Spielfeld ist höher als der Bildschirm, die Kamera folgt Lilu
-       kameraY  oberster sichtbarer Spielfeld-Punkt */
-  const ansicht = Spiel.ansicht = { k: 1, s: 1, offX: 0, offY: 0, sichtH: C.hoehe, kamera: false, kameraY: 0 };
+       kameraY  oberster sichtbarer Spielfeld-Punkt
+       kulisse  Bereich (in Spielfeld-Koordinaten), den der Hintergrund füllen muss,
+                damit das ganze Fenster ohne Rand bemalt ist (auch links/rechts/unten
+                neben dem eigentlichen Spielfeld) */
+  const ansicht = Spiel.ansicht = {
+    k: 1, s: 1, offX: 0, offY: 0, sichtH: C.hoehe, kamera: false, kameraY: 0,
+    kulisse: { x0: 0, y0: 0, x1: C.breite, y1: C.hoehe },
+  };
 
   /* ---------- Layout ----------
-     PC (keine Touch-Bedienung):
-       Hochformat: Anzeige oben, darunter das Spielfeld.
-       Querformat: Anzeige links und Tasten-Hilfe rechts neben dem Spielfeld.
-     Handy/Tablet: Spielfeld im Vollbild, Anzeige und Steuerung liegen darüber.
-       Hochformat: Spielfeld so breit wie der Bildschirm, unten bleibt Platz für die Daumen
-                   (bei kurzen Handys liegt dort der Rest des Spielfelds, die Kamera scrollt).
-       Querformat: Spielfeld in der Mitte so groß wie möglich, links/rechts Platz für die Daumen.
-       Passt die Höhe nicht, folgt die Kamera Lilu nach oben und unten. */
+     Das Spielbild füllt IMMER das ganze Fenster; Himmel, Hügel und Lava
+     laufen bis an alle Ränder weiter. Darin liegt das Spielfeld:
+       PC:              ganz sichtbar und so groß wie möglich, in der Mitte.
+       Handy hochkant:  so breit wie der Bildschirm, unten bleibt Platz für die Daumen
+                        (bei kurzen Handys liegt dort der Rest des Spielfelds, die Kamera scrollt).
+       Handy quer:      in der Mitte so groß wie möglich, links/rechts Platz für die Daumen.
+     Passt die Höhe nicht, folgt die Kamera Lilu nach oben und unten.
+     Die Anzeige (Leben, Zeit, ...) liegt direkt im Bild: an der Seite neben dem
+     Spielfeld, wenn dort Platz ist – sonst als Zeile oben. */
   const el = function (id) { return document.getElementById(id); };
 
   function layout() {
     const vb = window.innerWidth, vh = window.innerHeight;
     const touch = Spiel.eingabe.istTouch;
     const hoch = vh >= vb;
+    const T = C.touch;
     const body = document.body;
     body.classList.toggle('hoch', hoch);
     body.classList.toggle('quer', !hoch);
     body.classList.toggle('touch', touch);
-    if (touch) layoutTouch(vb, vh, hoch);
-    else layoutPC(vb, vh, hoch);
-    if (Spiel.touch) Spiel.touch.ruhePlatz();
-  }
-
-  function layoutPC(vb, vh, hoch) {
-    el(hoch ? 'hud-oben' : 'links').appendChild(el('hud'));
-    const verhaeltnis = C.breite / C.hoehe;   // 3:4
-    let breite;
-    if (hoch) {
-      breite = Math.min(vb, (vh - el('hud-oben').offsetHeight - 4) * verhaeltnis);
-    } else {
-      breite = Math.min((vh - 16) * verhaeltnis, vb - 2 * 170);
-      if (breite < 200) breite = Math.min((vh - 16) * verhaeltnis, vb);
-    }
-    breite = Math.floor(breite);
-    const hoehe = Math.floor(breite / verhaeltnis);
-    setzeLeinwand(breite, hoehe);
-    ansicht.k = leinwand.width / C.breite;
-    ansicht.s = breite / C.breite;
-    ansicht.offX = 0; ansicht.offY = 0;
-    ansicht.sichtH = C.hoehe;
-    ansicht.kamera = false;
-    el('rahmen').style.setProperty('--s', ansicht.s.toFixed(3));  // für die Menü-Schriftgröße
-  }
-
-  function layoutTouch(vb, vh, hoch) {
-    const T = C.touch;
-    el('touch-hud').appendChild(el('hud'));
     setzeLeinwand(vb, vh);
-    let s, oben, platz;
-    if (hoch) {
-      s = vb / C.breite;
-      oben = el('touch-hud').offsetHeight;   // Anzeige-Leiste oben (mit Platz für die Notch)
-      platz = vh - oben - T.daumenZone;      // darunter bleibt Platz für die Daumen
-    } else {
-      s = Math.min(vb * T.querBreite / C.breite, vh / (C.hoehe * T.querSichtbar));
-      oben = 0;
-      platz = vh;
+
+    // 1) Vergrößerung, wenn die Anzeige an der Seite sitzen kann
+    let unten = touch && hoch ? T.daumenZone : 0;   // freier Platz unten für die Daumen
+    let s = groesse(vb, vh, 0, unten, touch, hoch);
+    let offX = (vb - C.breite * s) / 2;
+
+    // 2) Zu wenig Platz an der Seite? Dann Anzeige als Zeile oben, Spielfeld darunter
+    const seitlich = offX >= C.hudSeiteMin;
+    body.classList.toggle('hud-seite', seitlich);
+    body.classList.toggle('hud-oben', !seitlich);
+    let oben = 0;
+    if (!seitlich) {
+      const hud = el('hud');
+      oben = hud.offsetTop + hud.offsetHeight + 4;
+      s = groesse(vb, vh, oben, unten, touch, hoch);
+      offX = (vb - C.breite * s) / 2;
     }
+    el('spiel-ebene').style.setProperty('--hud-breite', Math.max(0, offX - 20) + 'px');
+
+    const platz = vh - oben - unten;
     const weltHoehe = C.hoehe * s;
     ansicht.s = s;
     ansicht.k = s * (window.devicePixelRatio || 1);
-    ansicht.offX = (vb - C.breite * s) / 2;
+    ansicht.offX = offX;
     ansicht.kamera = weltHoehe > platz + 0.5;
     ansicht.sichtH = Math.min(C.hoehe, platz / s);
-    // Passt alles: hochkant oben anlegen (unten bleibt Platz für die Daumen), quer mittig
-    ansicht.offY = ansicht.kamera || hoch ? oben : oben + (platz - weltHoehe) / 2;
+    // Passt alles: am Handy hochkant oben anlegen (unten bleibt Platz für die Daumen), sonst mittig
+    ansicht.offY = ansicht.kamera || (touch && hoch) ? oben : oben + (platz - weltHoehe) / 2;
     if (!ansicht.kamera) ansicht.kameraY = 0;
     else ansicht.kameraY = Spiel.begrenze(ansicht.kameraY, 0, C.hoehe - ansicht.sichtH);
-    // Für das CSS: Breite der freien Seitenstreifen (dort sitzen im Querformat Anzeige und Knöpfe)
-    el('touch-ebene').style.setProperty('--seite', Math.max(0, ansicht.offX) + 'px');
-    el('touch-ebene').style.setProperty('--joy', T.joystickGroesse + 'px');
-    el('touch-ebene').style.setProperty('--sprung', T.sprungGroesse + 'px');
-    el('touch-ebene').style.setProperty('--rand', T.randAbstand + 'px');
-    el('rahmen').style.setProperty('--s', Math.min(vb / C.breite, vh / 440).toFixed(3));
+
+    // Bereich, den der Hintergrund bemalen muss (für jede mögliche Kamera-Stellung)
+    const k = ansicht.kulisse;
+    k.x0 = -offX / s;
+    k.x1 = (vb - offX) / s;
+    k.y0 = -ansicht.offY / s;
+    k.y1 = (ansicht.kamera ? C.hoehe - ansicht.sichtH : 0) + (vh - ansicht.offY) / s;
+
+    el('spiel-ebene').style.setProperty('--joy', T.joystickGroesse + 'px');
+    el('spiel-ebene').style.setProperty('--sprung', T.sprungGroesse + 'px');
+    el('spiel-ebene').style.setProperty('--rand', T.randAbstand + 'px');
+    el('rahmen').style.setProperty('--s', Math.min(vb / C.breite, vh / 440).toFixed(3));  // Menü-Schriftgröße
+    if (Spiel.touch) Spiel.touch.ruhePlatz();
+  }
+
+  /** Vergrößerung des Spielfelds, wenn oben/unten so viel Platz frei bleiben muss. */
+  function groesse(vb, vh, oben, unten, touch, hoch) {
+    const T = C.touch, platz = vh - oben - unten;
+    if (touch && hoch) return vb / C.breite;                                   // so breit wie der Bildschirm
+    if (touch) return Math.min(vb * T.querBreite / C.breite, platz / (C.hoehe * T.querSichtbar));
+    return Math.min(vb / C.breite, platz / C.hoehe);                          // PC: alles sichtbar
   }
 
   // Canvas: sichtbare Größe (CSS) und echte Pixel (für scharfe Darstellung)

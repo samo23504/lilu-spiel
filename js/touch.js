@@ -17,7 +17,7 @@
 
   const T = Spiel.CONFIG.touch;
   const ein = Spiel.eingabe;
-  const ebene = document.getElementById('touch-ebene');
+  const ebene = document.getElementById('spiel-ebene');
   const basis = document.getElementById('joystick');
   const knauf = document.getElementById('joystick-knauf');
 
@@ -93,6 +93,9 @@
     try { ebene.setPointerCapture(e.pointerId); } catch (f) { /* egal */ }
     setzeMitte(e.clientX, e.clientY);
     basis.classList.add('aktiv');
+    // Einmal benutzt -> der Hinweis-Joystick unten links wird nicht mehr gebraucht
+    // (so verdeckt er auf kleinen Handys nichts vom Spielfeld)
+    document.body.classList.add('joystick-bekannt');
     bewege(e.clientX, e.clientY);
   });
 
