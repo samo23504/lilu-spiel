@@ -1,3 +1,25 @@
-﻿# Mein Spiel
+﻿# Lilu und das Sternenlicht
 
-Mein erstes Projekt mit Git.
+Ein kleines Browser-Spiel aus reinem HTML, CSS und JavaScript.
+Zum Starten einfach `index.html` doppelt anklicken. Es läuft am PC und am Handy (Touch).
+
+## Spielmodi
+- **Neues Spiel** (Mittel oder Schwer): 5 Stufen, am Ende wartet Graf Gewitter.
+- **Endlos „Regenbogenhimmel“**: immer höher klettern, Wolken ausweichen, Herzen, Sterne und Eiswaffeln sammeln. Alle 100 m wechselt der Himmel.
+- **Zu zweit**: am selben Gerät oder online (Raum-Code), Geschichte oder Endlos.
+
+## Accessoires
+| Accessoire | Freischalten durch |
+|---|---|
+| Partyhut | Mittel geschafft |
+| Königskrone | Schwer geschafft |
+| Blitz-Umhang | Zu zweit Graf Gewitter besiegt |
+| Regenbogen-Schal | Endlos 500 m |
+| Sternenbrille | Endlos 1000 m |
+
+Auswählen unter „Aussehen“, in der Farbwahl für zwei Spieler und in der Online-Lobby.
+
+## Für Entwickler
+- Alle Spielwerte stehen in `js/config.js` (z. B. `Spiel.CONFIG.endlos`, `Spiel.CONFIG.accessoires`).
+- Neues Accessoire: Eintrag in `js/config.js` + Zeichenfunktion in `js/accessoires.js` (`ZEICHNER`).
+- Test-Adressen: `?test=endlos`, `?test=endlos-koop`, `?test=endlos-500` (Test-Spiele speichern nichts).
