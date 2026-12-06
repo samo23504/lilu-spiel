@@ -41,7 +41,7 @@
     for (const w of g.wolken) zeichneWolke(ctx, w, g.animZeit, lava);
     zeichneEffekte(ctx, g.effekte);
     if (g.zustand === 'getroffen') zeichneTreffer(ctx, g);
-    else zeichneSpieler(ctx, g.spieler, g.animZeit, einzelFarben());
+    else zeichneSpieler(ctx, g.spieler, g.animZeit, einzelFarben(), Spiel.speicher.accessoire());
     zeichneTexte(ctx, g.texte);
     zeichneEisPfeil(ctx, g);
     if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g);
@@ -726,6 +726,7 @@
     ctx.translate(0, -wippen);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
+    maleAccessoire(ctx, o, 'hinten', false);   // z. B. Umhang hinter allem
 
     // Schwanz mit heller Flosse
     ctx.fillStyle = o.haut; ctx.strokeStyle = P.rand; ctx.lineWidth = 0.8;
@@ -759,6 +760,7 @@
     ctx.beginPath(); ctx.ellipse(0.5, -4.8, 4.5, 2.6, 0, 0, PI2); ctx.fill();
     bein(-2, 0, false);
     bein(5, Math.PI, false);
+    maleAccessoire(ctx, o, 'hals', false);     // z. B. Schal (unter dem Kopf)
 
     // Kiemen-Büschel: drei hinten, drei vorne, wackeln sanft
     maleKiemen(ctx, 2.5, -14.5, [-3.0, -2.55, -2.1], 11, t, P);
@@ -784,7 +786,14 @@
     ctx.beginPath(); ctx.ellipse(8.6, -12.4, 1.8, 1.1, 0, 0, PI2); ctx.ellipse(-1.8, -12.4, 1.5, 1, 0, 0, PI2); ctx.fill();
     ctx.strokeStyle = P.auge; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.arc(3.8, -12.6, 1.6, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+    maleAccessoire(ctx, o, 'vorne', false);    // z. B. Hut, Brille
     ctx.restore();
+  }
+
+  /* Accessoire der Figur (o.accessoire = id oder leer) auf einer Ebene malen.
+     Die Zeichnungen stehen in accessoires.js. */
+  function maleAccessoire(ctx, o, ebene, ruecken) {
+    if (o.accessoire && Spiel.accessoires) Spiel.accessoires.male(ctx, o.accessoire, ebene, o, ruecken);
   }
 
   Spiel.maleLilu = maleLilu;   // auch von außen nutzbar (z. B. zum Testen)
@@ -805,7 +814,7 @@
       for (const v of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
         ctx.save();
         ctx.translate(v[0], v[1]);
-        maleLilu(ctx, Object.assign({}, o, { farben: stempel, haut: L, bauch: L }));
+        maleLilu(ctx, Object.assign({}, o, { farben: stempel, haut: L, bauch: L, accessoire: null }));
         ctx.restore();
       }
       ctx.globalAlpha = alpha;
@@ -842,6 +851,7 @@
     const P = o.farben || LILU;
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    maleAccessoire(ctx, o, 'hinten', true);
 
     // Schwanz hängt nach unten
     ctx.strokeStyle = o.haut; ctx.lineWidth = 3.5;
@@ -859,6 +869,7 @@
     // Körper
     ctx.fillStyle = o.haut; ctx.strokeStyle = P.rand; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.ellipse(0, -7, 5.5, 6, 0, 0, PI2); ctx.fill(); ctx.stroke();
+    maleAccessoire(ctx, o, 'hals', true);
 
     // Kiemen auf beiden Seiten, dann Hinterkopf
     maleKiemen(ctx, 0, -15, [-2.9, -2.5, -2.1], 10, t, P);
@@ -867,11 +878,12 @@
     ctx.beginPath(); ctx.ellipse(0, -15, 7, 5.8, 0, 0, PI2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
     ctx.beginPath(); ctx.ellipse(-2, -17, 3, 1.8, -0.3, 0, PI2); ctx.fill();
+    maleAccessoire(ctx, o, 'vorne', true);
     ctx.restore();
   }
 
   /** Zeichnet eine Spielfigur. farben = Palette (Standard: Lilu). */
-  function zeichneSpieler(ctx, sp, zeit, farben) {
+  function zeichneSpieler(ctx, sp, zeit, farben, accessoire) {
     const c = C.spieler;
     const P = farben || LILU;
     // Stern-Kraft: Regenbogen-Farbe; in der letzten Sekunde schnelles Warnblinken
@@ -906,6 +918,7 @@
       farben: P,
       haut: regenbogen ? 'hsl(' + farbton + ', 90%, 78%)' : P.haut,
       bauch: regenbogen ? 'hsl(' + ((farbton + 60) % 360) + ', 90%, 88%)' : P.bauch,
+      accessoire: accessoire,
     });
     ctx.restore();
 
@@ -926,11 +939,11 @@
      und kleine Sternchen kreisen um sie herum. */
   function zeichneTreffer(ctx, g) {
     const p = 1 - g.trefferTimer / C.treffer.animDauer;   // Fortschritt 0 → 1
-    zeichneTrefferFigur(ctx, g.spieler, p, g.animZeit, g.trefferGrund === 'zeit' ? 'Zeit um!' : 'Autsch!', einzelFarben());
+    zeichneTrefferFigur(ctx, g.spieler, p, g.animZeit, g.trefferGrund === 'zeit' ? 'Zeit um!' : 'Autsch!', einzelFarben(), Spiel.speicher.accessoire());
   }
 
   /** Treffer-Animation einer Figur. p = Fortschritt 0 → 1, farben = Palette. */
-  function zeichneTrefferFigur(ctx, sp, p, zeit, text, farben) {
+  function zeichneTrefferFigur(ctx, sp, p, zeit, text, farben, accessoire) {
     const c = C.spieler, P = farben || LILU;
     const hops = Math.sin(Math.min(p * 2, 1) * Math.PI) * 16;
     const mx = sp.x, my = sp.y - c.hoehe / 2 - hops;
@@ -943,6 +956,7 @@
     maleMitSchein(ctx, {
       pose: 'luft', blick: sp.blick, vy: 0, phase: 0, zeit: zeit, farben: P,
       haut: weiss ? '#ffffff' : P.haut, bauch: weiss ? '#ffffff' : P.bauch,
+      accessoire: accessoire,
     });
     ctx.restore();
 
@@ -1005,8 +1019,8 @@
     wolke: zeichneWolke,               // (ctx, wolke, zeit, lava)
     stern: zeichneStern,               // (ctx, stern, zeit)
     effekte: zeichneEffekte,           // (ctx, effekte)
-    figur: zeichneSpieler,             // (ctx, spieler, zeit, farben)
-    trefferFigur: zeichneTrefferFigur, // (ctx, spieler, fortschritt, zeit, text, farben)
+    figur: zeichneSpieler,             // (ctx, spieler, zeit, farben, accessoire)
+    trefferFigur: zeichneTrefferFigur, // (ctx, spieler, fortschritt, zeit, text, farben, accessoire)
     texte: zeichneTexte,               // (ctx, texte, farbeVon)
     text: umrandeterText,              // (ctx, text, x, y, schrift, alpha, farbe)
     figurMitSchein: maleMitSchein,     // (ctx, {pose, blick, zeit, farben, haut, bauch, ...}) – z. B. für Vorschauen

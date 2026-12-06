@@ -41,7 +41,13 @@
       tasten: null,
       // Farben der Axolotl (siehe farbwahl.js): Einzelspiel und die zwei Koop-Figuren
       farben: { einzel: Spiel.farbwahl.EINZEL_STANDARD, koop: Spiel.farbwahl.koopStandard() },
+      // Accessoires (siehe config.js): welche freigeschaltet sind und wer welches trägt (null = keins)
+      accessoires: { frei: [], einzel: null, koop: [null, null] },
     };
+  }
+
+  function accessoireGibtEs(id) {
+    return Spiel.CONFIG.accessoires.some(function (a) { return a.id === id; });
   }
 
   /** Grobe Form-Prüfung der Tastenbelegung (die genaue Prüfung macht tastenbelegung.js). */
@@ -106,6 +112,15 @@
     const f = (roh.farben && typeof roh.farben === 'object') ? roh.farben : {};
     if (Spiel.farbwahl.gueltig(f.einzel)) s.farben.einzel = f.einzel;
     s.farben.koop = Spiel.farbwahl.bereinige(f.koop, Spiel.CONFIG.koop.spieler.length);  // nie zweimal dieselbe Farbe
+    // Accessoires: nur bekannte; getragen werden darf nur, was freigeschaltet ist
+    const a = (roh.accessoires && typeof roh.accessoires === 'object') ? roh.accessoires : {};
+    if (Array.isArray(a.frei)) {
+      a.frei.forEach(function (id) { if (accessoireGibtEs(id) && s.accessoires.frei.indexOf(id) < 0) s.accessoires.frei.push(id); });
+    }
+    const erlaubt = function (id) { return s.accessoires.frei.indexOf(id) >= 0 ? id : null; };
+    s.accessoires.einzel = erlaubt(a.einzel);
+    const k = Array.isArray(a.koop) ? a.koop : [];
+    s.accessoires.koop = [erlaubt(k[0]), erlaubt(k[1])];
     return s;
   }
 
@@ -212,6 +227,30 @@
     koopFarben: function () { return daten.farben.koop.slice(); },
     setzeKoopFarben: function (liste) {
       daten.farben.koop = Spiel.farbwahl.bereinige(liste, Spiel.CONFIG.koop.spieler.length);
+      speichern();
+    },
+
+    /* ---------- Accessoires ---------- */
+    /** Ist dieses Accessoire freigeschaltet? */
+    istFrei: function (id) { return daten.accessoires.frei.indexOf(id) >= 0; },
+    /** Accessoire freischalten. Gibt true zurück, wenn es NEU ist. */
+    schalteFrei: function (id) {
+      if (!accessoireGibtEs(id) || this.istFrei(id)) return false;
+      daten.accessoires.frei.push(id);
+      speichern();
+      return true;
+    },
+    /** Accessoire im Einzelspiel (id oder null). */
+    accessoire: function () { return daten.accessoires.einzel; },
+    setzeAccessoire: function (id) {
+      daten.accessoires.einzel = id && this.istFrei(id) ? id : null;
+      speichern();
+    },
+    /** Accessoires der zwei Koop-Figuren, z. B. ['krone', null] (Kopie). */
+    koopAccessoires: function () { return daten.accessoires.koop.slice(); },
+    setzeKoopAccessoire: function (nr, id) {
+      if (nr !== 0 && nr !== 1) return;
+      daten.accessoires.koop[nr] = id && this.istFrei(id) ? id : null;
       speichern();
     },
 

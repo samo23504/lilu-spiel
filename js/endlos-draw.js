@@ -365,7 +365,8 @@
   function zeichneFigur(ctx, z, sp, nr, zeit) {
     const P = Spiel.farbwahl.palette(z.farben[nr]);
     if (sp.blase) { zeichneBlase(ctx, z, sp, nr, P, zeit); return; }
-    M.figur(ctx, sp, zeit, P);
+    const acc = z.accessoires ? z.accessoires[nr] : null;
+    M.figur(ctx, sp, zeit, P, acc);
     if (z.anzahl === 2) {
       const name = C.koop.spieler[nr].name;
       M.text(ctx, name, Spiel.begrenze(sp.x, 20, C.breite - 20), sp.y - 30, 'bold 8px sans-serif', 0.9, P.ui);
@@ -381,7 +382,7 @@
     ctx.save();
     ctx.scale(0.75, 0.75);
     ctx.translate(0, 11);
-    M.figurMitSchein(ctx, { pose: 'luft', blick: sp.blick, vy: 0, phase: 0, zeit: zeit, farben: P, haut: P.haut, bauch: P.bauch });
+    M.figurMitSchein(ctx, { pose: 'luft', blick: sp.blick, vy: 0, phase: 0, zeit: zeit, farben: P, haut: P.haut, bauch: P.bauch, accessoire: z.accessoires ? z.accessoires[nr] : null });
     ctx.restore();
     const hue = (zeit * 90) % 360;
     const glanz = ctx.createRadialGradient(-4, -5, 1, 0, 0, r);

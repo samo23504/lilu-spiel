@@ -48,19 +48,19 @@
       this.aktiv = true;
       this.geschummelt = !!test;
       this.rekordVorher = Spiel.speicher.highscore('koop');
-      z = Spiel.Koop.neu(stufe, punkte, leben, Spiel.speicher.koopFarben());
+      z = Spiel.Koop.neu(stufe, punkte, leben, Spiel.speicher.koopFarben(), Spiel.accessoires.koopWahl());
       verarbeiteEreignisse();
     },
 
     starteStufe: function (index) {
       if (!z) return;
-      z = Spiel.Koop.neu(index, z.punkte, z.leben, z.farben);
+      z = Spiel.Koop.neu(index, z.punkte, z.leben, z.farben, z.accessoires);
       verarbeiteEreignisse();
     },
 
     stufeNeuStarten: function () {
       if (!z) return;
-      z = Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben);
+      z = Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben, z.accessoires);
       verarbeiteEreignisse();
     },
 

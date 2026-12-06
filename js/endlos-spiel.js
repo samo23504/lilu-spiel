@@ -53,7 +53,8 @@
       this.geschummelt = !!test || startMeter > 0;
       this.rekordVorher = Spiel.speicher.endlosRekord(this.art);
       const farben = anzahl === 2 ? Spiel.speicher.koopFarben() : [Spiel.speicher.farbe()];
-      z = Spiel.Endlos.neu(anzahl, farben, startMeter);
+      const acc = anzahl === 2 ? Spiel.accessoires.koopWahl() : [Spiel.speicher.accessoire()];
+      z = Spiel.Endlos.neu(anzahl, farben, startMeter, acc);
       verarbeiteEreignisse();
     },
 

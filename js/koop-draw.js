@@ -22,13 +22,14 @@
   function zeichneFigur(ctx, z, sp, nr) {
     const M = Spiel.mal;
     const farben = paletteVon(z, nr);
+    const acc = z.accessoires ? z.accessoires[nr] : null;
     if (z.zustand === 'getroffen') {
       const p = 1 - z.zeitUmTimer / K.zeitUmAnim;
-      M.trefferFigur(ctx, sp, p, z.animZeit, nr === 0 ? 'Zeit um!' : '', farben);
+      M.trefferFigur(ctx, sp, p, z.animZeit, nr === 0 ? 'Zeit um!' : '', farben, acc);
     } else if (sp.getroffen > 0) {
-      M.trefferFigur(ctx, sp, 1 - sp.getroffen / K.trefferAnim, z.animZeit, 'Autsch!', farben);
+      M.trefferFigur(ctx, sp, 1 - sp.getroffen / K.trefferAnim, z.animZeit, 'Autsch!', farben, acc);
     } else {
-      M.figur(ctx, sp, z.animZeit, farben);
+      M.figur(ctx, sp, z.animZeit, farben, acc);
     }
   }
 

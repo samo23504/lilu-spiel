@@ -52,7 +52,7 @@
        farben     Farb-IDs der Figuren (z. B. ['rosa', 'blau'])
        startMeter nur zum Testen: so tut das Spiel, als wäre man schon so hoch
      ========================================================= */
-  function neu(anzahl, farben, startMeter) {
+  function neu(anzahl, farben, startMeter, accessoires) {
     const start = Math.max(0, Math.floor(startMeter || 0));
     const z = {
       anzahl: anzahl === 2 ? 2 : 1,
@@ -74,6 +74,7 @@
       },
       spieler: [],
       farben: (farben || []).slice(0, 2),
+      accessoires: [0, 1].map(function (i) { return (accessoires && accessoires[i]) || null; }),
       wolken: [],
       naechsteId: 1,
       wolkenUhr: E.ersteWolke,

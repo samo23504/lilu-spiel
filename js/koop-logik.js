@@ -2,7 +2,7 @@
    koop-logik.js – Die REINE Spiellogik für "Zu zweit".
 
    Kein Zeichnen, kein Sound, keine Tasten, kein Speichern:
-     Spiel.Koop.neu(stufe, punkte, leben, farben) -> neuer Zustand
+     Spiel.Koop.neu(stufe, punkte, leben, farben, accessoires) -> neuer Zustand
      Spiel.Koop.schritt(zustand, [eingabe1, eingabe2], dt)
    Der Zustand besteht nur aus Zahlen, Texten, true/false und
    Arrays/Objekten davon. Man kann ihn also jederzeit mit
@@ -64,7 +64,7 @@
   Spiel.Koop = {};
 
   // farben = Farb-Namen der Figuren, z. B. ['rosa', 'blau'] (fehlt -> Standard)
-  Spiel.Koop.neu = function (stufeIndex, punkte, leben, farben) {
+  Spiel.Koop.neu = function (stufeIndex, punkte, leben, farben, accessoires) {
     const stufe = K.stufen[stufeIndex];
     const z = {
       stufeIndex: stufeIndex,
@@ -88,6 +88,7 @@
       blasen: [],                  // Stufe 3: Seifenblasen {x, y, vx, vy, alter}
       spieler: [],
       farben: Spiel.farbwahl.bereinige(farben, K.spieler.length),   // gehört zum Zustand -> online später für alle gleich
+      accessoires: [0, 1].map(function (i) { return (accessoires && accessoires[i]) || null; }),   // z. B. ['krone', null]
       wolken: [],
       naechsteId: 1,               // eindeutige Nummern für Wolken und Gegenstände
       boss: null,
@@ -153,7 +154,7 @@
       z.zeitUmTimer -= dt;
       if (z.zeitUmTimer <= 0) {
         if (z.leben <= 0) gameOver(z);
-        else Object.assign(z, Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben));
+        else Object.assign(z, Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben, z.accessoires));
       }
       return;
     }

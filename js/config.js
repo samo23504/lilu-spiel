@@ -457,6 +457,24 @@ Spiel.CONFIG.farben = [
     auge: '#1d3324', wange: 'rgba(60, 170, 80, 0.4)', ui: '#4fd46e', leuchten: 'rgba(235, 255, 235, 0.85)' },
 ];
 
+/* Accessoires zum Freischalten (Auswahl unter "Aussehen", in der Koop-Farbwahl
+   und in der Online-Lobby). Gezeichnet werden sie in js/accessoires.js.
+     id        eindeutiger Name (auch für die Zeichenfunktion in accessoires.js)
+     name      wird im Spiel angezeigt
+     hinweis   so bekommt man es (steht beim gesperrten Accessoire)
+     frei      Bedingung:
+                 { gewonnen: 'mittel' | 'schwer' | 'koop' }  alle Stufen dieses Modus geschafft
+                 { hoehe: 500 }                              im Endlos-Modus so viele Meter erreicht
+   NEUES ACCESSOIRE: hier einen Eintrag ergänzen und in js/accessoires.js
+   unter ZEICHNER eine Zeichenfunktion mit derselben id hinzufügen. */
+Spiel.CONFIG.accessoires = [
+  { id: 'partyhut', name: 'Partyhut',         hinweis: 'Schaffe alle 5 Stufen in Mittel.',           frei: { gewonnen: 'mittel' } },
+  { id: 'krone',    name: 'Königskrone',      hinweis: 'Schaffe alle 5 Stufen in Schwer.',           frei: { gewonnen: 'schwer' } },
+  { id: 'umhang',   name: 'Blitz-Umhang',     hinweis: 'Besiegt zu zweit Graf Gewitter.',            frei: { gewonnen: 'koop' } },
+  { id: 'schal',    name: 'Regenbogen-Schal', hinweis: 'Erreiche 500 m im Endlos-Modus.',            frei: { hoehe: 500 } },
+  { id: 'brille',   name: 'Sternenbrille',    hinweis: 'Erreiche 1000 m im Endlos-Modus.',           frei: { hoehe: 1000 } },
+];
+
 // Die Namen der Einzelspieler-Modi in fester Reihenfolge (für Menüs)
 Spiel.MODI = ['mittel', 'schwer'];
 // Alle Modi mit eigenem Spielstand und Highscore (Einzelspieler + Koop)
