@@ -7,6 +7,7 @@ Zum Starten einfach `index.html` doppelt anklicken. Es läuft am PC und am Handy
 - **Neues Spiel** (Mittel oder Schwer): 5 Stufen, am Ende wartet Graf Gewitter.
 - **Endlos „Regenbogenhimmel“**: immer höher klettern, Wolken ausweichen, Herzen, Sterne und Eiswaffeln sammeln. Alle 100 m wechselt der Himmel. Mit der Höhe kommen Lücken, wackelnde und bewegliche Plattformen – und zufällige Ereignisse: „Graf Gewitter kommt!“ (Blitze, das erste zwischen 150 und 250 m) und „Das Licht geht aus!“ (Taschenlampe, das erste zwischen 300 und 400 m).
 - **Zu zweit**: am selben Gerät oder online (Raum-Code), Geschichte oder Endlos. Jeder hat eigene Herzen; ohne Herzen wird man zur Geister-Blase, bis der andere sie berührt.
+- **Story „Die Sternenlicht-Splitter“** (unter „Zu zweit“, am selben Gerät): Lilu und Blubb laufen über die Sterneninsel und holen das Licht zurück, das Graf Gewitter zerbrochen hat. Jede Welt hat 5 Level, die man nur zu zweit schafft, versteckte Sternsplitter zum Bezahlen im Accessoire-Laden und eine Minispiel-Hütte. Fertig ist Welt 1 „Wolkenwiesen“ mit Wippe, Boss „Wolkenschaf Wolle“ und dem Minispiel „Wolken-Volleyball“. Weiterspielen über „Spiel laden“.
 
 ## Accessoires
 | Accessoire | Freischalten durch |
@@ -16,6 +17,7 @@ Zum Starten einfach `index.html` doppelt anklicken. Es läuft am PC und am Handy
 | Blitz-Umhang | Zu zweit Graf Gewitter besiegt |
 | Regenbogen-Schal | Endlos 500 m |
 | Sternenbrille | Endlos 1000 m |
+| Blumenkranz, Piratenhut, Kopfhörer, Zauberhut | Story: im Accessoire-Laden mit Sternsplittern kaufen (8 / 12 / 16 / 24 ✦) |
 
 Auswählen unter „Aussehen“, in der Farbwahl für zwei Spieler und in der Online-Lobby.
 
@@ -23,4 +25,5 @@ Auswählen unter „Aussehen“, in der Farbwahl für zwei Spieler und in der On
 - Alle Spielwerte stehen in `js/config.js` (z. B. `Spiel.CONFIG.endlos`, `Spiel.CONFIG.accessoires`).
 - **Bei jedem Update** `Spiel.VERSION` in `js/config.js` und alle `?v=...` in `index.html` um 1 erhöhen, sonst lädt der Browser alte Dateien (siehe `STORY-PLAN.md`). Die Version steht unten im Hauptmenü.
 - Neues Accessoire: Eintrag in `js/config.js` + Zeichenfunktion in `js/accessoires.js` (`ZEICHNER`).
-- Test-Adressen: `?test=endlos`, `?test=endlos-koop`, `?test=endlos-500`, `?test=endlos-graf`, `?test=endlos-dunkel` (Ereignis sofort; auch `?test=endlos-500-graf`, `?test=endlos-koop-dunkel`), `?test=koop-2` (Test-Spiele speichern nichts).
+- Test-Adressen: `?test=endlos`, `?test=endlos-koop`, `?test=endlos-500`, `?test=endlos-graf`, `?test=endlos-dunkel` (Ereignis sofort; auch `?test=endlos-500-graf`, `?test=endlos-koop-dunkel`), `?test=koop-2`, `?test=story` (Test-Spiele speichern nichts).
+- Story-Level bauen: `js/story-daten.js` (Erklärung oben in der Datei). Jedes Level muss so gebaut sein, dass man es nur zu zweit schafft. Plan und Entscheidungen: `STORY-PLAN.md`.

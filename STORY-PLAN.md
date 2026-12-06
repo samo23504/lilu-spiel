@@ -104,3 +104,18 @@ Man kann sie überspringen.
 - **Gekaufte Accessoires** werden ganz normal freigeschaltet. Man kann sie danach überall tragen (Aussehen, Farbwahl, Online-Lobby).
 - **Minispiel-Belohnung**: 2 Sternsplitter pro Spiel, höchstens 10 pro Hütte. Sonst könnte man den Laden „leerspielen“.
 - **Speichern** passiert automatisch: nach jedem Level, Kauf und Minispiel und beim Verlassen der Karte.
+
+## Stand (Version 13)
+Fertig und getestet: Schritte 1 bis 5. Schritt 6 (Welt 2) ist noch **nicht** begonnen. Die Zeit hat nicht gereicht, und eine halbe Welt wäre nicht „sauber fertig“.
+
+Weitere Entscheidungen beim Bauen:
+- **Bodenknopf + eingerollte Leiter**: Zusätzlich zur Wippe gibt es Knöpfe. Wer draufsteht, rollt eine Leiter für den Partner aus. So braucht man in den Leveln wirklich beide.
+- **Wippe**: Landet einer auf einem Ende, fliegt der Partner auf dem anderen hoch. Springt man von weit oben auf die Wippe, gibt es den „starken Katapult“ (Level 1-3).
+- **Boss Wolle (Level 1-5)**: Sie läuft oben auf ihrer Wolke, bläst sich auf und schießt 3 bis 6 Gewitterwoll-Knäuel. Danach ist sie erschöpft und sinkt tief über eine der beiden Wippen.
+  Nur dann trifft man sie: Einer schleudert den anderen mit der Wippe hoch. 3 Treffer, dann erscheint das Sternentor. Danach kommt eine Szene, und Welt 2 öffnet sich.
+- **Welten 2–5** sind auf der Karte schon zu sehen. Nach Wolle ist der Flüsterwald offen, die Level zeigen aber noch „kommt bald“. Die anderen Hütten zeigen „öffnet bald“.
+- **Wolken-Volleyball**: Lilu links, Blubb rechts, das Netz ist zu hoch zum Drüberspringen. Den Ball schlägt man durch Berühren, im Sprung schneller. Bis 5 Punkte.
+  Die Belohnung bekommen **beide** zusammen, egal wer gewinnt (gemeinsame Kasse, kein Streit). Danach steht man wieder vor der Hütte.
+- **Regenbogen** auf der Karte startet „Endlos zu zweit“. Danach geht es über das Hauptmenü und „Spiel laden“ zurück auf die Insel (der Stand ist gespeichert).
+- **Online** ist für die Story noch nicht eingebaut. Alle Story-Logik ist aber schon reines JSON mit `schritt(z, [ein0, ein1], dt)`, wie im Koop. Ein Online-Host könnte `z` später einfach an den Gast schicken.
+- **Handy**: Wie im Koop am selben Gerät steuert der Touch Lilu. Blubb braucht eine Tastatur (oder später Online).
