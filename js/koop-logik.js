@@ -101,7 +101,9 @@
       zeit: 0,                     // Spielzeit in dieser Stufe (ohne Einblendtext)
       zeitRest: C.zeitLimit,       // Countdown
       animZeit: 0,                 // läuft immer (Blinken, Wackeln)
-      einblendung: { titel: stufe.name + ': ' + stufe.titel, text: stufe.text, rest: K.einblendDauer, alter: 0 },
+      // Erklärung der Stufe (erklaerung.js): verschwindet nie von selbst, beide müssen "Verstanden!" drücken
+      einblendung: Spiel.koopErklaerung.neu(stufe.name + ': ' + stufe.titel, stufe.schritte, stufe.text),
+      erklaert: -1,                // diese Stufe wurde schon erklärt (bei einem Neustart der Stufe nicht nochmal)
       ziel: stufe.ziel,            // was das Sternenlicht öffnet: 'hebel' oder 'eis'
       dunkel: !!stufe.dunkel,      // Stufe 2: dunkel, Licht nur von der Laterne (nur fürs Zeichnen)
       grummelPause: 0,             // Stufe 2: Wartezeit bis zum nächsten Grummeln
@@ -167,13 +169,15 @@
     z.animZeit += dt;
     aktualisiereTexte(z, dt);
 
-    // Einblendtext: Spiel steht still, Springen (einer von beiden) überspringt
+    // Erklärung: Spiel steht still. Springen/Aktion = nächster Schritt, am Ende bestätigen BEIDE
     if (z.einblendung) {
       const e = z.einblendung;
       e.alter += dt;
-      e.rest -= dt;
-      if (e.alter > K.einblendSperre && eingaben.some(function (ein) { return ein.springen; })) e.rest = 0;
-      if (e.rest <= 0) z.einblendung = null;
+      let fertig = false;
+      eingaben.forEach(function (ein, nr) {
+        if (ein && (ein.springen || ein.aktion) && Spiel.koopErklaerung.druecke(e, nr)) fertig = true;
+      });
+      if (fertig) { z.einblendung = null; z.erklaert = z.stufeIndex; }
       return;
     }
 
@@ -182,7 +186,11 @@
       z.zeitUmTimer -= dt;
       if (z.zeitUmTimer <= 0) {
         if (alleTot(z)) gameOver(z);
-        else Object.assign(z, Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben, z.accessoires));
+        else {
+          const erklaert = z.erklaert;
+          Object.assign(z, Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben, z.accessoires));
+          if (erklaert === z.stufeIndex) { z.einblendung = null; z.erklaert = erklaert; }   // schon erklärt
+        }
       }
       return;
     }

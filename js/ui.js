@@ -25,6 +25,7 @@
   let neuerRekord = false;
   let introModus = null;       // Intro vor einem neuen Spiel: gewählter Modus; null = Anleitung aus dem Hauptmenü
   let introBereitAb = 0;       // kurze Sperre, damit der Auswahl-Klick das Intro nicht gleich überspringt
+  let erkl = null;             // Erklärung vor dem Spiel: { art, schritte, sichtbar, ok: [Lilu, Blubb], zwei }
   let warteAufTaste = null;    // Tastenbelegung: {nr, aktion} – der nächste Tastendruck wird die neue Taste
   let tastenMeldung = { text: '', fehler: false };
   let loeschFrage = null;      // Spiel laden: bei diesem Modus steht gerade "Wirklich löschen?"
@@ -331,23 +332,9 @@
         '<p class="klein">Schneller, mehr Sturmwolken – und es wird heiß!</p>' +
         knopf('zurueckStart', 'Zurück');
     },
-    intro: function () {
-      if (introModus === 'koop') return koopIntro();
-      if (introModus === 'endlos' || introModus === 'endlosKoop') return endlosIntro(introModus === 'endlosKoop');
-      // Die Zeilen blenden nacheinander ein (--v = Verzögerung, siehe style.css)
-      return '<div class="intro">' +
-        '<p class="intro-zeile" style="--v:0"><b>Graf Gewitter</b> hat das Sternenlicht gestohlen!</p>' +
-        '<p class="intro-zeile" style="--v:1">Schnapp dir <b>3 Eiswaffeln</b>, um sein Schloss zu knacken,</p>' +
-        '<p class="intro-zeile" style="--v:2">und hol es dir zurück, <b>bevor die Zeit abläuft!</b></p>' +
-        '<p class="intro-zeile klein" style="--v:3">Weiche seinen Wolken aus oder spring drüber. Ein Stern macht dich kurz unbesiegbar.</p>' +
-        '<div class="intro-steuerung intro-zeile" style="--v:4">' +
-          '<div class="nur-pc"><h3>Tastatur</h3><p><b>← →</b> laufen<br><b>↑ ↓</b> klettern<br><b>Leertaste</b> springen<br><b>Esc</b> Pause</p></div>' +
-          '<div class="nur-touch"><h3>Touch</h3><p><b>Linke Hälfte</b> Daumen auflegen und schieben: laufen &amp; klettern<br><b>⇧</b> rechts springen<br><b>II</b> Pause</p></div>' +
-        '</div>' +
-        // Ein echter Knopf funktioniert auf jedem Gerät sicher (Tippen irgendwo und Tasten gehen zusätzlich)
-        knopf('introWeiter', introModus ? 'Los geht\'s!' : 'Zurück') +
-        '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +
-        '</div>';
+    // Erklärung vor dem Spiel: Lilu (bzw. Blubb) erklärt Schritt für Schritt in einer Sprechblase.
+    // Sie verschwindet nie von selbst – weiter erst mit "Verstanden!" (zu zweit: beide).
+    intro: function () { return erklaerHtml();
     },
     pause: function () {
       const o = Spiel.online;
@@ -385,6 +372,8 @@
         regler('musikLautstaerke', 'Musik-Lautstärke', e.musikLautstaerke) +
         regler('effektLautstaerke', 'Effekt-Lautstärke', e.effektLautstaerke) +
         knopf('musikUmschalten', 'Musik: ' + (e.musikAn ? 'An' : 'Aus')) +
+        knopf('hinweiseUmschalten', 'Hinweise im Spiel: ' + (e.hinweise !== false ? 'An' : 'Aus')) +
+        '<p class="klein">Hüpfende Pfeile wie „Hol das Eis!“, wenn man etwas zum ersten Mal sieht.</p>' +
         knopf('tastenbelegung', 'Tastenbelegung') +
         knopf('zurueck', 'Zurück');
     },
@@ -461,57 +450,10 @@
   };
 
   /** Intro vor einem Koop-Spiel: Geschichte, Regeln und die Tasten beider Spieler. */
-  function koopIntro() {
-    const T = Spiel.tasten;
-    const spalte = function (nr) {
-      return '<div><h3 style="color:' + Spiel.farbwahl.palette(Spiel.speicher.koopFarben()[nr]).ui + '">' + C.koop.spieler[nr].name + '</h3><p><b>' + html(T.laufenText(nr)) + '</b> laufen &amp; klettern<br><b>' +
-        html(T.text(nr, 'springen')) + '</b> springen<br><b>' + html(T.text(nr, 'aktion')) + '</b> Aktion</p></div>';
-    };
-    return '<div class="intro">' +
-      '<p class="intro-zeile" style="--v:0"><b>Lilu</b> und <b>Blubb</b> halten zusammen!</p>' +
-      '<p class="intro-zeile" style="--v:1">Löst die Aufgaben gemeinsam und holt das Sternenlicht zurück – es reicht, wenn <b>einer</b> von euch hinkommt.</p>' +
-      '<p class="intro-zeile klein" style="--v:1">' + C.koop.stufen.length + ' Stufen: ' +
-        C.koop.stufen.map(function (s) { return s.titel; }).join(', ').replace(/, ([^,]*)$/, ' und zum Schluss: <b>$1</b>') + '!</p>' +
-      '<p class="intro-zeile klein" style="--v:2">Jeder hat ' + C.koop.leben + ' eigene Herzen. Wer getroffen wird, fängt unten neu an. Ohne Herzen wird man zur <b>Geister-Blase</b> – der andere berührt sie, dann geht es weiter!</p>' +
-      '<div class="intro-steuerung intro-zeile" style="--v:3">' + spalte(0) + spalte(1) + '</div>' +
-      '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen, weitergeben, rühren (halten), Blasen schießen oder Eis werfen · <b>Esc</b> Pause' +
-        '<span class="nur-touch-text"><br>Lilu geht auch per Touch: Joystick links, ⇧ springen, ✋ Aktion</span></p>' +
-      knopf('introWeiter', 'Los geht\'s!') +
-      '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +
-      '</div>';
-  }
-
   /** Kurzer Text für den Rekord im Endlos-Modus ("Rekord 230 m"). */
   function endlosRekordText(art) {
     const r = Spiel.speicher.endlosRekord(art);
     return r.hoehe > 0 ? 'Rekord ' + r.hoehe.toLocaleString('de-DE') + ' m' : 'Neu!';
-  }
-
-  /** Anleitung vor dem Endlos-Modus (allein oder zu zweit). */
-  function endlosIntro(zuZweit) {
-    const E = C.endlos, T = Spiel.tasten;
-    const steuerung = zuZweit
-      ? '<div class="intro-steuerung intro-zeile" style="--v:3">' + [0, 1].map(function (nr) {
-          return '<div><h3 style="color:' + Spiel.farbwahl.palette(Spiel.speicher.koopFarben()[nr]).ui + '">' + C.koop.spieler[nr].name +
-            '</h3><p><b>' + html(T.laufenText(nr)) + '</b> laufen &amp; klettern<br><b>' + html(T.text(nr, 'springen')) + '</b> springen</p></div>';
-        }).join('') + '</div>'
-      : '<div class="intro-steuerung intro-zeile" style="--v:3">' +
-          '<div class="nur-pc"><h3>Tastatur</h3><p><b>← →</b> laufen<br><b>↑ ↓</b> klettern<br><b>Leertaste</b> springen<br><b>Esc</b> Pause</p></div>' +
-          '<div class="nur-touch"><h3>Touch</h3><p><b>Linke Hälfte</b> laufen &amp; klettern<br><b>⇧</b> springen<br><b>II</b> Pause</p></div>' +
-        '</div>';
-    return '<div class="intro">' +
-      '<p class="intro-zeile" style="--v:0"><b>Regenbogenhimmel</b> – wie hoch ' + (zuZweit ? 'schafft ihr' : 'schaffst du') + ' es?</p>' +
-      '<p class="intro-zeile" style="--v:1">Der Himmel schiebt sich immer schneller nach oben. ' +
-        (zuZweit ? 'Wer unten herausfällt, wird zur <b>Blase</b> – berührt sie in ' + E.koop.blaseDauer + ' Sekunden, um zu retten!'
-                 : '<b>Fall nicht unten heraus!</b>') + '</p>' +
-      '<p class="intro-zeile klein" style="--v:2">Wolken kosten ein Herz (' + (zuZweit ? 'jeder hat ' : 'du hast ') + E.herzen + '). ' +
-        (zuZweit ? 'Ohne Herzen wird man zur <b>Geister-Blase</b> – der andere berührt sie, dann geht es weiter. ' : '') +
-        '♥ gibt ein Herz zurück, ⭐ macht unbesiegbar, Eis gibt Bonuspunkte.' +
-        (zuZweit ? ' Bleibt nah beieinander: <b>doppelte Punkte!</b> Manchmal müsst ihr beide auf Schalter, damit eine Brücke erscheint.' : '') + '</p>' +
-      steuerung +
-      knopf('introWeiter', 'Los geht\'s!') +
-      '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +
-      '</div>';
   }
 
   /* ---------- Spiel laden ---------- */
@@ -731,7 +673,8 @@
   }
   function vorschauBild(jetzt) {
     const flaechen = ebene.querySelectorAll('canvas[data-vorschau]');
-    if (!flaechen.length && !ebene.querySelector('canvas[data-kopf]')) { vorschauLaeuft = false; return; }
+    if (!flaechen.length && !ebene.querySelector('canvas[data-kopf], canvas[data-bild]')) { vorschauLaeuft = false; return; }
+    ebene.querySelectorAll('canvas[data-bild]').forEach(function (c) { maleErklBild(c, jetzt / 1000); });
     flaechen.forEach(function (c, i) { maleVorschau(c, c.dataset.vorschau, jetzt / 1000 + i * 1.3, c.dataset.accessoire || null); });
     ebene.querySelectorAll('canvas[data-acc-bild]').forEach(function (c) { maleAccBild(c, jetzt / 1000); });
     ebene.querySelectorAll('canvas[data-kopf]').forEach(function (c) { maleKopf(c, jetzt / 1000); });
@@ -755,6 +698,18 @@
     Spiel.mal.figurMitSchein(ctx, { pose: 'stehen', blick: blick, vy: 0, phase: 0, zeit: t, farben: P, haut: P.haut, bauch: P.bauch, accessoire: acc });
   }
   // Hauptmenü-Knopf "Aussehen": nur der Kopf der Figur (mit Accessoire), groß im runden Knopf
+  /** Kleines Bild in der Erklärung (Eiswaffel, Schloss, ...; siehe erklaerung.js). */
+  function maleErklBild(c, t) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const b = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (!b || !h) return;
+    if (c.width !== b || c.height !== h) { c.width = b; c.height = h; }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, b, h);
+    Spiel.erklaerBild(ctx, c.dataset.bild, b / 2, h / 2, Math.min(b, h) * 0.9, t);
+  }
+
   function maleKopf(c, t) {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     const b = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
@@ -905,6 +860,12 @@
     },
     einstellungen: function () { vorEinstellungen = aktuell; zeige('einstellungen'); },
     zurueck: function () { zeige(vorEinstellungen || 'start'); },
+    erklWeiter: function () { erklDruck(-1); },
+    erklOk: function (k) { erklDruck(Number(k.dataset.nr) || 0); },
+    hinweiseUmschalten: function () {
+      Spiel.speicher.setzeEinstellung('hinweise', !Spiel.hinweise.an());
+      zeige('einstellungen', 'hinweiseUmschalten');
+    },
     musikUmschalten: function () {
       const e = Spiel.speicher.daten.einstellungen;
       Spiel.speicher.setzeEinstellung('musikAn', !e.musikAn);
@@ -1021,7 +982,7 @@
       });
     });
 
-    if (ebene.querySelector('canvas[data-vorschau], canvas[data-kopf]')) starteVorschau();
+    if (ebene.querySelector('canvas[data-vorschau], canvas[data-kopf], canvas[data-bild]')) starteVorschau();
 
     // Online: Raum-Code-Feld (Großbuchstaben, Enter = Beitreten)
     const codeFeld = ebene.querySelector('#code-eingabe');
@@ -1108,7 +1069,88 @@
 
   function zeigeIntro() {
     introBereitAb = performance.now() + 300;
+    const art = introModus === 'koop' ? 'koop' : introModus === 'endlos' ? 'endlos' : introModus === 'endlosKoop' ? 'endlosKoop' : 'einzel';
+    erkl = { art: art, schritte: Spiel.ERKLAERUNGEN[art], sichtbar: 1, ok: [false, false], zwei: art === 'koop' || art === 'endlosKoop' };
     zeige('intro');
+    fokussiere('[data-aktion="erklWeiter"]');
+  }
+
+  /** Erklärung: Spieler nr drückt (-1 = Knopf "Weiter"). Erst nächster Schritt, am Ende "Verstanden!". */
+  function erklDruck(nr) {
+    if (aktuell !== 'intro' || !erkl || performance.now() < introBereitAb) return;
+    introBereitAb = performance.now() + 150;   // ein Druck = ein Schritt
+    if (erkl.sichtbar < erkl.schritte.length) {
+      erkl.sichtbar++;
+      if (Spiel.sound) Spiel.sound.hebelTick();
+      zeige('intro');
+      fokussiere(erkl.sichtbar < erkl.schritte.length ? '[data-aktion="erklWeiter"]' : '[data-aktion="erklOk"]');
+      const blase = ebene.querySelector('.erkl-blase');   // der neue Schritt soll zu sehen sein
+      if (blase) blase.scrollTop = blase.scrollHeight;
+      return;
+    }
+    if (nr < 0) nr = 0;
+    erkl.ok[nr] = true;
+    if (!erkl.zwei || (erkl.ok[0] && erkl.ok[1])) { introBereitAb = 0; weiterNachIntro(); return; }
+    if (Spiel.sound) Spiel.sound.hebelEingerastet();
+    zeige('intro');
+    fokussiere('[data-aktion="erklOk"][data-nr="' + (1 - nr) + '"]');
+  }
+
+  /** Steuerung für die Erklärung (letzter Schritt). */
+  function steuerungHtml(art) {
+    const T = Spiel.tasten;
+    if (art === 'koop' || art === 'endlosKoop') {
+      return 'So steuert ihr:<div class="intro-steuerung">' + [0, 1].map(function (nr) {
+        return '<div><h3 style="color:' + Spiel.farbwahl.palette(Spiel.speicher.koopFarben()[nr]).ui + '">' + C.koop.spieler[nr].name + '</h3><p><b>' +
+          html(T.laufenText(nr)) + '</b> laufen &amp; klettern<br><b>' + html(T.text(nr, 'springen')) + '</b> springen' +
+          (art === 'koop' ? '<br><b>' + html(T.text(nr, 'aktion')) + '</b> Aktion' : '') + '</p></div>';
+      }).join('') + '</div><span class="nur-touch-text klein">Lilu geht auch per Touch: Joystick links, ⇧ springen' + (art === 'koop' ? ', ✋ Aktion' : '') + '.</span>';
+    }
+    return 'So steuerst du:<div class="intro-steuerung">' +
+      '<div class="nur-pc"><h3>Tastatur</h3><p><b>← →</b> laufen<br><b>↑ ↓</b> klettern<br><b>Leertaste</b> springen<br><b>Esc</b> Pause</p></div>' +
+      '<div class="nur-touch"><h3>Touch</h3><p><b>Linke Hälfte</b> Daumen auflegen und schieben: laufen &amp; klettern<br><b>⇧</b> springen<br><b>II</b> Pause</p></div>' +
+      '</div>';
+  }
+
+  /** Erklär-Bildschirm: Figur + Sprechblase mit den Schritten bis jetzt. */
+  function erklaerHtml() {
+    const e = erkl;
+    const farbe = function (nr) { return e.zwei ? Spiel.speicher.koopFarben()[nr] : Spiel.speicher.farbe(); };
+    const acc = function (nr) { return (e.zwei ? Spiel.speicher.koopAccessoires()[nr] : Spiel.speicher.accessoire()) || ''; };
+    const name = function (nr) { return C.koop.spieler[nr].name; };
+    const wer = e.schritte[e.sichtbar - 1].wer;
+    const titel = { einzel: 'So geht\'s!', koop: 'Zu zweit – so geht\'s!', endlos: 'Endlos – so geht\'s!', endlosKoop: 'Endlos zu zweit – so geht\'s!' }[e.art];
+    let liste = '';
+    for (let i = 0; i < e.sichtbar; i++) {
+      const s = e.schritte[i];
+      const bilder = (s.bilder || []).map(function (b) { return '<canvas class="erkl-bild" data-bild="' + b + '" aria-hidden="true"></canvas>'; }).join('');
+      const sprecher = e.zwei ? '<b class="erkl-wer" style="color:' + Spiel.farbwahl.palette(farbe(s.wer)).ui + '">' + name(s.wer) + ':</b> ' : '';
+      liste += '<li class="erkl-schritt' + (i === e.sichtbar - 1 ? ' neu' : '') + '">' +
+        '<span class="erkl-bilder">' + bilder + '</span>' +
+        '<span class="erkl-text">' + sprecher + (s.text === 'steuerung' ? steuerungHtml(e.art) : s.text) + '</span></li>';
+    }
+    const fertig = e.sichtbar >= e.schritte.length;
+    let knoepfe;
+    if (!fertig) knoepfe = knopf('erklWeiter', 'Weiter ▶');
+    else if (!e.zwei) knoepfe = '<button class="menue-knopf start-knopf" data-aktion="erklOk" data-nr="0">Verstanden!</button>';
+    else {
+      knoepfe = '<div class="knopf-reihe">' + [0, 1].map(function (nr) {
+        return '<button class="menue-knopf' + (e.ok[nr] ? ' an' : '') + '" data-aktion="erklOk" data-nr="' + nr + '" style="' + farbStil(farbe(nr)) + '">' +
+          (e.ok[nr] ? '✓ ' + name(nr) + ' hat verstanden' : name(nr) + ': Verstanden!') + '</button>';
+      }).join('') + '</div>';
+    }
+    const tasten = e.zwei ? 'Jeder drückt seine Springen-Taste: weiter bzw. verstanden.' : 'Leertaste oder Enter = weiter';
+    return '<div class="erklaerung">' +
+      '<h2>' + titel + '</h2>' +
+      '<div class="erkl-reihe">' +
+        '<canvas class="vorschau erkl-figur" data-vorschau="' + farbe(wer) + '" data-accessoire="' + acc(wer) + '" aria-hidden="true"></canvas>' +
+        '<div class="erkl-blase"><p class="erkl-sprecher" style="color:' + Spiel.farbwahl.palette(farbe(wer)).ui + '">' + name(wer) + ' erklärt:</p>' +
+          '<ol class="erkl-liste">' + liste + '</ol>' +
+          '<p class="erkl-zaehler">' + e.sichtbar + ' / ' + e.schritte.length + '</p></div>' +
+      '</div>' +
+      knoepfe +
+      '<p class="klein nur-pc-text">' + tasten + '</p>' +
+      '</div>';
   }
 
   /** Intro überspringen: neues Spiel starten bzw. zurück ins Hauptmenü. */
@@ -1236,10 +1278,12 @@
   /* ---------- Tastatur im Menü ---------- */
   window.addEventListener('keydown', function (e) {
     // Intro: jede Taste geht weiter
-    if (aktuell === 'intro') {
-      e.preventDefault();
-      if (!e.repeat) weiterNachIntro();
-      return;
+    if (aktuell === 'intro' && erkl && e.code !== 'Escape') {
+      if (e.repeat) return;
+      // Zu zweit: jeder mit SEINER Springen- oder Aktionstaste
+      const t = erkl.zwei ? Spiel.tasten.finde(e) : null;
+      if (t && (t.aktion === 'springen' || t.aktion === 'aktion')) { e.preventDefault(); erklDruck(t.spieler); return; }
+      if (!erkl.zwei && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); erklDruck(0); return; }
     }
     // Im Textfeld (Raum-Code) wird getippt – nur Escape und ↑ ↓ bedienen dann das Menü
     const imTextfeld = e.target && e.target.tagName === 'INPUT' && e.target.type === 'text';
@@ -1251,6 +1295,7 @@
       else if (aktuell === 'online') AKTIONEN.zuZweit();
       else if (aktuell === 'onlineErstellen' || aktuell === 'onlineBeitreten' || aktuell === 'lobby') AKTIONEN.onlineVerlassen();
       else if (aktuell === 'onlineHinweis') AKTIONEN.zurueckStart();
+      else if (aktuell === 'intro') AKTIONEN.zurueckStart();
       else if (aktuell === 'einstellungen') AKTIONEN.zurueck();
       else if (aktuell === 'tasten') AKTIONEN.zurueckEinstellungen();
       else if (aktuell === 'laden') { if (loeschFrage) AKTIONEN.loeschenNein(); else AKTIONEN.zurueckStart(); }
@@ -1306,7 +1351,7 @@
      Menü auslösen (z. B. nach der Anleitung im Hauptmenü). */
   let klickSperreBis = 0;
   function tippenImIntro() {
-    if (aktuell !== 'intro') return;
+    return;   // Erklärungen gehen nur noch mit "Weiter" / "Verstanden!" weiter (nicht mehr durch Tippen irgendwo)
     weiterNachIntro();
     if (aktuell !== 'intro') klickSperreBis = performance.now() + 500;
   }

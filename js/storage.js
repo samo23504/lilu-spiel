@@ -36,7 +36,10 @@
         musikLautstaerke: 0.6, // 0..1
         effektLautstaerke: 0.8,
         musikAn: true,
+        hinweise: true,        // Hinweise im Spiel (hüpfender Pfeil "Hol das Eis!" usw., siehe erklaerung.js)
       },
+      // Welche Hinweise schon "gelernt" sind (z. B. { eis: true }) – die kommen nicht wieder
+      hinweiseGesehen: {},
       // Eigene Koop-Tastenbelegung (siehe tastenbelegung.js) oder null = Standard aus config.js
       tasten: null,
       // Farben der Axolotl (siehe farbwahl.js): Einzelspiel und die zwei Koop-Figuren
@@ -113,7 +116,10 @@
       s.einstellungen.musikLautstaerke = zahl(e.musikLautstaerke, 0, 1, s.einstellungen.musikLautstaerke);
       s.einstellungen.effektLautstaerke = zahl(e.effektLautstaerke, 0, 1, s.einstellungen.effektLautstaerke);
       if (typeof e.musikAn === 'boolean') s.einstellungen.musikAn = e.musikAn;
+      if (typeof e.hinweise === 'boolean') s.einstellungen.hinweise = e.hinweise;
     }
+    const hg = (roh.hinweiseGesehen && typeof roh.hinweiseGesehen === 'object') ? roh.hinweiseGesehen : {};
+    Object.keys(hg).forEach(function (id) { if (/^[a-z]{1,20}$/.test(id) && hg[id] === true) s.hinweiseGesehen[id] = true; });
     const en = (roh.endlos && typeof roh.endlos === 'object') ? roh.endlos : {};
     ['einzel', 'koop'].forEach(function (art) {
       const r = (en[art] && typeof en[art] === 'object') ? en[art] : {};
@@ -311,6 +317,13 @@
       speichern();
     },
     loescheStory: function () { daten.story = null; speichern(); },
+
+    /** Hinweis id ist gelernt (kommt nicht wieder). */
+    merkeHinweis: function (id) {
+      if (daten.hinweiseGesehen[id]) return;
+      daten.hinweiseGesehen[id] = true;
+      speichern();
+    },
 
     /** Einstellung ändern und sofort speichern. */
     setzeEinstellung: function (name, wert) {

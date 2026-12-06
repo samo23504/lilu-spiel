@@ -10,7 +10,7 @@ window.Spiel = window.Spiel || {};
 
 // Versions-Nummer: bei JEDEM Update hier UND in index.html (alle ?v=...) um 1 erhöhen,
 // sonst nimmt der Browser alte Dateien aus seinem Zwischenspeicher (siehe STORY-PLAN.md).
-Spiel.VERSION = 15;
+Spiel.VERSION = 16;
 
 Spiel.CONFIG = {
   // Logische Größe des Spielfelds (wird auf jeden Bildschirm skaliert)
@@ -333,21 +333,46 @@ Spiel.CONFIG.koop = {
   stufen: [
     { name: 'Stufe 1', titel: 'Die zwei Hebel', ziel: 'hebel',
       text: 'Ein Hebel oben links, einer unten rechts. Legt beide mit der Aktionstaste innerhalb von 5 Sekunden um – dann öffnet sich das Sternenlicht!',
+      // Schritt für Schritt (erklaerung.js); bilder: siehe Spiel.erklaerBild
+      schritte: [
+        { bilder: ['hebel', 'hebel'], text: 'Hier gibt es zwei Hebel: einen oben links und einen unten rechts.' },
+        { bilder: ['aktion'], text: 'Stellt euch an einen Hebel und drückt die Aktionstaste (✋).' },
+        { bilder: ['hebel'], text: 'Legt BEIDE Hebel innerhalb von 5 Sekunden um – also teilt euch auf!' },
+        { bilder: ['licht'], text: 'Dann öffnet sich das Sternenlicht. Einer muss hinlaufen.' },
+      ],
       hebel: [{ x: 45, traeger: 4 }, { x: 330, traeger: 0 }],
       layout: 'H', wolkenTempo: 55, ersterWurf: 2.5, wurfAbstand: [1.8, 2.8], doppelWurf: 0, maxWolken: 7, leiterChance: 0.25, sturmAnteil: 0,
       gegenstaende: [] },
     { name: 'Stufe 2', titel: 'Die Laterne', ziel: 'eis', dunkel: true,
       text: 'Stockdunkel! Wer die Laterne trägt, leuchtet den Weg – mit der Aktionstaste aufheben, ablegen oder weitergeben. Sammelt 3 Eiswaffeln, dann zum Sternenlicht!',
+      schritte: [
+        { bilder: ['laterne'], text: 'Stockdunkel! Unten liegt eine Laterne – wer sie trägt, leuchtet den Weg.' },
+        { bilder: ['aktion', 'laterne'], text: 'Aktionstaste (✋): Laterne aufheben, ablegen oder dem anderen geben.' },
+        { bilder: ['eis', 'eis'], text: 'Sammelt 3 Eiswaffeln. Es ist immer nur eine zu sehen.' },
+        { bilder: ['schloss', 'licht'], text: 'Erst mit 3 Eis geht das Schloss am Sternenlicht auf. Dann hinlaufen!' },
+      ],
       layout: 'B', wolkenTempo: 58, ersterWurf: 3, wurfAbstand: [1.8, 2.8], doppelWurf: 0.1, maxWolken: 8, leiterChance: 0.35, sturmAnteil: 0,
       gegenstaende: [{ art: 'laterne', x: 95, traeger: 0 }] },
     { name: 'Stufe 3', titel: 'Der Zaubertopf', ziel: 'topf',
       text: 'Holt die 3 Sternennudeln und den Rührstab von oben und bringt sie zum Topf. Dann Aktion gedrückt halten zum Rühren – der andere schießt mit Seifenblasen die Wolken weg (mit hoch nach oben)!',
+      schritte: [
+        { bilder: ['topf'], text: 'Unten steht ein Zaubertopf. Oben liegen 3 Sternennudeln und ein Rührstab.' },
+        { bilder: ['aktion'], text: 'Hebt sie mit der Aktionstaste (✋) auf und bringt sie zum Topf.' },
+        { bilder: ['topf', 'aktion'], text: 'Dann hält einer die Aktionstaste gedrückt und rührt.' },
+        { bilder: ['blase', 'wolke'], text: 'Der andere schießt mit Seifenblasen die Wolken weg (Aktion, mit hoch nach oben)!' },
+      ],
       topf: { x: 200, traeger: 0 },
       layout: 'B', wolkenTempo: 64, ersterWurf: 2.5, wurfAbstand: [1.6, 2.5], doppelWurf: 0.15, maxWolken: 9, leiterChance: 0.4, sturmAnteil: 0.1,
       gegenstaende: [{ art: 'nudel', x: 150, traeger: 5 }, { art: 'nudel', x: 60, traeger: 4 }, { art: 'nudel', x: 300, traeger: 3 },
                      { art: 'ruehrstab', x: 240, traeger: 4 }] },
     { name: 'Stufe 4', titel: 'Bosskampf', ziel: 'boss',
       text: 'Graf Gewitter greift an! Hebt Eiswaffeln mit der Aktionstaste auf und werft sie mit Aktion nach oben auf ihn – 8 Treffer! Wo es blinkt, schlägt gleich ein Blitz ein.',
+      schritte: [
+        { bilder: ['wolke', 'blitz'], text: 'Graf Gewitter greift an!' },
+        { bilder: ['eis', 'aktion'], text: 'Hebt Eiswaffeln mit der Aktionstaste (✋) auf.' },
+        { bilder: ['eis', 'hoch'], text: 'Werft sie mit Aktion nach oben auf ihn – 8 Treffer!' },
+        { bilder: ['blitz'], text: 'Wo es blinkt, schlägt gleich ein Blitz ein. Schnell weg da!' },
+      ],
       layout: 'X', ersterWurf: 2.5,
       gegenstaende: [] },
   ],

@@ -674,3 +674,30 @@ body.endlos #knopf-aktion { display: none; }
 .symbol-knopf:focus-visible::after, .symbol-knopf.tipp-an::after { opacity: 1; transform: none; }
 /* Im Hauptmenü stört die Anzeige (Zeit, Leben ...) hinter den Symbol-Knöpfen – dort ausblenden */
 body:has(#menue.menue-start:not([hidden])) #hud { visibility: hidden; }
+
+/* ---------- Erklärung vor dem Spiel (ui.js: erklaerHtml) ----------
+   Figur links, daneben eine Sprechblase mit den Schritten bis jetzt. */
+.erklaerung { max-width: 26em; width: 100%; }
+.erkl-reihe { display: flex; align-items: flex-start; gap: 0.4em; margin: 0.4em 0 0.8em; text-align: left; }
+.erkl-figur { width: 3.4em !important; height: 4em !important; flex: none; margin: 0.6em 0 0 !important; }
+.erkl-blase {
+  position: relative; flex: 1; background: #fffdf7; color: #2d1f45; border: 2px solid #5c3d8a;
+  border-radius: 14px; padding: 0.55em 0.8em 0.4em; max-height: 52vh; overflow-y: auto;
+}
+.erkl-blase::before {   /* Spitze der Sprechblase zur Figur */
+  content: ''; position: absolute; left: -10px; top: 1.6em; border: 8px solid transparent; border-right-color: #5c3d8a; border-left: 0;
+}
+.erkl-sprecher { font-weight: bold; font-size: 0.85em; margin: 0 0 0.3em; }
+.erkl-liste { list-style: none; margin: 0; padding: 0; }
+.erkl-schritt { display: flex; gap: 0.5em; align-items: flex-start; padding: 0.35em 0; border-top: 1px dashed rgba(92, 61, 138, 0.25); font-size: 0.9em; line-height: 1.35; opacity: 0.75; }
+.erkl-schritt:first-child { border-top: 0; }
+.erkl-schritt.neu { opacity: 1; animation: erkl-rein 0.35s ease-out; }
+.erkl-schritt b { color: #8a3d9a; }
+.erkl-bilder { display: flex; flex-wrap: wrap; flex: none; width: 2.6em; gap: 0.1em; }
+.erkl-bild { width: 1.25em; height: 1.25em; }
+.erkl-text { flex: 1; }
+.erkl-text .intro-steuerung { margin-top: 0.4em !important; }
+.erkl-text .intro-steuerung b { background: rgba(92, 61, 138, 0.15); color: #2d1f45 !important; }
+.erkl-text .intro-steuerung h3 { color: #8a3d9a; }
+.erkl-zaehler { margin: 0.2em 0 0; font-size: 0.7em; text-align: right; opacity: 0.6; }
+@keyframes erkl-rein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

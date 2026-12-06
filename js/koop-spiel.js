@@ -61,19 +61,29 @@
 
     stufeNeuStarten: function () {
       if (!z) return;
+      const erklaert = z.erklaert;
       z = Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben, z.accessoires);
+      if (erklaert === z.stufeIndex) { z.einblendung = null; z.erklaert = erklaert; }   // schon erklärt
       verarbeiteEreignisse();
     },
 
     update: function (dt) {
       const ein = Spiel.koopEingabe;
-      Spiel.eingabe._bestaetigen = false;   // Tippen aufs Spielfeld hat im Spiel keine Bedeutung
+      // Tippen aufs Spielfeld zählt nur in der Erklärung (wie Springen der eigenen Figur)
+      const tippen = Spiel.eingabe._bestaetigen && !!(z && z.einblendung);
+      Spiel.eingabe._bestaetigen = false;
       // Online-Gast: rechnet nicht selbst, schickt nur seine Eingabe an den Host
-      if (this.netzRolle === 'gast') { Spiel.online.gastEingabe(ein.lokal()); return; }
+      if (this.netzRolle === 'gast') {
+        const e = ein.lokal();
+        if (tippen) e.springen = true;
+        Spiel.online.gastEingabe(e);
+        return;
+      }
       if (!z) return;
       // Online-Host: eigene Figur vom eigenen Gerät, Blubb kommt übers Netz
       const eingaben = this.netzRolle === 'host' ? [ein.lokal(), Spiel.online.nimmGastEingabe()]
                                                  : [ein.hole(0), ein.hole(1)];
+      if (tippen) eingaben[0].springen = true;
       Spiel.Koop.schritt(z, eingaben, dt);
       verarbeiteEreignisse();
       this.rechenZeit = performance.now();   // wann zuletzt gerechnet wurde (bekommt der Gast mit dem Zustand)

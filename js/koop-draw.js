@@ -108,7 +108,7 @@
     // Punkte und Hinweise eines Spielers erscheinen in seiner Farbe
     M.texte(ctx, z.texte, function (t) { return t.nr >= 0 ? paletteVon(z, t.nr).ui : null; });
     M.trefferzonen(ctx, { spielerListe: z.spieler, boss: z.boss, stern: null, wolken: z.wolken });
-    if (z.einblendung) zeichneEinblendung(ctx, z.einblendung);
+    if (z.einblendung) Spiel.koopErklaerung.zeichne(ctx, z.einblendung, [paletteVon(z, 0), paletteVon(z, 1)]);
   };
 
   /* ---------- Stufe 2: Dunkelheit ----------
