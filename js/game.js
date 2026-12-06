@@ -412,5 +412,6 @@
     if (Spiel.koopEingabe) Spiel.koopEingabe.aktiv = koop;
     document.body.classList.toggle('koop', koop && !endlos);  // zeigt am Handy den Aktions-Knopf
     document.body.classList.toggle('endlos', endlos);         // Endlos: Anzeige ohne Zeit und Stufe
+    document.body.classList.toggle('story', spiel.modus === 'story');   // Story: ohne Zeit, Stufe und Punkte
   };
 })();

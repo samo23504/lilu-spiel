@@ -53,6 +53,7 @@
   const TEST_DIREKT = /[?&]test=(mittel|schwer|koop)-(\d+)/.exec(location.search);
   // "?test=endlos", "?test=endlos-koop", "?test=endlos-500" (startet bei 500 m), "?test=endlos-koop-500"
   // z. B. ?test=endlos, ?test=endlos-koop, ?test=endlos-500, ?test=endlos-graf, ?test=endlos-koop-300-dunkel
+  const TEST_STORY = /[?&]test=story\b/.test(location.search);   // Story starten (wird nicht gespeichert)
   const TEST_ENDLOS = /[?&]test=endlos(-koop)?(?:-(\d+))?(?:-(gewitter|graf|dunkel))?/.exec(location.search);
 
   const game = function () { return Spiel.spiel; };   // das aktive Spiel (Einzel oder Koop)
@@ -111,6 +112,8 @@
     koop: function () {
       return '<h2>Zu zweit</h2>' +
         '<p class="untertitel">Lilu und Blubb spielen zusammen!</p>' +
+        knopf('koopStory', 'Story: Die Sternenlicht-Splitter <span class="knopf-zusatz">Neu!</span>') +
+        '<p class="klein">Holt zusammen die 5 Splitter zurück – Weltkarte, Level, Laden und Minispiele.</p>' +
         knopf('koopStarten', 'Auf diesem Gerät') +
         '<p class="klein">' + (Spiel.eingabe.istTouch
           ? 'Braucht eine Tastatur für Blubb (Lilu kann auch per Touch spielen).'
@@ -272,6 +275,13 @@
           knopf('hauptmenue', 'Spiel verlassen') +
           '<p class="klein">Weiterspielen geht weiter für euch beide.</p>';
       }
+      if (game().modus === 'story') {
+        return '<h2>Pause</h2>' +
+          knopf('fortsetzen', 'Weiterspielen') +
+          (game().inSzene ? knopf('szeneUeberspringen', 'Szene überspringen') : '') +
+          knopf('einstellungen', 'Einstellungen') +
+          knopf('hauptmenue', 'Speichern und zum Hauptmenü');
+      }
       return '<h2>Pause</h2>' +
         knopf('fortsetzen', 'Weiterspielen') +
         knopf('einstellungen', 'Einstellungen') +
@@ -421,6 +431,7 @@
   function spielstaende() {
     return Spiel.SPEICHER_MODI
       .map(function (m) { return { modus: m, stand: Spiel.speicher.spielstand(m) }; })
+      .concat([{ modus: 'story', stand: Spiel.speicher.story() }])
       .filter(function (s) { return s.stand; })
       .sort(function (a, b) { return (b.stand.zeit || 0) - (a.stand.zeit || 0); });
   }
@@ -440,7 +451,7 @@
 
   function spielstandKarte(s) {
     const m = s.modus, st = s.stand;
-    const name = Spiel.modusDaten(m).name;
+    const name = m === 'story' ? 'Story' : Spiel.modusDaten(m).name;
     if (loeschFrage === m) {
       return '<div class="spielstand-karte modus-' + m + ' frage">' +
         '<p>Spielstand <b>' + name + '</b> wirklich löschen?</p>' +
@@ -449,6 +460,7 @@
           '<button class="menue-knopf loeschen-ja" data-aktion="loeschenJa" data-modus="' + m + '">Ja, löschen</button>' +
         '</div></div>';
     }
+    if (m === 'story') return storyKarte(st);
     const gesamt = Spiel.modusDaten(m).stufen.length;
     const anteil = Math.round((st.stufe + 1) / gesamt * 100);
     const wann = wannGespielt(st.zeit);
@@ -464,6 +476,29 @@
         '</span>' +
       '</button>' +
       '<button class="spielstand-loeschen" data-aktion="loeschFrage" data-modus="' + m + '" aria-label="Spielstand ' + name + ' löschen" title="Löschen">🗑</button>' +
+      '</div>';
+  }
+
+  /** Spielstand-Karte der Story: Welt, Level, Sternsplitter. */
+  function storyKarte(st) {
+    let level = 0, sterne = 0;
+    Object.keys(st.levels).forEach(function (k) {
+      if (st.levels[k].sterne[0]) level++;
+      sterne += st.levels[k].sterne.filter(Boolean).length;
+    });
+    const welt = Spiel.STORY.welten[Math.min(5, st.freiBis) - 1];
+    const wann = wannGespielt(st.zeit);
+    return '<div class="spielstand-karte modus-story">' +
+      '<button class="spielstand-laden" data-aktion="weiterspielen" data-modus="story" aria-label="Weiterspielen: Story, Welt ' +
+        welt.nr + ' ' + html(welt.name) + ', ' + st.splitter + ' Sternsplitter">' +
+        '<span class="spielstand-symbol" aria-hidden="true">✦</span>' +
+        '<span class="spielstand-info">' +
+          '<span class="spielstand-kopf"><b>Story</b><span>Welt ' + welt.nr + ': ' + html(welt.name) + '</span></span>' +
+          '<span class="spielstand-balken"><span style="width:' + Math.round(level / 25 * 100) + '%"></span></span>' +
+          '<span class="spielstand-details">' + level + ' von 25 Leveln · ★ ' + sterne + ' · ✦ ' + st.splitter + (wann ? ' · ' + wann : '') + '</span>' +
+        '</span>' +
+      '</button>' +
+      '<button class="spielstand-loeschen" data-aktion="loeschFrage" data-modus="story" aria-label="Spielstand Story löschen" title="Löschen">🗑</button>' +
       '</div>';
   }
 
@@ -655,6 +690,8 @@
     koopEndlos: function () { koopZiel = 'endlos'; zeigeKoopFarben(); },
     // "Auf diesem Gerät" -> erst die Farbwahl, dann das Intro
     koopStarten: function () { koopZiel = 'geschichte'; zeigeKoopFarben(); },
+    koopStory: function () { koopZiel = 'story'; zeigeKoopFarben(); },
+    szeneUeberspringen: function () { Spiel.story.szeneUeberspringen(); schliessen(); },
     koopFarbe: function (k) {
       const nr = Number(k.dataset.nr), id = k.dataset.farbe;
       koopFarbeSetzen(nr, id);
@@ -662,6 +699,7 @@
     },
     koopFarbenWeiter: function () {
       Spiel.speicher.setzeKoopFarben(koopWahl);
+      if (koopZiel === 'story') { Spiel.story.starte(); schliessen(); return; }   // die Anfangs-Szene ist das Intro
       introModus = koopZiel === 'endlos' ? 'endlosKoop' : 'koop';
       zeigeIntro();
     },
@@ -697,7 +735,8 @@
       fokussiere('[data-aktion="loeschFrage"][data-modus="' + m + '"]');
     },
     loeschenJa: function (k) {
-      Spiel.speicher.loescheSpielstand(k.dataset.modus);
+      if (k.dataset.modus === 'story') Spiel.speicher.loescheStory();
+      else Spiel.speicher.loescheSpielstand(k.dataset.modus);
       loeschFrage = null;
       // Keine Spielstände mehr -> zurück ins Hauptmenü (dort gibt es dann auch kein "Spiel laden" mehr)
       if (spielstaende().length) zeige('laden'); else zeige('start');
@@ -705,6 +744,7 @@
     weiterspielen: function (k) {
       // Am Anfang der gespeicherten Stufe, mit genau den gespeicherten Leben und Punkten
       const modus = k.dataset.modus;
+      if (modus === 'story') { vollbild(); Spiel.story.starte(); schliessen(); return; }
       const stand = Spiel.speicher.spielstand(modus);
       if (!stand) { zeigeStart(); return; }
       vollbild();
@@ -745,7 +785,7 @@
     },
     fortsetzen: function () { Spiel.online.weiter(); schliessen(); },
     stufeNeu: function () { game().stufeNeuStarten(); Spiel.online.weiter(); schliessen(); },
-    hauptmenue: function () { merkeRekord(); zeigeStart(); },   // zeigeStart beendet auch ein Online-Spiel
+    hauptmenue: function () { merkeRekord(); if (game().modus === 'story') Spiel.story.verlassen(); zeigeStart(); },   // zeigeStart beendet auch ein Online-Spiel
 
     /* ---------- Online ---------- */
     online: function () { vollbild(); Spiel.online.verlassen(); zeige('online'); },
@@ -1126,6 +1166,7 @@
     /** "?test=koop-2" in der Adresse: diese Stufe gleich beim Laden starten (nur zum Testen). */
     testDirekt: function () {
       if (TEST_DIREKT) testStarte(TEST_DIREKT[1], Number(TEST_DIREKT[2]) - 1);
+      else if (TEST_STORY) { Spiel.story.starte(true); schliessen(); }
       else if (TEST_ENDLOS) {
         const ereignis = TEST_ENDLOS[3] === 'graf' ? 'gewitter' : TEST_ENDLOS[3];
         Spiel.endlos.beginne(TEST_ENDLOS[1] ? 2 : 1, true, Number(TEST_ENDLOS[2] || 0), ereignis);

@@ -43,6 +43,8 @@
       farben: { einzel: Spiel.farbwahl.EINZEL_STANDARD, koop: Spiel.farbwahl.koopStandard() },
       // Accessoires (siehe config.js): welche freigeschaltet sind und wer welches trägt (null = keins)
       accessoires: { frei: [], einzel: null, koop: [null, null] },
+      // Story-Modus "Die Sternenlicht-Splitter" (siehe story-spiel.js) oder null = noch nicht begonnen
+      story: null,
     };
   }
 
@@ -130,7 +132,44 @@
     s.accessoires.einzel = erlaubt(a.einzel);
     const k = Array.isArray(a.koop) ? a.koop : [];
     s.accessoires.koop = [erlaubt(k[0]), erlaubt(k[1])];
+    s.story = bereinigeStory(roh.story);
     return s;
+  }
+
+  /** Story-Spielstand prüfen: nur bekannte Felder mit sinnvollen Werten (sonst null).
+        splitter  Sternsplitter in der Kasse (gemeinsam)
+        freiBis   so viele Welten sind offen (1..5)
+        levels    { '1-1': { sterne: [geschafft, ohneTreffer, schnell], splitter: [a, b, c], bestzeit } }
+        huetten   { '1': so viele Sternsplitter gab es dort schon }
+        gesehen   Liste der schon gezeigten Szenen
+        pos       wo die beiden auf der Karte stehen
+        zeit      wann zuletzt gespielt */
+  function bereinigeStory(st) {
+    if (!st || typeof st !== 'object') return null;
+    const K = Spiel.CONFIG.story.karte;
+    const r = {
+      splitter: Math.floor(zahl(st.splitter, 0, 9999, 0)),
+      freiBis: Math.floor(zahl(st.freiBis, 1, 5, 1)),
+      levels: {}, huetten: {}, gesehen: [],
+      pos: null,
+      zeit: zahl(st.zeit, 0, 1e15, 0),
+    };
+    const bools = function (l) { return [0, 1, 2].map(function (i) { return Array.isArray(l) && l[i] === true; }); };
+    if (st.levels && typeof st.levels === 'object') {
+      Object.keys(st.levels).forEach(function (k) {
+        if (!/^[1-5]-[1-5]$/.test(k)) return;
+        const l = st.levels[k] || {};
+        r.levels[k] = { sterne: bools(l.sterne), splitter: bools(l.splitter), bestzeit: zahl(l.bestzeit, 0, 99999, 0) };
+      });
+    }
+    if (st.huetten && typeof st.huetten === 'object') {
+      Object.keys(st.huetten).forEach(function (k) { if (/^[1-5]$/.test(k)) r.huetten[k] = Math.floor(zahl(st.huetten[k], 0, 999, 0)); });
+    }
+    if (Array.isArray(st.gesehen)) r.gesehen = st.gesehen.filter(function (x) { return typeof x === 'string' && x.length < 30; }).slice(0, 50);
+    if (st.pos && typeof st.pos === 'object') {
+      r.pos = { x: zahl(st.pos.x, 0, K.breite, K.start.x), y: zahl(st.pos.y, 0, K.hoehe, K.start.y) };
+    }
+    return r;
   }
 
   function laden() {
@@ -262,6 +301,16 @@
       daten.accessoires.koop[nr] = id && this.istFrei(id) ? id : null;
       speichern();
     },
+
+    /* ---------- Story-Modus ---------- */
+    /** Story-Spielstand (Kopie) oder null. */
+    story: function () { return daten.story ? JSON.parse(JSON.stringify(daten.story)) : null; },
+    /** Story-Spielstand speichern (wird geprüft und mit Uhrzeit versehen). */
+    setzeStory: function (st) {
+      daten.story = bereinigeStory(Object.assign({}, st, { zeit: Date.now() }));
+      speichern();
+    },
+    loescheStory: function () { daten.story = null; speichern(); },
 
     /** Einstellung ändern und sofort speichern. */
     setzeEinstellung: function (name, wert) {

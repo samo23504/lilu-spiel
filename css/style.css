@@ -308,6 +308,7 @@ body:not(.touch) .nur-touch-text { display: none; }
 }
 .spielstand-karte.modus-schwer { --farbe: #ff9a7a; --flaeche: rgba(255, 95, 70, 0.24); --balken: linear-gradient(90deg, #ff5d4d, #ffb35a); }
 .spielstand-karte.modus-koop   { --farbe: #a6d8ff; --flaeche: rgba(110, 180, 255, 0.22); --balken: linear-gradient(90deg, #6fb6ff, #9ff0d6); }
+.spielstand-karte.modus-story  { --farbe: #ffe9a8; --flaeche: rgba(255, 220, 120, 0.2); --balken: linear-gradient(90deg, #ffd86b, #c4a8ff); }
 
 /* Die ganze Karte (außer dem Mülleimer) ist ein Knopf zum Weiterspielen */
 .spielstand-laden {
@@ -504,6 +505,7 @@ body:not(.touch) .nur-touch-text { display: none; }
 
 /* ---------- Endlos-Modus "Regenbogenhimmel" ---------- */
 body.endlos .hud-feld.nicht-endlos { display: none; }      /* kein Countdown, keine Stufe */
+body.story .hud-feld.nicht-endlos, body.story .hud-feld.nicht-story { display: none; }   /* Story: nur Splitter und Herzen */
 body.endlos #knopf-aktion { display: none; }
 .menue-knopf .knopf-zusatz { display: block; font-size: 0.68em; font-weight: normal; opacity: 0.85; }
 .endlos-hoehe {

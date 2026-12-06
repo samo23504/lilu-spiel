@@ -573,7 +573,29 @@ Spiel.CONFIG.accessoires = [
 
 // Die Namen der Einzelspieler-Modi in fester Reihenfolge (für Menüs)
 Spiel.MODI = ['mittel', 'schwer'];
-// Alle Modi mit eigenem Spielstand und Highscore (Einzelspieler + Koop)
+/* ---------- Story-Modus "Die Sternenlicht-Splitter" (zu zweit) ----------
+   Aufbau und Level stehen in story-daten.js, hier nur die Stellschrauben. */
+Spiel.CONFIG.story = {
+  name: 'Story',
+  musik: { grundTempo: 126, proStufe: 0, eilFaktor: 1.15, duester: false },   // gemütlich auf der Karte
+  stufen: [],               // (nur für die Debug-Tasten; die Level stehen in story-daten.js)
+  herzen: 3,                 // jeder Spieler hat eigene Herzen (0 = Geister-Blase, wie im Koop)
+  // Weltkarte "Sterneninsel" (von oben gesehen)
+  karte: {
+    breite: 360, hoehe: 900, // Größe der Insel-Welt (Spielfeld-Pixel); die Kamera fährt hoch und runter
+    laufTempo: 80,           // so schnell laufen die Figuren auf der Karte
+    maxAbstand: 330,         // weiter dürfen sich die beiden nicht voneinander entfernen
+    eingangNah: 34,          // so nah müssen BEIDE an einem Eingang stehen, um ihn zu betreten
+    kameraTempo: 4,          // wie schnell die Kamera der Mitte der beiden folgt
+    start: { x: 180, y: 845 },
+  },
+  szene: {
+    buchstabenProSekunde: 45,// so schnell erscheint der Text in der Sprechblase
+    sperre: 0.35,            // so lange nach einem Bild kann man nicht weiterdrücken (kein Versehen)
+  },
+};
+
+// Alle Modi mit eigenem Spielstand und Highscore (Einzelspieler + Koop; die Story speichert extra)
 Spiel.SPEICHER_MODI = ['mittel', 'schwer', 'koop'];
 /** Einstellungen eines Modus (Name, Stufen, Musik, Look) – auch für 'koop'. */
 Spiel.modusDaten = function (modus) { return modus === 'koop' ? Spiel.CONFIG.koop : Spiel.CONFIG.modi[modus]; };
