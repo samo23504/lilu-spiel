@@ -31,6 +31,8 @@
   let koopWahl = null;         // Koop-Farbwahl: Liste der Farben, z. B. ['rosa', 'blau']
   let farbMeldung = '';        // Hinweis unter der Koop-Farbwahl (z. B. "Blau hat schon Blubb")
   let accMeldung = null;       // Hinweis zu einem gesperrten Accessoire: { nr, text }
+  let belohnung = null;        // gerade gezeigtes neues Accessoire (id)
+  let nachBelohnung = null;    // dieser Bildschirm kommt nach den Belohnungen (z. B. 'gewonnen')
   // Welche Spieler an DIESEM Gerät wählen dürfen. An einer Tastatur beide.
   // Online (später) nur der eigene – die Spalte des anderen zeigt dann nur seine Wahl an.
   let lokaleSpieler = [0, 1];
@@ -328,6 +330,23 @@
         '<p class="gross">Punkte: ' + g.punkte.toLocaleString('de-DE') + '</p>' + rekord +
         (g.geschummelt ? '<p class="klein">Test-Spiel – zählt nicht für den Rekord.</p>' : '') +
         (istGast() ? warteAufHost() : knopf('nochmal', 'Nochmal')) + knopf('hauptmenue', 'Zum Hauptmenü');
+    },
+    // Neues Accessoire freigeschaltet: die eigene Figur trägt es schon, rundherum Glitzer
+    belohnung: function () {
+      const a = Spiel.accessoires.info(belohnung);
+      const farbe = Spiel.speicher.farbe();
+      let glitzer = '';
+      for (let i = 0; i < 14; i++) {
+        glitzer += '<span class="glitzer" style="--x:' + ((i * 37) % 100) + '%;--y:' + ((i * 53 + 11) % 90) + '%;--v:' + (i % 7) * 0.23 + 's"></span>';
+      }
+      return '<div class="belohnung">' + glitzer +
+        '<p class="untertitel">Neues Accessoire!</p>' +
+        '<h1>' + html(a.name) + '</h1>' +
+        '<canvas class="vorschau belohnung-vorschau" data-vorschau="' + farbe + '" data-accessoire="' + a.id + '" style="' + farbStil(farbe) + '" aria-hidden="true"></canvas>' +
+        '<p class="klein">' + html(a.hinweis.replace(/.$/, '')) + ' – geschafft! Du findest es unter „Aussehen“.</p>' +
+        knopf('belohnungAnziehen', 'Gleich anziehen') +
+        knopf('belohnungWeiter', 'Weiter') +
+        '</div>';
     },
     gewonnen: function () {
       const satz = game().modus === 'koop' ? 'Graf Gewitter ist zerplatzt – das Sternenlicht leuchtet wieder!' : 'Das Sternenlicht leuchtet wieder!';
@@ -629,6 +648,13 @@
       zeigeIntro();
     },
     aussehen: function () { accMeldung = null; zeige('aussehen'); fokussiere('.farb-knopf.gewaehlt'); },
+    belohnungAnziehen: function () {
+      Spiel.speicher.setzeAccessoire(belohnung);   // eigene Figur (auch online)
+      // zu zweit am selben Gerät: Lilu bekommt es (ändern geht in der Farbwahl)
+      if (game().zuZweit && !Spiel.online.lobby) Spiel.speicher.setzeKoopAccessoire(0, belohnung);
+      zeigeNaechsteBelohnung();
+    },
+    belohnungWeiter: function () { zeigeNaechsteBelohnung(); },
     accessoireWaehlen: function (k) { accessoireGedrueckt(k, function (nr, id) { Spiel.speicher.setzeAccessoire(id); }, 'aussehen'); },
     koopAccessoire: function (k) { accessoireGedrueckt(k, function (nr, id) { Spiel.speicher.setzeKoopAccessoire(nr, id); }, 'koopFarben'); },
     lobbyAccessoire: function (k) {
@@ -805,6 +831,45 @@
     Spiel.koopEingabe.leeren();
     letzterZustand = game().zustand;
   }
+
+  /* ---------- Accessoires freischalten ----------
+     Erst alle neuen Accessoires zeigen (je ein Belohnungs-Bildschirm), dann
+     den eigentlichen Bildschirm (gewonnen, Game Over ...). */
+  function zeigeMitBelohnung(name) {
+    nachBelohnung = name;
+    zeigeNaechsteBelohnung();
+  }
+  function zeigeNaechsteBelohnung() {
+    belohnung = Spiel.accessoires.nimmNeues();
+    if (belohnung) {
+      zeige('belohnung', 'belohnungWeiter');
+      if (Spiel.sound) Spiel.sound.freigeschaltet();
+    } else if (nachBelohnung) {
+      const name = nachBelohnung;
+      nachBelohnung = null;
+      zeige(name);
+    } else schliessen();
+  }
+
+  // Kleiner Hinweis oben im Spiel (z. B. "Neues Accessoire!"), verschwindet von selbst
+  function kurzHinweis(text) {
+    const el = document.createElement('div');
+    el.className = 'kurz-hinweis';
+    el.setAttribute('role', 'status');
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 3600);
+  }
+
+  // Endlos-Modus: alle 100 m prüfen, ob ein Accessoire frei wird (Schal 500 m, Brille 1000 m)
+  Spiel.beiEndlosEreignis = function (e, endlos) {
+    if (e.typ !== 'meilenstein' || !endlos.aktiv || endlos.geschummelt || !endlos.daten) return;
+    const meter = endlos.daten.meilenstein * C.endlos.meilenstein;
+    Spiel.accessoires.beiHoehe(meter).forEach(function (id) {
+      kurzHinweis('✨ Neues Accessoire: ' + Spiel.accessoires.info(id).name + '!');
+      if (Spiel.sound) Spiel.sound.freigeschaltet();
+    });
+  };
 
   /** Highscore merken – aber nicht, wenn mit Debug-Tasten geschummelt wurde. */
   function merkeRekord() {
@@ -1091,13 +1156,14 @@
       if (g.zustand === letzterZustand) return;
       letzterZustand = g.zustand;
       // Online-Gast: Lilu hat "Weiter"/"Nochmal" gedrückt -> es geht wieder los
-      if (istGast() && g.zustand === 'spielen' && (aktuell === 'geschafft' || aktuell === 'gameover' || aktuell === 'gewonnen' || aktuell === 'endlosEnde')) {
+      if (istGast() && g.zustand === 'spielen' && (aktuell === 'geschafft' || aktuell === 'gameover' || aktuell === 'gewonnen' || aktuell === 'endlosEnde' || aktuell === 'belohnung')) {
+        nachBelohnung = null;
         schliessen();
         return;
       }
       // (Den Spielstand für "Weiterspielen" speichert/löscht game.js selbst.)
       if (g.modus === 'endlos') {
-        if (g.zustand === 'gameover') { merkeRekord(); zeige('endlosEnde'); }
+        if (g.zustand === 'gameover') { merkeRekord(); zeigeMitBelohnung('endlosEnde'); }
         return;
       }
       if (g.zustand === 'geschafft') {
@@ -1107,7 +1173,10 @@
         merkeRekord();
         // Neuer Rekord = besser als vor diesem Spiel UND mindestens so gut wie der gespeicherte
         neuerRekord = !g.geschummelt && g.punkte > g.rekordVorher && g.punkte >= Spiel.speicher.highscore(g.modus);
-        zeige(g.zustand);
+        // Alle Stufen geschafft -> Accessoire (Mittel: Partyhut, Schwer: Krone, zu zweit: Blitz-Umhang).
+        // Online prüft das jedes Gerät für sich, so bekommen es beide.
+        if (g.zustand === 'gewonnen' && g.aktiv && !g.geschummelt) Spiel.accessoires.beiSieg(g.modus);
+        zeigeMitBelohnung(g.zustand);
       }
     },
   };

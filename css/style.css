@@ -540,3 +540,42 @@ body.endlos #knopf-aktion { display: none; }
 @media (max-height: 500px) and (min-width: 560px) {
   .farbwahl-spieler .acc-knoepfe { flex-wrap: nowrap; }
 }
+
+/* ---------- Belohnung: neues Accessoire ---------- */
+.belohnung { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.5em; width: 100%; }
+.belohnung h1 {
+  background: linear-gradient(90deg, #ff9fbf, #ffd27f, #fff29a, #a8eea0, #9fd0ff, #c6a8ff);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: belohnung-ein 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.belohnung-vorschau { width: 9em; height: 7.5em; animation: belohnung-ein 0.6s 0.15s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.belohnung .glitzer {
+  position: absolute; left: var(--x); top: var(--y); width: 0.9em; height: 0.9em; pointer-events: none;
+  background: #fff6b0; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 4px #ffe766);
+  animation: glitzern 1.6s var(--v) ease-in-out infinite;
+}
+@keyframes glitzern { 0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 50% { opacity: 1; transform: scale(1.2) rotate(90deg); } }
+@keyframes belohnung-ein { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@media (max-height: 500px) {
+  .belohnung { gap: 0.3em; }
+  .belohnung-vorschau { width: 6.5em; height: 5em; }
+  .belohnung .menue-knopf { padding: 0.45em 0.5em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .belohnung .glitzer, .belohnung h1, .belohnung-vorschau { animation: none; }
+}
+
+/* Kurzer Hinweis oben im Spiel (z. B. "Neues Accessoire: Regenbogen-Schal!") */
+.kurz-hinweis {
+  position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 50;
+  padding: 0.5em 1em; border-radius: 1em; pointer-events: none;
+  background: rgba(40, 25, 80, 0.85); border: 2px solid #ffe766; color: #fff6c8;
+  font-weight: 700; text-align: center; max-width: 90vw;
+  animation: kurz-hinweis 3.6s ease-in-out both;
+}
+@keyframes kurz-hinweis {
+  0% { opacity: 0; transform: translate(-50%, -10px) scale(0.8); }
+  10%, 80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -10px); }
+}
