@@ -30,16 +30,24 @@
     zeichneHimmel(ctx, z, deko);
     ctx.restore();
 
+    const s = z.sonder;
+    const gewitter = s && s.art === 'gewitter' && s.phase !== 'ankuendigung';
+
     // ---- Welt ----
-    for (const b of z.bruecken) if (!b.aktiv) zeichneBrueckenLuecke(ctx, z, b, zeit);
-    for (const L of z.level.leitern) zeichneLeiter(ctx, z.level, L, zeit);
-    for (const t of z.level.traeger) zeichnePlattform(ctx, t, zeit);
-    for (const b of z.bruecken) zeichneSchalter(ctx, z, b, zeit);
-    for (const g of z.gegenstaende) zeichneGegenstand(ctx, g, zeit);
+    if (gewitter) zeichneBlitze(ctx, z, s, true);        // Vorwarnung hinter allem
+    zeichneWelt(ctx, z, zeit, 1);
     for (const w of z.wolken) M.wolke(ctx, w, zeit, false);
     M.effekte(ctx, z.effekte);
     if (z.team) zeichneTeamBand(ctx, z, zeit);
     z.spieler.forEach(function (sp, nr) { zeichneFigur(ctx, z, sp, nr, zeit); });
+    if (gewitter) {
+      zeichneBlitze(ctx, z, s, false);
+      Spiel.mal.boss(ctx, Object.assign({}, s.graf, { y: z.kameraY + s.graf.yFenster }), false);
+    }
+
+    // "Das Licht geht aus!": alles dunkel bis auf die Lichtkegel
+    const dunkel = dunkelStaerke(z);
+    if (dunkel > 0) zeichneDunkel(ctx, z, zeit, dunkel);
     M.texte(ctx, z.texte);
 
     // ---- Vorne, wieder an der Kamera: Warnungen oben, Gefahr unten ----
@@ -50,9 +58,161 @@
     ctx.restore();
 
     if (Spiel.ui.offen()) return;
-    if (z.einblendung) M.banner(ctx, z.einblendung.text, z.einblendung.t * 1.6 / E.einblendDauer);
+    // Ankündigung eines Ereignisses (hat Vorrang vor "200 m!")
+    if (s && s.phase === 'ankuendigung') zeichneAnkuendigung(ctx, s, zeit);
+    else if (z.einblendung) M.banner(ctx, z.einblendung.text, z.einblendung.t * 1.6 / E.einblendDauer);
     else if (z.zeit >= 0 && z.zeit < 1.6 && z.zustand === 'spielen') M.banner(ctx, 'Klettere hoch!', z.zeit);
   };
+
+  /** Plattformen, Leitern, Brücken und Gegenstände (alpha < 1: schwach, z. B. im Dunkeln). */
+  function zeichneWelt(ctx, z, zeit, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (const b of z.bruecken) if (!b.aktiv) zeichneBrueckenLuecke(ctx, z, b, zeit);
+    for (const L of z.level.leitern) zeichneLeiter(ctx, z.level, L, zeit);
+    for (const t of z.level.traeger) zeichnePlattform(ctx, t, zeit);
+    for (const b of z.bruecken) zeichneSchalter(ctx, z, b, zeit);
+    if (alpha >= 1) for (const g of z.gegenstaende) zeichneGegenstand(ctx, g, zeit);
+    ctx.restore();
+  }
+
+  /* ================= Ereignisse ================= */
+
+  // Ankündigung: großer Text mit Warnschild-Rahmen, pulsiert
+  function zeichneAnkuendigung(ctx, s, zeit) {
+    const A = E.ereignisse.ankuendigung;
+    const a = Spiel.ansicht;
+    const p = s.zeit / A;
+    const alpha = Math.min(1, s.zeit * 4, (A - s.zeit) * 3);
+    const y = a.kameraY + a.sichtH * 0.32;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+    const puls = 1 + Math.sin(zeit * 10) * 0.04;
+    ctx.translate(C.breite / 2, y);
+    ctx.scale(puls, puls);
+    ctx.fillStyle = s.art === 'gewitter' ? 'rgba(40, 20, 70, 0.85)' : 'rgba(5, 5, 15, 0.9)';
+    ctx.strokeStyle = s.art === 'gewitter' ? '#ffe766' : '#9fb4ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-150, -26, 300, 46, 12); else ctx.rect(-150, -26, 300, 46);
+    ctx.fill(); ctx.stroke();
+    M.text(ctx, (s.art === 'gewitter' ? '⚡ ' : '🔦 ') + s.text, 0, 6, 'bold 20px sans-serif', 1, s.art === 'gewitter' ? '#ffe766' : '#ffffff');
+    // kleiner Balken: so bald geht es los
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.fillRect(-120, 12, 240 * (1 - p), 3);
+    ctx.restore();
+  }
+
+  // Blitze von Graf Gewitter: warnung = true -> blinkende Spalte, sonst der Einschlag
+  function zeichneBlitze(ctx, z, s, warnung) {
+    const G = E.ereignisse.gewitter;
+    const oben = z.kameraY + s.graf.yFenster - 6, unten = z.kameraY + H + 10;
+    s.blitze.forEach(function (bl) {
+      if (warnung) {
+        if (bl.warn <= 0) return;
+        const an = Math.floor(z.animZeit * (bl.warn < 0.4 ? 16 : 8)) % 2 === 0;
+        ctx.fillStyle = 'rgba(255, 240, 120, ' + (an ? 0.3 : 0.1) + ')';
+        ctx.fillRect(bl.x - G.breite / 2, oben, G.breite, unten - oben);
+        ctx.save();
+        ctx.translate(bl.x, oben + 16);
+        ctx.fillStyle = an ? '#ffe766' : 'rgba(255, 231, 102, 0.5)';
+        ctx.strokeStyle = 'rgba(60, 30, 80, 0.8)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(2, -9); ctx.lineTo(-5, 1); ctx.lineTo(0, 1); ctx.lineTo(-2, 9); ctx.lineTo(5, -1); ctx.lineTo(0, -1); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      if (bl.warn > 0) return;
+      ctx.fillStyle = 'rgba(255, 255, 220, 0.3)';
+      ctx.fillRect(bl.x - G.breite / 2, oben, G.breite, unten - oben);
+      ctx.beginPath();
+      ctx.moveTo(bl.x, oben);
+      for (let y = oben + 20, i = 0; y < unten; y += 20, i++) ctx.lineTo(bl.x + Math.sin(i * 7.3 + z.animZeit * 40) * 7, y);
+      ctx.lineTo(bl.x, unten);
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(255, 250, 180, 0.55)'; ctx.lineWidth = 8; ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+    });
+  }
+
+  /** Wie dunkel es gerade ist (0 = hell, 1 = ganz dunkel). Kurz vorher flackert das Licht. */
+  function dunkelStaerke(z) {
+    const s = z.sonder, D = E.ereignisse.dunkel;
+    if (!s || s.art !== 'dunkel') return 0;
+    if (s.phase === 'ankuendigung') {
+      const rest = E.ereignisse.ankuendigung - s.zeit;
+      return rest < 1 && Math.floor(z.animZeit * 9) % 3 === 0 ? 0.7 : 0;   // Flackern
+    }
+    if (s.phase === 'laeuft') return Math.min(1, s.zeit / D.einblenden);
+    return Math.max(0, 1 - s.zeit / D.einblenden);
+  }
+
+  /* Dunkelheit: Auf ein Zweitbild ("Maske") wird die Nacht gemalt und an jeder
+     Taschenlampe ein Lichtkegel (in Blickrichtung, auf der Leiter nach oben)
+     herausradiert. Dann kommt die Maske über das Spielbild. Wolken sieht man
+     so nur im Lichtkegel. Danach wird schwach darübergemalt, was man auch im
+     Dunkeln ahnt: Plattformen und Leitern, leuchtende Gegenstände, die Figuren. */
+  let maske = null;
+  function zeichneDunkel(ctx, z, zeit, staerke) {
+    const D = E.ereignisse.dunkel;
+    const bild = ctx.canvas;
+    if (!maske) maske = document.createElement('canvas');
+    if (maske.width !== bild.width || maske.height !== bild.height) { maske.width = bild.width; maske.height = bild.height; }
+    const m = maske.getContext('2d');
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.globalCompositeOperation = 'source-over';
+    m.clearRect(0, 0, maske.width, maske.height);
+    m.fillStyle = 'rgba(2, 2, 12, ' + staerke + ')';
+    m.fillRect(0, 0, maske.width, maske.height);
+
+    m.setTransform(ctx.getTransform());
+    m.globalCompositeOperation = 'destination-out';
+    z.spieler.forEach(function (sp) {
+      const x = sp.x, y = sp.y - 12;
+      // kleiner Lichtkreis um die Figur
+      const k = m.createRadialGradient(x, y, 0, x, y, D.eigenLicht);
+      k.addColorStop(0, 'rgba(0, 0, 0, 0.9)'); k.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      m.fillStyle = k;
+      m.beginPath(); m.arc(x, y, D.eigenLicht, 0, PI2); m.fill();
+      if (sp.blase || sp.geist) return;               // Blasen haben keine Taschenlampe
+      // Lichtkegel
+      const w = lampenWinkel(sp);
+      const g = m.createRadialGradient(x, y, 4, x, y, D.kegelLaenge);
+      g.addColorStop(0, 'rgba(0, 0, 0, 1)');
+      g.addColorStop(0.6, 'rgba(0, 0, 0, 0.85)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      m.fillStyle = g;
+      m.beginPath();
+      m.moveTo(x, y);
+      m.arc(x, y, D.kegelLaenge, w - D.kegelWinkel, w + D.kegelWinkel);
+      m.closePath();
+      m.fill();
+    });
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(maske, 0, 0);
+    ctx.restore();
+
+    // Was man auch im Dunkeln sieht
+    zeichneWelt(ctx, z, zeit, D.weltHell * staerke);
+    z.gegenstaende.forEach(function (g) {
+      const farbe = g.art === 'herz' ? '255, 120, 170' : g.art === 'stern' ? '255, 235, 130' : '255, 210, 230';
+      const schein = ctx.createRadialGradient(g.x, g.y, 1, g.x, g.y, 16);
+      schein.addColorStop(0, 'rgba(' + farbe + ', ' + (0.5 * D.leuchten) + ')');
+      schein.addColorStop(1, 'rgba(' + farbe + ', 0)');
+      ctx.fillStyle = schein;
+      ctx.beginPath(); ctx.arc(g.x, g.y, 16, 0, PI2); ctx.fill();
+      ctx.save(); ctx.globalAlpha = Math.max(D.leuchten, 1 - staerke); zeichneGegenstand(ctx, g, zeit); ctx.restore();
+    });
+    z.spieler.forEach(function (sp, nr) { zeichneFigur(ctx, z, sp, nr, zeit); });
+  }
+
+  /** Richtung der Taschenlampe: auf der Leiter nach oben, sonst in Blickrichtung (leicht nach unten). */
+  function lampenWinkel(sp) {
+    if (sp.zustand === 'leiter') return -Math.PI / 2;
+    return sp.blick < 0 ? Math.PI - 0.12 : 0.12;
+  }
 
   /* ================= Himmel ================= */
 

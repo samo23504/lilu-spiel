@@ -5,8 +5,8 @@ Zum Starten einfach `index.html` doppelt anklicken. Es läuft am PC und am Handy
 
 ## Spielmodi
 - **Neues Spiel** (Mittel oder Schwer): 5 Stufen, am Ende wartet Graf Gewitter.
-- **Endlos „Regenbogenhimmel“**: immer höher klettern, Wolken ausweichen, Herzen, Sterne und Eiswaffeln sammeln. Alle 100 m wechselt der Himmel.
-- **Zu zweit**: am selben Gerät oder online (Raum-Code), Geschichte oder Endlos.
+- **Endlos „Regenbogenhimmel“**: immer höher klettern, Wolken ausweichen, Herzen, Sterne und Eiswaffeln sammeln. Alle 100 m wechselt der Himmel. Mit der Höhe kommen Lücken, wackelnde und bewegliche Plattformen – und zufällige Ereignisse: „Graf Gewitter kommt!“ (Blitze) und ab 500 m „Das Licht geht aus!“ (Taschenlampe).
+- **Zu zweit**: am selben Gerät oder online (Raum-Code), Geschichte oder Endlos. Jeder hat eigene Herzen; ohne Herzen wird man zur Geister-Blase, bis der andere sie berührt.
 
 ## Accessoires
 | Accessoire | Freischalten durch |
@@ -22,4 +22,4 @@ Auswählen unter „Aussehen“, in der Farbwahl für zwei Spieler und in der On
 ## Für Entwickler
 - Alle Spielwerte stehen in `js/config.js` (z. B. `Spiel.CONFIG.endlos`, `Spiel.CONFIG.accessoires`).
 - Neues Accessoire: Eintrag in `js/config.js` + Zeichenfunktion in `js/accessoires.js` (`ZEICHNER`).
-- Test-Adressen: `?test=endlos`, `?test=endlos-koop`, `?test=endlos-500` (Test-Spiele speichern nichts).
+- Test-Adressen: `?test=endlos`, `?test=endlos-koop`, `?test=endlos-500`, `?test=endlos-500-gewitter`, `?test=endlos-600-dunkel`, `?test=koop-2` (Test-Spiele speichern nichts).

@@ -429,8 +429,46 @@ Spiel.CONFIG.endlos = {
   maxWolken: 18,
   ersteWolke: 1.5,           // Sekunden bis zur ersten Wolke
 
+  /* Zufällige Ereignisse – immer mit kurzer Ankündigung, nie zwei gleichzeitig,
+     mit der Höhe häufiger. Zum Testen: ?test=endlos-500-gewitter oder ?test=endlos-500-dunkel */
+  ereignisse: {
+    erstesNach: [70, 110],   // so viele Meter nach dem Start kommt das erste Ereignis
+    abstand: [               // so viele Meter liegen zwischen dem Ende eines Ereignisses und dem nächsten
+      { ab: 0,   meter: [150, 220] },
+      { ab: 300, meter: [110, 160] },
+      { ab: 600, meter: [80, 120] },
+      { ab: 900, meter: [60, 90] },
+    ],
+    ankuendigung: 2.5,       // Sekunden: so lange steht die Ankündigung da, bevor es losgeht
+    // "Graf Gewitter kommt!": schwebt oben am Bild hin und her und schickt Blitz-Linien nach unten
+    gewitter: {
+      dauer: 20,             // Sekunden
+      hoehe: 62,             // Unterkante von Graf Gewitter (Pixel vom oberen Bildrand)
+      tempo: 45,             // Schwebe-Tempo
+      blitzAbstand: [        // Sekunden zwischen zwei Blitzen
+        { ab: 0,   sek: [3.0, 4.2] },
+        { ab: 500, sek: [2.2, 3.2] },
+        { ab: 900, sek: [1.6, 2.4] },
+      ],
+      warnZeit: 1.2,         // so lange blinkt die Spalte vorher (Vorwarnung wie im Koop-Bosskampf)
+      blitzDauer: 0.3,       // so lange ist der Blitz gefährlich
+      breite: 22,            // Breite der gefährlichen Spalte
+    },
+    // "Das Licht geht aus!": dunkel, man sieht nur im Lichtkegel der Taschenlampe
+    dunkel: {
+      ab: 500,               // erst ab dieser Höhe (Meter)
+      laenge: [150, 200],    // so viele Meter lang bleibt es dunkel
+      einblenden: 1.0,       // Sekunden für das Dunkelwerden / Hellwerden
+      kegelLaenge: 150,      // so weit reicht der Lichtkegel
+      kegelWinkel: 0.5,      // halbe Öffnung des Kegels (Bogenmaß; 0.5 ≈ 29°)
+      eigenLicht: 24,        // kleiner Lichtkreis um die Figur selbst
+      weltHell: 0.22,        // Plattformen und Leitern schimmern so schwach durchs Dunkel (Wolken NICHT)
+      leuchten: 0.6,         // so hell leuchten Eiswaffeln, Herzen und Sterne
+    },
+  },
+
   // Herzen
-  herzen: 3,                 // Start (zu zweit: jeder seine eigenen; 0 Herzen = Geister-Blase, siehe koop.geist)
+  herzen: 3,                // Start (zu zweit: jeder seine eigenen; 0 Herzen = Geister-Blase, siehe koop.geist)
   maxHerzen: 5,              // mehr gehen nicht; ein Herz-Item gibt dann Bonuspunkte
   schutzNachTreffer: 2.0,    // Sekunden unverwundbar (blinken)
   herzAlle: [                // Herz-Items werden mit der Höhe seltener (Abstand in Metern)

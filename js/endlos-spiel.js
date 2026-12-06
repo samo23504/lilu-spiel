@@ -16,6 +16,7 @@
   let z = null;               // der Zustand (siehe endlos-logik.js)
   let anzahl = 1;             // 1 = allein, 2 = zu zweit
   let startMeter = 0;         // nur zum Testen ("?test=endlos-500")
+  let testEreignis = null;    // nur zum Testen ("?test=endlos-500-gewitter")
 
   const endlos = Spiel.endlos = {
     modus: 'endlos',
@@ -45,21 +46,23 @@
     modusDaten: function () { return E; },
     istLetzteStufe: function () { return false; },
 
-    /** Neues Endlos-Spiel. zahl = 1 (allein) oder 2 (zu zweit), test = nichts speichern. */
-    beginne: function (zahl, test, meter) {
+    /** Neues Endlos-Spiel. zahl = 1 (allein) oder 2 (zu zweit), test = nichts speichern.
+        Nur zum Testen: meter = Starthöhe, ereignis = 'gewitter' / 'dunkel' kommt sofort. */
+    beginne: function (zahl, test, meter, ereignis) {
       anzahl = zahl === 2 ? 2 : 1;
       startMeter = meter || 0;
+      testEreignis = ereignis || null;
       Spiel.setzeAktivesSpiel(endlos);
       this.aktiv = true;
       this.geschummelt = !!test || startMeter > 0;
       this.rekordVorher = Spiel.speicher.endlosRekord(this.art);
       const farben = anzahl === 2 ? Spiel.speicher.koopFarben() : [Spiel.speicher.farbe()];
       const acc = anzahl === 2 ? Spiel.accessoires.koopWahl() : [Spiel.speicher.accessoire()];
-      z = Spiel.Endlos.neu(anzahl, farben, startMeter, acc);
+      z = Spiel.Endlos.neu(anzahl, farben, startMeter, acc, testEreignis);
       verarbeiteEreignisse();
     },
 
-    neuesSpiel: function () { this.beginne(anzahl, this.geschummelt, startMeter); },
+    neuesSpiel: function () { this.beginne(anzahl, this.geschummelt, startMeter, testEreignis); },
     starteStufe: function () { this.neuesSpiel(); },
     stufeNeuStarten: function () { this.neuesSpiel(); },
 
@@ -212,6 +215,13 @@
         case 'blase': s.blase(); break;
         case 'gerettet': s.uebergabe(); break;
         case 'geist': s.blase(); break;
+        case 'gewitterKommt': s.bossWuetend(); break;
+        case 'lichtGehtAus': s.grummeln(); break;
+        case 'lichtAus': s.hebelZurueck(); break;
+        case 'lichtAn': s.zielFrei(); break;
+        case 'gewitterWeg': s.bossZerplatzt(); break;
+        case 'blitzWarnung': s.blitzWarnung(); break;
+        case 'blitz': s.blitz(); break;
         case 'wackeln': s.hebelTick(); break;
         case 'abgebrochen': s.hebelZurueck(); break;
         case 'bruecke': s.hebelEingerastet(); break;

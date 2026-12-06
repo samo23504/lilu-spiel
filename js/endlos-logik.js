@@ -52,7 +52,8 @@
        farben     Farb-IDs der Figuren (z. B. ['rosa', 'blau'])
        startMeter nur zum Testen: so tut das Spiel, als wäre man schon so hoch
      ========================================================= */
-  function neu(anzahl, farben, startMeter, accessoires) {
+  // testEreignis (nur zum Testen): 'gewitter' oder 'dunkel' -> kommt sofort
+  function neu(anzahl, farben, startMeter, accessoires, testEreignis) {
     const start = Math.max(0, Math.floor(startMeter || 0));
     const z = {
       anzahl: anzahl === 2 ? 2 : 1,
@@ -71,7 +72,10 @@
         seite: Math.random() < 0.5 ? -1 : 1,    // an welchem Rand die nächste Plattform hängt
         naechstesHerz: start + nachHoehe(E.herzAlle, start).meter,
         naechsteBruecke: Math.max(start, E.koop.bruecke.ab) + (start > 0 ? zufall(E.koop.bruecke.alle) * 0.3 : 0),
+        naechstesEreignis: testEreignis ? start : start + zufall(E.ereignisse.erstesNach),
+        testEreignis: testEreignis || null,
       },
+      sonder: null,                  // laufendes Ereignis (Gewitter / Dunkel), siehe aktualisiereSonder
       spieler: [],
       farben: (farben || []).slice(0, 2),
       accessoires: [0, 1].map(function (i) { return (accessoires && accessoires[i]) || null; }),
@@ -395,6 +399,8 @@
     bewegeKamera(z, dt);
     erzeugePlattformen(z);
     bewegeWolken(z, dt);
+    aktualisiereSonder(z, dt);
+    if (z.zustand !== 'spielen') return;
     aktualisiereGegenstaende(z, dt);
     pruefeSprungPunkte(z);
     pruefeTreffer(z);
@@ -568,15 +574,115 @@
         if (sp.schutz > 0) continue;
         w.zustand = 'weg';
         z.effekte.push({ x: w.x, y: w.y, t: 0 });
-        z.leben[sp.nr] = Math.max(0, z.leben[sp.nr] - 1);
-        sp.schutz = E.schutzNachTreffer;
-        zeigeText(z, 'Autsch!', sp.x, sp.y - 30);
-        melde(z, 'treffer', sp.nr);
-        if (z.leben[sp.nr] <= 0) keineHerzenMehr(z, sp);
+        verletze(z, sp);
         break;
       }
     });
     z.wolken = z.wolken.filter(function (w) { return w.zustand !== 'weg'; });
+  }
+
+  /** Figur sp wurde getroffen (Wolke oder Blitz): 1 Herz weg, kurz unverwundbar. */
+  function verletze(z, sp) {
+    z.leben[sp.nr] = Math.max(0, z.leben[sp.nr] - 1);
+    sp.schutz = E.schutzNachTreffer;
+    zeigeText(z, 'Autsch!', sp.x, sp.y - 30);
+    melde(z, 'treffer', sp.nr);
+    if (z.leben[sp.nr] <= 0) keineHerzenMehr(z, sp);
+  }
+
+  /* =========================================================
+     Zufällige Ereignisse (CONFIG.endlos.ereignisse)
+     z.sonder = { art: 'gewitter' | 'dunkel', phase, zeit, ... }
+       phase 'ankuendigung' -> Text "Graf Gewitter kommt!" / "Das Licht geht aus!"
+             'laeuft'       -> das Ereignis läuft
+             'ende'         -> kurzer Abgang (Graf schwebt weg / es wird wieder hell)
+     Immer nur eins zur Zeit; das nächste kommt erst einige Meter
+     nach dem Ende des vorigen (mit der Höhe immer früher).
+     ========================================================= */
+  const ABGANG = 1.2;   // Sekunden für den Abgang
+
+  function aktualisiereSonder(z, dt) {
+    const S = E.ereignisse;
+    let s = z.sonder;
+    if (!s) {
+      if (z.hoehe >= z.gen.naechstesEreignis) starteSonder(z);
+      return;
+    }
+    s.zeit += dt;
+    if (s.phase === 'ankuendigung') {
+      if (s.zeit < S.ankuendigung) return;
+      s.phase = 'laeuft'; s.zeit = 0;
+      if (s.art === 'dunkel') { s.bisMeter = z.hoehe + Math.round(zufall(S.dunkel.laenge)); melde(z, 'lichtAus'); }
+      return;
+    }
+    if (s.phase === 'laeuft') {
+      if (s.art === 'gewitter') {
+        gewitterSchritt(z, s, dt);
+        if (s.zeit >= S.gewitter.dauer) { s.phase = 'ende'; s.zeit = 0; s.blitze = []; melde(z, 'gewitterWeg'); }
+      } else if (z.hoehe >= s.bisMeter) { s.phase = 'ende'; s.zeit = 0; melde(z, 'lichtAn'); }
+      return;
+    }
+    // Abgang
+    if (s.art === 'gewitter') s.graf.yFenster -= 90 * dt;
+    const dauer = s.art === 'dunkel' ? S.dunkel.einblenden : ABGANG;
+    if (s.zeit >= dauer) {
+      z.sonder = null;
+      z.gen.naechstesEreignis = z.hoehe + zufall(nachHoehe(S.abstand, z.hoehe).meter);
+    }
+  }
+
+  function starteSonder(z) {
+    const S = E.ereignisse;
+    let arten = ['gewitter'];
+    if (z.hoehe >= S.dunkel.ab) arten.push('dunkel');
+    if (z.gen.testEreignis) { arten = [z.gen.testEreignis]; z.gen.testEreignis = null; }
+    const art = arten[Math.floor(Math.random() * arten.length)];
+    z.sonder = {
+      art: art, phase: 'ankuendigung', zeit: 0,
+      text: art === 'gewitter' ? 'Graf Gewitter kommt!' : 'Das Licht geht aus!',
+    };
+    if (art === 'gewitter') {
+      const G = S.gewitter;
+      z.sonder.graf = { x: C.breite / 2, yFenster: -40, richtung: Math.random() < 0.5 ? -1 : 1, zeit: 0, wurfX: C.breite / 2 + 1,
+                        ausholen: 0, blitzUhr: G.warnZeit };
+      z.sonder.blitze = [];             // {x, warn, aktiv}
+    }
+    melde(z, art === 'gewitter' ? 'gewitterKommt' : 'lichtGehtAus');
+  }
+
+  /** Graf Gewitter: schwebt oben im Bild hin und her, schickt Blitze auf eine Figur (mit Vorwarnung). */
+  function gewitterSchritt(z, s, dt) {
+    const G = E.ereignisse.gewitter, g = s.graf;
+    g.zeit += dt;
+    g.yFenster += (G.hoehe - g.yFenster) * Math.min(1, dt * 2);   // schwebt von oben herein
+    g.x += g.richtung * G.tempo * dt;
+    if (g.x < 50) { g.x = 50; g.richtung = 1; }
+    if (g.x > C.breite - 50) { g.x = C.breite - 50; g.richtung = -1; }
+    const liste = aktive(z);
+    g.ausholen = Math.max(0, g.ausholen - dt);
+    g.blitzUhr -= dt;
+    if (g.blitzUhr <= 0 && liste.length) {
+      g.blitzUhr = zufall(nachHoehe(G.blitzAbstand, z.hoehe).sek);
+      const ziel = liste[Math.floor(Math.random() * liste.length)];
+      const x = Spiel.begrenze(ziel.x, G.breite / 2, C.breite - G.breite / 2);
+      s.blitze.push({ x: x, warn: G.warnZeit, aktiv: 0 });
+      g.wurfX = x === g.x ? x + 1 : x;
+      g.ausholen = 0.5;
+      melde(z, 'blitzWarnung');
+    }
+    s.blitze.forEach(function (bl) {
+      if (bl.warn > 0) {
+        bl.warn -= dt;
+        if (bl.warn <= 0) { bl.aktiv = G.blitzDauer; melde(z, 'blitz'); }
+        return;
+      }
+      bl.aktiv -= dt;
+      aktive(z).forEach(function (sp) {
+        if (sp.schutz > 0 || sp.sternZeit > 0 || Math.abs(sp.x - bl.x) >= G.breite / 2) return;
+        if (z.zustand === 'spielen') verletze(z, sp);
+      });
+    });
+    s.blitze = s.blitze.filter(function (bl) { return bl.warn > 0 || bl.aktiv > 0; });
   }
 
   /* ---------- Höhe, Punkte, alle 100 m eine Einblendung ---------- */
@@ -746,6 +852,7 @@
     neu: neu,
     schritt: schritt,
     meterVon: meterVon,
+    ABGANG: ABGANG,
     nachHoehe: nachHoehe,
     aktive: aktive,
     BODEN_Y: BODEN_Y,

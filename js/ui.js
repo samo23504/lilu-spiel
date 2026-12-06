@@ -52,7 +52,7 @@
   const TEST = /[?&]test\b/.test(location.search);
   const TEST_DIREKT = /[?&]test=(mittel|schwer|koop)-(\d+)/.exec(location.search);
   // "?test=endlos", "?test=endlos-koop", "?test=endlos-500" (startet bei 500 m), "?test=endlos-koop-500"
-  const TEST_ENDLOS = /[?&]test=endlos(-koop)?(?:-(\d+))?/.exec(location.search);
+  const TEST_ENDLOS = /[?&]test=endlos(-koop)?(?:-(\d+))?(?:-(gewitter|dunkel))?/.exec(location.search);
 
   const game = function () { return Spiel.spiel; };   // das aktive Spiel (Einzel oder Koop)
   // Am Handy beim Losspielen in den Vollbildmodus wechseln (siehe touch.js)
@@ -1125,7 +1125,7 @@
     testDirekt: function () {
       if (TEST_DIREKT) testStarte(TEST_DIREKT[1], Number(TEST_DIREKT[2]) - 1);
       else if (TEST_ENDLOS) {
-        Spiel.endlos.beginne(TEST_ENDLOS[1] ? 2 : 1, true, Number(TEST_ENDLOS[2] || 0));
+        Spiel.endlos.beginne(TEST_ENDLOS[1] ? 2 : 1, true, Number(TEST_ENDLOS[2] || 0), TEST_ENDLOS[3]);
         schliessen();
       }
     },
