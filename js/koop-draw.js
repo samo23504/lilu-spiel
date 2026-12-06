@@ -45,6 +45,12 @@
     // Getragene Gegenstände vor den Figuren (in der Hand)
     z.gegenstaende.forEach(function (g) { if (g.halter >= 0) zeichneGegenstand(ctx, g, z.animZeit); });
 
+    // Stufe 2: Dunkelheit mit Lichtkreisen, darüber leuchtende Augen
+    if (z.dunkel) {
+      zeichneDunkelheit(ctx, z, level);
+      zeichneLeuchtendes(ctx, z);
+    }
+
     // In den ersten Sekunden: Namen über den Figuren, damit jeder sich findet
     if (!z.einblendung && z.zeit < 4) {
       const alpha = Math.min(1, (4 - z.zeit) * 1.5);
@@ -58,6 +64,110 @@
     M.trefferzonen(ctx, { spielerListe: z.spieler, boss: z.boss, stern: null, wolken: z.wolken });
     if (z.einblendung) zeichneEinblendung(ctx, z.einblendung);
   };
+
+  /* ---------- Stufe 2: Dunkelheit ----------
+     Auf ein unsichtbares Zweitbild ("Maske") wird die Nacht gemalt.
+     An jeder Lichtquelle wird ein weicher Kreis herausradiert
+     (destination-out). Dann kommt die Maske über das Spielbild:
+     wo radiert wurde, sieht man das Spiel, sonst nur Nacht. */
+  let maske = null;
+
+  function zeichneDunkelheit(ctx, z, level) {
+    const D = K.dunkel;
+    const bild = ctx.canvas;
+    if (!maske) maske = document.createElement('canvas');
+    if (maske.width !== bild.width || maske.height !== bild.height) { maske.width = bild.width; maske.height = bild.height; }
+    const m = maske.getContext('2d');
+
+    // 1) Überall Nacht (schwaches Mondlicht = nicht ganz schwarz)
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.globalCompositeOperation = 'source-over';
+    m.clearRect(0, 0, maske.width, maske.height);
+    m.fillStyle = 'rgba(' + D.farbe + ', ' + D.dunkelheit + ')';
+    m.fillRect(0, 0, maske.width, maske.height);
+
+    // 2) Lichtkreise herausradieren – in Spielfeld-Koordinaten wie das Spielbild
+    m.setTransform(ctx.getTransform());
+    m.globalCompositeOperation = 'destination-out';
+    const licht = function (x, y, r, staerke) {
+      const g = m.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(0, 0, 0, ' + staerke + ')');
+      g.addColorStop(0.5, 'rgba(0, 0, 0, ' + staerke * 0.85 + ')');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      m.fillStyle = g;
+      m.beginPath(); m.arc(x, y, r, 0, PI2); m.fill();
+    };
+    const t = z.animZeit;
+    const flackern = 1 + (Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3) * 0.4) * D.flackern;
+    // Großer Kreis an jeder Laterne (getragen, liegend oder fallend)
+    z.gegenstaende.forEach(function (g) {
+      if (g.art === 'laterne') licht(g.x, g.y - 7, D.laterneRadius * flackern, 1);
+    });
+    // Kleiner eigener Schein um jede Figur
+    z.spieler.forEach(function (sp) { licht(sp.x, sp.y - 10, D.eigenerSchein, 0.85); });
+    // Offenes Sternenlicht leuchtet selbst
+    if (z.zielFrei) {
+      const ziel = level.ziel;
+      licht(ziel.x, Spiel.traegerY(level.traeger[ziel.traeger], ziel.x) - 14, D.zielSchein, 1);
+    }
+
+    // 3) Maske über das Spielbild legen
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(maske, 0, 0);
+    ctx.restore();
+
+    // 4) Warmer Schimmer im Laternenlicht
+    z.gegenstaende.forEach(function (g) {
+      if (g.art !== 'laterne') return;
+      const r = D.laterneRadius * flackern;
+      const w = ctx.createRadialGradient(g.x, g.y - 7, 0, g.x, g.y - 7, r);
+      w.addColorStop(0, 'rgba(255, 190, 90, 0.16)');
+      w.addColorStop(1, 'rgba(255, 190, 90, 0)');
+      ctx.fillStyle = w;
+      ctx.beginPath(); ctx.arc(g.x, g.y - 7, r, 0, PI2); ctx.fill();
+    });
+  }
+
+  /* Was man auch im Dunkeln sieht: die leuchtenden Augen der Wolken
+     und von Graf Gewitter – und ein schwaches Funkeln der Eiswaffel. */
+  function zeichneLeuchtendes(ctx, z) {
+    const t = z.animZeit;
+    const auge = function (x, y, farbe, r) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3.2);
+      g.addColorStop(0, 'rgba(' + farbe + ', 0.55)');
+      g.addColorStop(1, 'rgba(' + farbe + ', 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r * 3.2, 0, PI2); ctx.fill();
+      ctx.fillStyle = 'rgb(' + farbe + ')';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, PI2); ctx.fill();
+    };
+    // Wolken: zwei gelbe Augen (blinzeln ab und zu)
+    z.wolken.forEach(function (w) {
+      if ((t + w.id * 0.37) % 3.1 < 0.12) return;
+      const s = w.richtung || 1;
+      auge(w.x - 2.6 + s * 1.6, w.y - 0.4, '255, 232, 120', 1.1);
+      auge(w.x + 2.6 + s * 1.6, w.y - 0.4, '255, 232, 120', 1.1);
+    });
+    // Graf Gewitter: größere, rötliche Augen
+    const b = z.boss;
+    const blick = Math.sign(b.wurfX - b.x) || 1;
+    const schweben = b.ausholen > 0 ? 0 : Math.sin(b.zeit * 2) * 1.5;
+    const farbe = b.ausholen > 0 ? '255, 110, 90' : '255, 200, 150';
+    auge(b.x + blick * -4, b.y - 18.2 + schweben, farbe, 1.7);
+    auge(b.x + blick * 7, b.y - 18.2 + schweben, farbe, 1.7);
+    // Eiswaffel: ganz schwaches Funkeln
+    const e = z.eis;
+    if (e && K.dunkel.eisFunkeln > 0) {
+      ctx.save();
+      ctx.globalAlpha = K.dunkel.eisFunkeln * (0.4 + 0.6 * Math.abs(Math.sin(t * 2.2)));
+      ctx.translate(e.x, e.y - 4);
+      ctx.rotate(t);
+      ctx.fillStyle = '#ffd1e3';
+      Spiel.mal.sternPfad(ctx, 5, 1.3, 4); ctx.fill();
+      ctx.restore();
+    }
+  }
 
   /* ---------- Stufe 1: Hebel ----------
      Sockel auf der Plattform, Stange nach links (aus) oder rechts (umgelegt).
@@ -190,16 +300,17 @@
     const alpha = Math.min(1, e.alter * 4, e.rest * 3);
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
-    ctx.fillStyle = 'rgba(25, 14, 52, 0.78)';
-    ctx.fillRect(k.x0, mitte - 58, k.x1 - k.x0, 116);
-    ctx.lineWidth = 4;
-    M.text(ctx, e.titel, C.breite / 2, mitte - 24, 'bold 20px sans-serif', 1);
-    ctx.lineWidth = 3;
+    // Höhe des Kastens wächst mit der Zahl der Textzeilen
     const zeilen = umbrechen(ctx, e.text, 'bold 11px sans-serif', 300);
+    const hoehe = 72 + zeilen.length * 15;
+    const oben = mitte - hoehe / 2;
+    ctx.fillStyle = 'rgba(25, 14, 52, 0.78)';
+    ctx.fillRect(k.x0, oben, k.x1 - k.x0, hoehe);
+    M.text(ctx, e.titel, C.breite / 2, oben + 30, 'bold 20px sans-serif', 1);
     zeilen.forEach(function (zeile, i) {
-      M.text(ctx, zeile, C.breite / 2, mitte + 2 + i * 15, 'bold 11px sans-serif', 1);
+      M.text(ctx, zeile, C.breite / 2, oben + 54 + i * 15, 'bold 11px sans-serif', 1);
     });
-    M.text(ctx, 'Springen = weiter', C.breite / 2, mitte + 48, '9px sans-serif', 0.7);
+    M.text(ctx, 'Springen = weiter', C.breite / 2, oben + hoehe - 10, '9px sans-serif', 0.7);
     ctx.restore();
   }
 

@@ -73,6 +73,7 @@
       animZeit: 0,                 // läuft immer (Blinken, Wackeln)
       einblendung: { titel: stufe.name + ': ' + stufe.titel, text: stufe.text, rest: K.einblendDauer, alter: 0 },
       ziel: stufe.ziel,            // was das Sternenlicht öffnet: 'hebel' oder 'eis'
+      dunkel: !!stufe.dunkel,      // Stufe 2: dunkel, Licht nur von Laterne und Figuren (nur fürs Zeichnen)
       hebel: [],                   // Stufe 1: {x, y, traeger, umgelegt}
       hebelUhr: 0,                 // > 0: so viele Sekunden bleiben für den zweiten Hebel
       hebelFertig: false,          // beide eingerastet

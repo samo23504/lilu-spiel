@@ -216,6 +216,17 @@ Spiel.CONFIG.koop = {
     bonusProSekunde: 15,     // ... wird pro Sekunde seit Stufenbeginn kleiner
   },
 
+  // Stufe 2 "Die Laterne": dunkles Level (nur Darstellung, die Spielregeln bleiben gleich)
+  dunkel: {
+    dunkelheit: 0.9,         // so dunkel ist es ohne Licht (0 = hell, 1 = schwarz) – der Rest ist schwaches Mondlicht
+    farbe: '10, 8, 30',      // Farbe der Nacht (Rot, Grün, Blau)
+    laterneRadius: 105,      // großer Lichtkreis der Laterne (getragen oder liegend)
+    eigenerSchein: 26,       // kleiner Schein um jede Figur
+    zielSchein: 55,          // offenes Sternenlicht leuchtet selbst
+    flackern: 0.04,          // die Laterne flackert ein wenig (Anteil vom Radius)
+    eisFunkeln: 0.3,         // Eiswaffel funkelt ganz schwach durchs Dunkel (0 = gar nicht)
+  },
+
   /* Die 4 Koop-Stufen. In jeder reicht es, wenn EINER von beiden das
      offene Sternenlicht erreicht.
        titel/text     Einblendtext am Stufenanfang
@@ -225,7 +236,8 @@ Spiel.CONFIG.koop = {
        hebel          Positionen der Hebel: [{x, traeger}]
        gegenstaende   liegen am Anfang auf dem Feld: [{art, x, traeger}]
        Rest wie bei den Einzelspieler-Stufen (siehe oben).
-     Die Teamaufgaben von Stufe 2–4 (Laterne im Dunkeln, Zaubertopf,
+       dunkel         true = dunkles Level, Licht nur von Laterne und Figuren (siehe dunkel)
+     Die Teamaufgaben von Stufe 3–4 (Zaubertopf,
      Bosskampf) kommen in den nächsten Schritten; bis dahin: Eis sammeln. */
   stufen: [
     { name: 'Stufe 1', titel: 'Die zwei Hebel', ziel: 'hebel',
@@ -233,9 +245,10 @@ Spiel.CONFIG.koop = {
       hebel: [{ x: 45, traeger: 4 }, { x: 330, traeger: 0 }],
       layout: 'H', wolkenTempo: 55, ersterWurf: 2.5, wurfAbstand: [1.8, 2.8], doppelWurf: 0, maxWolken: 7, leiterChance: 0.25, sturmAnteil: 0,
       gegenstaende: [] },
-    { name: 'Stufe 2', titel: 'Die Laterne', ziel: 'eis', text: 'Vorschau: Mit E (Lilu) / K (Blubb) hebt ihr die Laterne auf, legt sie ab oder gebt sie weiter.',
-      layout: 'B', wolkenTempo: 62, ersterWurf: 2.5, wurfAbstand: [1.6, 2.5], doppelWurf: 0.1, maxWolken: 8, leiterChance: 0.35, sturmAnteil: 0,
-      gegenstaende: [{ art: 'laterne', x: 110, traeger: 0 }] },
+    { name: 'Stufe 2', titel: 'Die Laterne', ziel: 'eis', dunkel: true,
+      text: 'Stockdunkel! Wer die Laterne trägt, leuchtet den Weg – mit der Aktionstaste aufheben, ablegen oder weitergeben. Sammelt 3 Eiswaffeln, dann zum Sternenlicht!',
+      layout: 'B', wolkenTempo: 58, ersterWurf: 3, wurfAbstand: [1.8, 2.8], doppelWurf: 0.1, maxWolken: 8, leiterChance: 0.35, sturmAnteil: 0,
+      gegenstaende: [{ art: 'laterne', x: 95, traeger: 0 }] },
     { name: 'Stufe 3', titel: 'Der Zaubertopf', ziel: 'eis', text: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
       layout: 'B', wolkenTempo: 70, ersterWurf: 2.5, wurfAbstand: [1.4, 2.2], doppelWurf: 0.2, maxWolken: 9, leiterChance: 0.45, sturmAnteil: 0.1,
       gegenstaende: [] },
