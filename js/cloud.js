@@ -5,6 +5,7 @@
      'rollen' rollt einen Träger bergab
      'fallen' fällt vom Trägerende eine Etage tiefer
      'leiter' gleitet eine Leiter hinunter (w.leiter = Nummer der Leiter)
+     'bogen'  wurde im hohen Bogen geworfen (Koop: auf den Zaubertopf)
      'weg'    ist verschwunden und wird gelöscht
    ========================================================= */
 
@@ -42,7 +43,32 @@
     if (w.zustand === 'rollen') rolle(w, dt, level);
     else if (w.zustand === 'fallen') falle(w, dt, level);
     else if (w.zustand === 'leiter') gleite(w, dt, level);
+    else if (w.zustand === 'bogen') fliege(w, dt, level);
   };
+
+  /** Wolke im hohen Bogen auf ein Ziel werfen (Koop Stufe 3: auf den Topf).
+      Sie fliegt durch alle Plattformen und landet erst auf "zielTraeger". */
+  F.wolkeImBogen = function (w, zielX, zielY, zielTraeger, flugZeit, schwerkraft) {
+    w.zustand = 'bogen';
+    w.zielTraeger = zielTraeger;
+    w.bogenSchwerkraft = schwerkraft;
+    w.vx = (zielX - w.x) / flugZeit;
+    w.vy = (zielY - w.y) / flugZeit - 0.5 * schwerkraft * flugZeit;
+  };
+
+  function fliege(w, dt, level) {
+    w.vy += w.bogenSchwerkraft * dt;
+    w.x += w.vx * dt;
+    w.drehung += w.vx * dt / w.r;
+    const altY = w.y;
+    w.y += w.vy * dt;
+    const t = level.traeger[w.zielTraeger];
+    if (w.vy > 0 && Spiel.aufTraeger(t, w.x)) {
+      const ty = Spiel.traegerY(t, w.x);
+      if (altY + w.r <= ty + 0.5 && w.y + w.r >= ty) lande(w, level, w.zielTraeger);
+    }
+    if (w.y > C.hoehe + 40 || w.x < -40 || w.x > C.breite + 40) w.zustand = 'weg';
+  }
 
   function rolle(w, dt, level) {
     const t = level.traeger[w.traeger];

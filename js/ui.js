@@ -137,7 +137,7 @@
       '<p class="intro-zeile" style="--v:1">Löst die Aufgaben gemeinsam und holt das Sternenlicht zurück – es reicht, wenn <b>einer</b> von euch hinkommt.</p>' +
       '<p class="intro-zeile klein" style="--v:2">Ihr habt ' + C.koop.leben + ' gemeinsame Leben. Wer getroffen wird, fängt unten neu an – der andere spielt weiter.</p>' +
       '<div class="intro-steuerung intro-zeile" style="--v:3">' + spalte(L) + spalte(B) + '</div>' +
-      '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen oder dem anderen geben ·<b>Esc</b> Pause' +
+      '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen, weitergeben, rühren (halten) oder Blasen schießen · <b>Esc</b> Pause' +
         '<span class="nur-touch-text"><br>Lilu geht auch per Touch: Joystick links, ⇧ springen, ✋ Aktion</span></p>' +
       knopf('introWeiter', 'Los geht\'s!') +
       '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +

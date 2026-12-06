@@ -74,6 +74,13 @@
         const um = z.hebel.filter(function (h) { return h.umgelegt; }).length;
         return { name: 'Hebel', wert: um + '/' + z.hebel.length, komplett: z.hebelFertig };
       }
+      if (z.ziel === 'topf') {
+        const t = z.topf, T = K.topf;
+        if (t.fertig) return { name: 'Suppe', wert: 'fertig', komplett: true };
+        if (t.nudeln < T.nudeln) return { name: 'Nudeln', wert: t.nudeln + '/' + T.nudeln, komplett: false };
+        if (!t.stab) return { name: 'Rührstab', wert: 'holen', komplett: false };
+        return { name: 'Suppe', wert: Math.floor(t.fortschritt * 100) + ' %', komplett: false };
+      }
       return { name: 'Eis', wert: z.eisZahl + '/' + C.eis.anzahl, komplett: z.zielFrei };
     },
 
@@ -123,6 +130,13 @@
         case 'hebelTick': s.hebelTick(); break;
         case 'hebelZurueck': s.hebelZurueck(); break;
         case 'hebelEingerastet': s.hebelEingerastet(); break;
+        case 'platsch': s.platsch(); break;
+        case 'stabEingesetzt': s.ablegen(); break;
+        case 'ruehrenStart': case 'ruehren': s.blubbern(); break;
+        case 'blase': s.blase(); break;
+        case 'blasePlatzt': s.blasePlatzt(); break;
+        case 'ruehrerGetroffen': s.ruehrerGetroffen(); break;
+        case 'suppeFertig': s.suppeFertig(); break;
       }
     });
   }

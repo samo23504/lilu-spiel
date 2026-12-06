@@ -341,6 +341,39 @@
       geraeusch(0, 0.1, 'lowpass', 600, 0.3);
     },
 
+    // Koop Stufe 3: Nudel in den Topf – "Platsch"
+    platsch: function () {
+      geraeusch(0, 0.18, 'lowpass', 900, 0.3);
+      ton(400, 0, 0.12, 'sine', 0.12, null, 180);
+    },
+
+    // Rühren: tiefes Blubbern (zufällige Tonhöhe, klingt lebendiger)
+    blubbern: function () {
+      const f = 140 + Math.random() * 80;
+      ton(f, 0, 0.09, 'sine', 0.16, null, f * 1.8);
+      ton(f * 1.3, 0.1, 0.07, 'sine', 0.1, null, f * 2.2);
+    },
+
+    // Seifenblase geschossen – kleines "Plopp" nach oben
+    blase: function () { ton(700, 0, 0.07, 'sine', 0.1, null, 1300); },
+
+    // Blase lässt Wolke zerplatzen – helles "Pling" mit Puff
+    blasePlatzt: function () {
+      ton(1500, 0, 0.08, 'triangle', 0.1, null, 2200);
+      geraeusch(0, 0.12, 'bandpass', 2400, 0.18);
+    },
+
+    // Rührender getroffen – "Bonk" und Fortschritt fällt zurück
+    ruehrerGetroffen: function () {
+      ton(320, 0, 0.25, 'square', 0.08, null, 120);
+      geraeusch(0, 0.15, 'lowpass', 700, 0.25);
+    },
+
+    // Sternensuppe fertig – magisches Glitzern nach oben
+    suppeFertig: function () {
+      ['C5', 'E5', 'G5', 'C6', 'E6', 'G6'].forEach(function (n, i) { ton(hz(n), i * 0.06, 0.2, 'triangle', 0.1); });
+    },
+
     // Die Musik-Einstellungen haben sich geändert -> sofort übernehmen
     einstellungen: function () { if (laeuft()) planeMusik(); },
   };

@@ -50,6 +50,9 @@
     sp.nr = nr;
     sp.traegt = -1;        // id des getragenen Gegenstands (-1 = Hände frei)
     sp.getroffen = 0;      // > 0: Treffer-Animation läuft (Figur ist kurz aus dem Spiel)
+    sp.benommen = 0;       // > 0: Stufe 3 – beim Rühren getroffen, kann sich kurz nicht rühren
+    sp.blaster = false;    // Stufe 3 – hat gerade den Seifenblasen-Blaster
+    sp.blasterPause = 0;   // Zeit bis zum nächsten Schuss
     return sp;
   }
 
@@ -77,6 +80,8 @@
       hebel: [],                   // Stufe 1: {x, y, traeger, umgelegt}
       hebelUhr: 0,                 // > 0: so viele Sekunden bleiben für den zweiten Hebel
       hebelFertig: false,          // beide eingerastet
+      topf: null,                  // Stufe 3: {x, y, traeger, nudeln, stab, fortschritt, ruehrer, begonnen, fertig, blubbern}
+      blasen: [],                  // Stufe 3: Seifenblasen {x, y, vx, vy, alter}
       spieler: [],
       wolken: [],
       naechsteId: 1,               // eindeutige Nummern für Wolken und Gegenstände
@@ -103,6 +108,11 @@
     (stufe.hebel || []).forEach(function (h) {
       z.hebel.push({ x: h.x, y: Spiel.traegerY(level.traeger[h.traeger], h.x), traeger: h.traeger, umgelegt: false });
     });
+    if (stufe.topf) {
+      const t = stufe.topf;
+      z.topf = { x: t.x, y: Spiel.traegerY(level.traeger[t.traeger], t.x), traeger: t.traeger,
+                 nudeln: 0, stab: false, fortschritt: 0, ruehrer: -1, begonnen: false, fertig: false, blubbern: 0 };
+    }
     z.eis = z.ziel === 'eis' ? neueEiswaffel(z, level) : null;
     return z;
   };
@@ -149,14 +159,38 @@
         if (sp.getroffen <= 0) neustartNachTreffer(z, level, nr);
         return;
       }
+      sp.blasterPause = Math.max(0, sp.blasterPause - dt);
+      // Benommen oder am Rühren: steht still (nur die Schutzzeit läuft weiter)
+      if (sp.benommen > 0 || (z.topf && z.topf.ruehrer === nr)) {
+        sp.schutz = Math.max(0, sp.schutz - dt);
+        sp.vx = 0;
+        if (sp.benommen > 0) sp.benommen = Math.max(0, sp.benommen - dt);
+        else ruehre(z, level, sp, ein, dt);
+        return;
+      }
       if (ein.springen) F.sprungWunsch(sp);
       if (F.spielerSchritt(sp, ein, level, dt)) melde(z, 'sprung', nr);
-      if (ein.aktion) aktion(z, level, sp);
+      if (ein.aktion) aktion(z, level, sp, ein);
     });
 
     // Graf Gewitter und seine Wolken
     const neu = F.bossSchritt(z.boss, stufe, level, dt, z.wolken.length, z.naechsteId);
-    if (neu) { z.wolken.push(neu); z.naechsteId += 1; }
+    if (neu) {
+      z.wolken.push(neu); z.naechsteId += 1;
+      // Stufe 3: Während gerührt wird, zielt er im hohen Bogen auf den Topf
+      const topf = z.topf;
+      if (topf && topf.begonnen && !topf.fertig) {
+        const T = K.topf;
+        const ruehrer = topf.ruehrer >= 0 ? z.spieler[topf.ruehrer] : null;
+        F.wolkeImBogen(neu, ruehrer ? ruehrer.x : topf.x, topf.y - neu.r - 2, topf.traeger, T.bogenZeit, T.bogenSchwerkraft);
+        z.boss.timer = Spiel.zufall(T.wurfAbstand[0], T.wurfAbstand[1]);
+        z.boss.doppelFolgt = false;
+      }
+    }
+    aktualisiereBlasen(z, dt);
+    if (z.topf) z.spieler.forEach(function (sp) {
+      sp.blaster = z.topf.begonnen && !z.topf.fertig && z.topf.ruehrer !== sp.nr && istAktiv(sp);
+    });
     z.wolken.forEach(function (w) { F.wolkeSchritt(w, level, dt); });
     z.wolken = z.wolken.filter(function (w) { return w.zustand !== 'weg'; });
 
@@ -218,6 +252,129 @@
     }
   }
 
+  /* ---------- Stufe 3: Der Zaubertopf ----------
+     1) Sternennudeln und Rührstab zum Topf bringen (Aktion neben dem Topf)
+     2) Aktion neben dem Topf drücken und GEDRÜCKT HALTEN = rühren
+        (steht still, Fortschrittsbalken bis CONFIG.koop.topf.ruehrDauer)
+     3) Sobald gerührt wird: wer nicht rührt, hat den Seifenblasen-Blaster,
+        und Graf Gewitter wirft im Bogen auf den Topf
+     4) Rührender getroffen: KEIN Leben weg, aber Fortschritt zurück + kurz benommen
+     5) Fertig: Sternensuppe leuchtet, Sternenlicht öffnet sich */
+  function amTopf(z, sp) {
+    const t = z.topf;
+    return t && sp.zustand === 'boden' && sp.traeger === t.traeger && Math.abs(sp.x - t.x) <= K.topf.reichweite;
+  }
+
+  function topfBereit(t) { return t.nudeln >= K.topf.nudeln && t.stab; }
+
+  /** Aktion am Topf. Gibt true zurück, wenn die Aktion "verbraucht" wurde. */
+  function topfAktion(z, level, sp) {
+    const t = z.topf;
+    if (!t || t.fertig || !amTopf(z, sp)) return false;
+    if (sp.traegt >= 0) {
+      const g = gegenstand(z, sp.traegt);
+      if ((g.art === 'nudel' && t.nudeln < K.topf.nudeln) || (g.art === 'ruehrstab' && !t.stab)) {
+        z.gegenstaende = z.gegenstaende.filter(function (x) { return x !== g; });
+        sp.traegt = -1;
+        if (g.art === 'nudel') { t.nudeln += 1; melde(z, 'platsch', sp.nr); }
+        else { t.stab = true; melde(z, 'stabEingesetzt', sp.nr); }
+        z.effekte.push({ x: t.x, y: t.y - 22, t: 0, glitzer: true });
+        if (topfBereit(t)) zeigeText(z, 'Jetzt rühren!', t.x, t.y - 44);
+        return true;
+      }
+      return false;
+    }
+    if (!topfBereit(t)) {
+      if (z.hinweisZeit <= 0) {
+        const fehlt = K.topf.nudeln - t.nudeln;
+        zeigeText(z, fehlt > 0 ? 'Noch ' + fehlt + (fehlt === 1 ? ' Nudel' : ' Nudeln') + ' holen!' : 'Der Rührstab fehlt!', t.x, t.y - 44);
+        z.hinweisZeit = 1.5;
+      }
+      return false;
+    }
+    if (t.ruehrer >= 0) return false;
+    t.ruehrer = sp.nr;
+    t.begonnen = true;
+    sp.blick = Math.sign(t.x - sp.x) || 1;
+    sp.vx = 0;
+    melde(z, 'ruehrenStart', sp.nr);
+    return true;
+  }
+
+  /** Ein Schritt Rühren – nur solange die Aktionstaste gehalten wird. */
+  function ruehre(z, level, sp, ein, dt) {
+    const t = z.topf, T = K.topf;
+    if (!ein.aktionHalten) { t.ruehrer = -1; return; }
+    t.fortschritt = Math.min(1, t.fortschritt + dt / T.ruehrDauer);
+    sp.laufZeit += dt;
+    t.blubbern -= dt;
+    if (t.blubbern <= 0) { t.blubbern = T.blubberAbstand; melde(z, 'ruehren', sp.nr); }
+    if (t.fortschritt >= 1) {
+      t.fertig = true;
+      t.ruehrer = -1;
+      z.blasen = [];
+      z.effekte.push({ x: t.x, y: t.y - 20, t: 0, gross: true });
+      melde(z, 'suppeFertig');
+      zeigeText(z, 'Sternensuppe!', t.x, t.y - 50);
+      schalteZielFrei(z, level, T.bonusStart, T.bonusProSekunde, 'Suppen-Bonus');
+    }
+  }
+
+  /** Rührender wurde getroffen: kein Leben weg, aber Fortschritt zurück und kurz benommen. */
+  function ruehrerGetroffen(z, sp, wolke) {
+    const t = z.topf, T = K.topf;
+    t.fortschritt = Math.max(0, t.fortschritt - T.rueckfall);
+    t.ruehrer = -1;
+    sp.benommen = T.benommen;
+    sp.schutz = T.benommen + 0.6;            // nicht gleich noch einmal getroffen werden
+    if (wolke) { wolke.zustand = 'weg'; z.effekte.push({ x: wolke.x, y: wolke.y, t: 0 }); }
+    zeigeText(z, '-' + Math.round(T.rueckfall * 100) + ' %', sp.x, sp.y - 34);
+    melde(z, 'ruehrerGetroffen', sp.nr);
+  }
+
+  /** Seifenblase abschießen: seitlich in Blickrichtung, mit "hoch" nach oben. */
+  function schiesse(z, sp, ein) {
+    if (sp.blasterPause > 0) return;
+    const B = K.topf.blase;
+    const hoch = ein && ein.hoch;
+    z.blasen.push({
+      x: sp.x + sp.blick * 9, y: sp.y - 11,
+      vx: hoch ? sp.blick * 25 : sp.blick * B.tempo,
+      vy: hoch ? -B.hochTempo : -B.steigen,
+      alter: 0,
+    });
+    sp.blasterPause = B.pause;
+    melde(z, 'blase', sp.nr);
+  }
+
+  function aktualisiereBlasen(z, dt) {
+    if (!z.blasen.length) return;
+    const B = K.topf.blase;
+    z.blasen.forEach(function (b) {
+      b.alter += dt;
+      b.vx *= Math.pow(0.6, dt);                         // werden seitlich langsamer ...
+      b.vy += (-B.steigen - b.vy) * Math.min(1, dt * 1.2); // ... und steigen sanft
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      // Trifft die Blase eine Wolke, zerplatzen beide
+      for (const w of z.wolken) {
+        if (w.zustand === 'weg') continue;
+        if (Math.hypot(w.x - b.x, w.y - b.y) < w.r + B.radius) {
+          w.zustand = 'weg';
+          b.alter = 99;
+          z.effekte.push({ x: w.x, y: w.y, t: 0 });
+          gibPunkte(z, K.topf.punkteBlase, w.x, w.y - 12);
+          melde(z, 'blasePlatzt');
+          break;
+        }
+      }
+    });
+    z.wolken = z.wolken.filter(function (w) { return w.zustand !== 'weg'; });
+    z.blasen = z.blasen.filter(function (b) {
+      return b.alter < B.lebensdauer && b.y > -20 && b.x > -20 && b.x < C.breite + 20;
+    });
+  }
+
   /* ---------- Tragen: aufheben, ablegen, übergeben ----------
      Aktionstaste: zuerst "benutzen" (Hebel), dann ...
      Aktionstaste mit Gegenstand in der Hand:
@@ -232,10 +389,12 @@
 
   function handPosition(sp) { return { x: sp.x + sp.blick * 8, y: sp.y - 6 }; }
 
-  function aktion(z, level, sp) {
+  function aktion(z, level, sp, ein) {
     const T = K.tragen;
     const h = hebelInReichweite(z, sp);
     if (h) { legeHebelUm(z, level, sp, h); return; }
+    if (topfAktion(z, level, sp)) return;
+    if (sp.blaster && sp.traegt < 0) { schiesse(z, sp, ein); return; }
     if (sp.traegt >= 0) {
       const g = gegenstand(z, sp.traegt);
       const anderer = z.spieler[1 - sp.nr];
@@ -384,7 +543,9 @@
     z.spieler.forEach(function (sp) {
       if (!istAktiv(sp) || sp.schutz > 0) return;
       const zone = F.spielerTrefferzone(sp);
-      const wolke = z.wolken.some(function (w) { return Spiel.kreisTrifftRechteck(F.wolkeTrefferkreis(w), zone); });
+      const wolke = z.wolken.find(function (w) { return Spiel.kreisTrifftRechteck(F.wolkeTrefferkreis(w), zone); });
+      // Stufe 3: Wer gerade rührt, verliert kein Leben – nur Fortschritt
+      if (wolke && z.topf && z.topf.ruehrer === sp.nr) { ruehrerGetroffen(z, sp, wolke); return; }
       if (wolke || Spiel.rechteckTrifftRechteck(F.bossTrefferzone(z.boss), zone)) treffer(z, sp);
     });
   }
@@ -441,7 +602,10 @@
     if (!wer) return;
     if (!z.zielFrei) {
       if (z.hinweisZeit <= 0) {
-        zeigeText(z, z.ziel === 'hebel' ? 'Erst beide Hebel umlegen!' : 'Noch ' + (C.eis.anzahl - z.eisZahl) + ' Eis sammeln!', ziel.x, wer.y - 34);
+        const hinweis = z.ziel === 'hebel' ? 'Erst beide Hebel umlegen!'
+          : z.ziel === 'topf' ? 'Erst die Sternensuppe kochen!'
+          : 'Noch ' + (C.eis.anzahl - z.eisZahl) + ' Eis sammeln!';
+        zeigeText(z, hinweis, ziel.x, wer.y - 34);
         z.hinweisZeit = 2;
       }
       return;

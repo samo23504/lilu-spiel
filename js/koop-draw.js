@@ -22,6 +22,7 @@
     M.eis(ctx, z);
     M.boss(ctx, z.boss, lava);
     z.hebel.forEach(function (h) { zeichneHebel(ctx, h, z); });
+    if (z.topf) zeichneTopf(ctx, z.topf, z);
 
     // Liegende Gegenstände (hinter den Figuren)
     z.gegenstaende.forEach(function (g) { if (g.halter < 0) zeichneGegenstand(ctx, g, z.animZeit); });
@@ -44,6 +45,14 @@
 
     // Getragene Gegenstände vor den Figuren (in der Hand)
     z.gegenstaende.forEach(function (g) { if (g.halter >= 0) zeichneGegenstand(ctx, g, z.animZeit); });
+
+    // Stufe 3: Blaster in der Hand, Seifenblasen, Benommen-Sternchen, Rührbalken
+    z.spieler.forEach(function (sp) {
+      if (sp.blaster && sp.getroffen <= 0) zeichneBlaster(ctx, sp, z.animZeit);
+      if (sp.benommen > 0) zeichneBenommen(ctx, sp, z.animZeit);
+    });
+    (z.blasen || []).forEach(function (b) { zeichneBlase(ctx, b); });
+    if (z.topf && z.topf.begonnen && !z.topf.fertig) zeichneRuehrBalken(ctx, z.topf);
 
     // Stufe 2: Dunkelheit mit Lichtkreisen, darüber leuchtende Augen
     if (z.dunkel) {
@@ -243,9 +252,166 @@
     ctx.restore();
   }
 
+  /* ---------- Stufe 3: Zaubertopf ----------
+     Dicker lila Kessel auf drei Füßchen. Darin: dunkle Brühe, goldene
+     Nudel-Sternchen (eins pro eingeworfener Nudel), der Rührstab dreht
+     sich beim Rühren im Kreis. Fertig: die Sternensuppe leuchtet golden. */
+  function zeichneTopf(ctx, t, z) {
+    const zeit = z.animZeit;
+    const ruehrt = t.ruehrer >= 0;
+    ctx.save();
+    ctx.translate(t.x, t.y);
+
+    // Leuchten (fertig: golden und groß; sonst schwach lila)
+    const r = t.fertig ? 46 + Math.sin(zeit * 3) * 4 : 26;
+    const schein = ctx.createRadialGradient(0, -22, 2, 0, -22, r);
+    schein.addColorStop(0, t.fertig ? 'rgba(255, 230, 130, 0.7)' : 'rgba(190, 140, 255, 0.25)');
+    schein.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = schein;
+    ctx.beginPath(); ctx.arc(0, -22, r, 0, PI2); ctx.fill();
+
+    // Füßchen
+    ctx.fillStyle = '#3d2f57';
+    for (const fx of [-12, 0, 12]) { ctx.beginPath(); ctx.ellipse(fx, -2, 3, 2.5, 0, 0, PI2); ctx.fill(); }
+
+    // Rührstab (hinter dem vorderen Rand, ragt oben heraus)
+    if (t.stab) {
+      const w = ruehrt ? zeit * 6 : 0.4;
+      const sx = Math.cos(w) * 7, kipp = Math.cos(w) * 0.35;
+      ctx.save();
+      ctx.translate(sx, -24);
+      ctx.rotate(0.25 + kipp);
+      ctx.strokeStyle = '#b07a45'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -20); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Kessel-Körper
+    const koerper = ctx.createLinearGradient(-20, 0, 20, 0);
+    koerper.addColorStop(0, '#4b3a6e'); koerper.addColorStop(0.45, '#7a63a8'); koerper.addColorStop(1, '#3f3060');
+    ctx.fillStyle = koerper;
+    ctx.beginPath();
+    ctx.moveTo(-19, -24);
+    ctx.quadraticCurveTo(-22, -4, -10, -3);
+    ctx.lineTo(10, -3);
+    ctx.quadraticCurveTo(22, -4, 19, -24);
+    ctx.closePath(); ctx.fill();
+
+    // Brühe (oben, als Ellipse) – wird mit dem Fortschritt immer goldener
+    const p = t.fertig ? 1 : t.fortschritt;
+    const farbe = 'rgb(' + Math.round(70 + 185 * p) + ', ' + Math.round(50 + 170 * p) + ', ' + Math.round(110 - 10 * p) + ')';
+    ctx.fillStyle = farbe;
+    ctx.beginPath(); ctx.ellipse(0, -24, 17, 4.5, 0, 0, PI2); ctx.fill();
+    // Nudel-Sternchen schwimmen in der Brühe
+    for (let i = 0; i < t.nudeln; i++) {
+      const w = zeit * (ruehrt ? 4 : 0.6) + i * PI2 / 3;
+      ctx.save();
+      ctx.translate(Math.cos(w) * 10, -24 + Math.sin(w) * 2.2);
+      ctx.rotate(w);
+      ctx.fillStyle = '#ffd35a';
+      Spiel.mal.sternPfad(ctx, 3, 1.3, 5); ctx.fill();
+      ctx.restore();
+    }
+    // Blubberblasen beim Rühren
+    if (ruehrt || t.fertig) {
+      for (let i = 0; i < 4; i++) {
+        const q = (zeit * 1.3 + i / 4) % 1;
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.6 * (1 - q)) + ')';
+        ctx.beginPath(); ctx.arc(Math.sin(i * 2.3) * 11, -26 - q * 12, 1.2 + q * 1.4, 0, PI2); ctx.fill();
+      }
+    }
+    // Rand vorne
+    ctx.strokeStyle = '#a894d0'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(0, -24, 19, 5, 0, 0, Math.PI); ctx.stroke();
+    ctx.strokeStyle = '#5c4a85'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(0, -24, 19, 5, 0, Math.PI, PI2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Fortschrittsbalken über dem Topf
+  function zeichneRuehrBalken(ctx, t) {
+    const b = 44, x = t.x - b / 2, y = t.y - 52;
+    ctx.fillStyle = 'rgba(25, 14, 52, 0.75)';
+    ctx.fillRect(x - 2, y - 2, b + 4, 9);
+    const f = ctx.createLinearGradient(x, 0, x + b, 0);
+    f.addColorStop(0, '#b48cff'); f.addColorStop(1, '#ffe766');
+    ctx.fillStyle = f;
+    ctx.fillRect(x, y, b * t.fortschritt, 5);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+    ctx.strokeRect(x - 2, y - 2, b + 4, 9);
+  }
+
+  // Sternennudel: goldener Stern mit kleinem Gesicht
+  function zeichneNudel(ctx, x, y, zeit) {
+    ctx.save();
+    ctx.translate(x, y - 6 + Math.sin(zeit * 3 + x) * 1);
+    const schein = ctx.createRadialGradient(0, 0, 1, 0, 0, 10);
+    schein.addColorStop(0, 'rgba(255, 230, 120, 0.5)'); schein.addColorStop(1, 'rgba(255, 230, 120, 0)');
+    ctx.fillStyle = schein;
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, PI2); ctx.fill();
+    ctx.rotate(Math.sin(zeit * 2 + x) * 0.3);
+    ctx.fillStyle = '#ffd35a'; ctx.strokeStyle = '#d99a2b'; ctx.lineWidth = 0.8; ctx.lineJoin = 'round';
+    Spiel.mal.sternPfad(ctx, 6, 2.8, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#7a4a10';
+    ctx.fillRect(-1.8, -1, 1, 1.2); ctx.fillRect(0.8, -1, 1, 1.2);
+    ctx.restore();
+  }
+
+  // Rührstab: Holzlöffel
+  function zeichneRuehrstab(ctx, x, y, getragen) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(getragen ? -0.5 : -1.35);
+    ctx.strokeStyle = '#b07a45'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(0, -15); ctx.stroke();
+    ctx.fillStyle = '#c68d55';
+    ctx.beginPath(); ctx.ellipse(0, -17, 3, 4, 0, 0, PI2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Seifenblasen-Blaster in der Hand: kleine rosa Pistole mit Blasen-Ring
+  function zeichneBlaster(ctx, sp, zeit) {
+    const x = sp.x + sp.blick * 9, y = sp.y - 8;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sp.blick, 1);
+    ctx.fillStyle = '#ff8fc0';
+    ctx.fillRect(-3, -2, 8, 4);                 // Lauf
+    ctx.fillRect(-3, 1, 3, 4);                  // Griff
+    ctx.strokeStyle = 'rgba(200, 240, 255, 0.9)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(7, 0, 2.6 + Math.sin(zeit * 6) * 0.4, 0, PI2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function zeichneBlase(ctx, b) {
+    const r = K.topf.blase.radius;
+    const g = ctx.createRadialGradient(b.x - r * 0.3, b.y - r * 0.3, 0.5, b.x, b.y, r);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
+    g.addColorStop(0.7, 'rgba(180, 230, 255, 0.18)');
+    g.addColorStop(1, 'rgba(255, 170, 230, 0.55)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, PI2); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath(); ctx.arc(b.x - r * 0.35, b.y - r * 0.4, 1.3, 0, PI2); ctx.fill();
+  }
+
+  // Benommen: Sternchen kreisen über dem Kopf
+  function zeichneBenommen(ctx, sp, zeit) {
+    ctx.fillStyle = '#fff3a0';
+    for (let i = 0; i < 3; i++) {
+      const w = zeit * 6 + i * PI2 / 3;
+      ctx.save();
+      ctx.translate(sp.x + Math.cos(w) * 9, sp.y - 24 + Math.sin(w) * 3);
+      Spiel.mal.sternPfad(ctx, 2.6, 1.1, 5); ctx.fill();
+      ctx.restore();
+    }
+  }
+
   /* ---------- Gegenstände ---------- */
   function zeichneGegenstand(ctx, g, zeit) {
     if (g.art === 'laterne') zeichneLaterne(ctx, g.x, g.y, zeit, g.halter >= 0);
+    else if (g.art === 'nudel') zeichneNudel(ctx, g.x, g.y, zeit);
+    else if (g.art === 'ruehrstab') zeichneRuehrstab(ctx, g.x, g.y, g.halter >= 0);
     else {
       // Platzhalter für spätere Gegenstände: kleiner leuchtender Punkt
       ctx.fillStyle = '#fff3a0';

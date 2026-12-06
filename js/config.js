@@ -227,17 +227,45 @@ Spiel.CONFIG.koop = {
     eisFunkeln: 0.3,         // Eiswaffel funkelt ganz schwach durchs Dunkel (0 = gar nicht)
   },
 
+  // Stufe 3 "Der Zaubertopf"
+  topf: {
+    nudeln: 3,               // so viele Sternennudeln müssen in den Topf
+    reichweite: 22,          // so nah (seitlich) muss man am Topf stehen
+    ruehrDauer: 8,           // Sekunden Rühren (Aktionstaste gedrückt halten) bis die Suppe fertig ist
+    rueckfall: 0.2,          // Rührender getroffen: Fortschritt fällt um diesen Anteil zurück (kein Leben weg)
+    benommen: 1.0,           // ... und er ist so lange benommen (kann nicht rühren)
+    blubberAbstand: 0.45,    // alle so viele Sekunden ein Blubber-Geräusch beim Rühren
+    // Graf Gewitter wirft während des Rührens in hohem Bogen auf den Topf
+    bogenZeit: 1.5,          // so lange fliegt eine Wolke bis zum Topf
+    bogenSchwerkraft: 420,
+    wurfAbstand: [1.6, 2.4], // Sekunden zwischen zwei Bogenwürfen
+    // Seifenblasen-Blaster (bekommt, wer gerade nicht rührt, sobald gerührt wird)
+    blase: {
+      tempo: 130,            // seitlich (Aktion), ...
+      hochTempo: 150,        // ... oder nach oben (Aktion + hoch)
+      steigen: 30,           // Blasen steigen langsam
+      radius: 6,
+      lebensdauer: 2.2,
+      pause: 0.28,           // so oft kann man schießen
+    },
+    punkteBlase: 150,        // Wolke mit einer Blase zerplatzt
+    bonusStart: 1500,        // Bonus, wenn die Suppe fertig ist ...
+    bonusProSekunde: 10,     // ... wird pro Sekunde seit Stufenbeginn kleiner
+  },
+
   /* Die 4 Koop-Stufen. In jeder reicht es, wenn EINER von beiden das
      offene Sternenlicht erreicht.
        titel/text     Einblendtext am Stufenanfang
        ziel           was das Sternenlicht öffnet:
                         'hebel' = beide Hebel innerhalb von hebel.fenster Sekunden umlegen
                         'eis'   = 3 Eiswaffeln sammeln (wie im Einzelspiel)
+                        'topf'  = Nudeln + Rührstab in den Topf, dann fertig rühren (siehe topf)
+       topf           Position des Zaubertopfs {x, traeger}
        hebel          Positionen der Hebel: [{x, traeger}]
        gegenstaende   liegen am Anfang auf dem Feld: [{art, x, traeger}]
        Rest wie bei den Einzelspieler-Stufen (siehe oben).
        dunkel         true = dunkles Level, Licht nur von Laterne und Figuren (siehe dunkel)
-     Die Teamaufgaben von Stufe 3–4 (Zaubertopf,
+     Die Teamaufgabe von Stufe 4 (
      Bosskampf) kommen in den nächsten Schritten; bis dahin: Eis sammeln. */
   stufen: [
     { name: 'Stufe 1', titel: 'Die zwei Hebel', ziel: 'hebel',
@@ -249,9 +277,12 @@ Spiel.CONFIG.koop = {
       text: 'Stockdunkel! Wer die Laterne trägt, leuchtet den Weg – mit der Aktionstaste aufheben, ablegen oder weitergeben. Sammelt 3 Eiswaffeln, dann zum Sternenlicht!',
       layout: 'B', wolkenTempo: 58, ersterWurf: 3, wurfAbstand: [1.8, 2.8], doppelWurf: 0.1, maxWolken: 8, leiterChance: 0.35, sturmAnteil: 0,
       gegenstaende: [{ art: 'laterne', x: 95, traeger: 0 }] },
-    { name: 'Stufe 3', titel: 'Der Zaubertopf', ziel: 'eis', text: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
-      layout: 'B', wolkenTempo: 70, ersterWurf: 2.5, wurfAbstand: [1.4, 2.2], doppelWurf: 0.2, maxWolken: 9, leiterChance: 0.45, sturmAnteil: 0.1,
-      gegenstaende: [] },
+    { name: 'Stufe 3', titel: 'Der Zaubertopf', ziel: 'topf',
+      text: 'Holt die 3 Sternennudeln und den Rührstab von oben und bringt sie zum Topf. Dann Aktion gedrückt halten zum Rühren – der andere schießt mit Seifenblasen die Wolken weg (mit hoch nach oben)!',
+      topf: { x: 200, traeger: 0 },
+      layout: 'B', wolkenTempo: 64, ersterWurf: 2.5, wurfAbstand: [1.6, 2.5], doppelWurf: 0.15, maxWolken: 9, leiterChance: 0.4, sturmAnteil: 0.1,
+      gegenstaende: [{ art: 'nudel', x: 150, traeger: 5 }, { art: 'nudel', x: 60, traeger: 4 }, { art: 'nudel', x: 300, traeger: 3 },
+                     { art: 'ruehrstab', x: 240, traeger: 4 }] },
     { name: 'Stufe 4', titel: 'Bosskampf', ziel: 'eis', text: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
       layout: 'C', wolkenTempo: 78, ersterWurf: 2.5, wurfAbstand: [1.2, 2.0], doppelWurf: 0.25, maxWolken: 10, leiterChance: 0.5, sturmAnteil: 0.25,
       gegenstaende: [] },
