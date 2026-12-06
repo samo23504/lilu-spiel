@@ -6,7 +6,10 @@
      Gast (wer beitritt)           = Blubb (Spieler 2). Schickt nur seine Eingaben
                                      und zeigt den Zustand an, den der Host schickt.
 
-   Ablauf:  Raum erstellen/beitreten -> Lobby (Farben, Bereit) -> Spiel
+   Ablauf:  Raum erstellen/beitreten -> Lobby (Farben, Bereit, Spielart) -> Spiel
+   Gespielt wird entweder die Geschichte (Spiel.koop, 4 Stufen) oder der
+   Endlos-Modus zu zweit (Spiel.endlos). Beide haben dieselbe Netz-Schnittstelle
+   (netzRolle, daten, beginneGast, empfange, nimmGastEreignisse, rechenZeit).
    Der Host entscheidet in der Lobby alles: Der Gast schickt nur Wünsche
    ("ich möchte Rot", "ich bin bereit"), der Host prüft sie mit
    Spiel.farbwahl und schickt die neue Lobby an beide.
@@ -27,6 +30,9 @@
   const RICHTUNGEN = ['links', 'rechts', 'hoch', 'runter'];
 
   function ui() { return Spiel.ui; }
+  // Welches Spiel läuft gerade übers Netz? 'koop' (Geschichte) oder 'endlos'
+  let netzModus = 'koop';
+  function netzSpiel() { return netzModus === 'endlos' ? Spiel.endlos : Spiel.koop; }
   function name(nr) { return K.spieler[nr].name; }
 
   const online = Spiel.online = {
@@ -63,6 +69,8 @@
     online.rolle = null; online.phase = null; online.code = ''; online.lobby = null;
     online.meldung = ''; online.pausiertVon = -1;
     Spiel.koop.netzRolle = null;
+    Spiel.endlos.netzRolle = null;
+    netzModus = 'koop';
   }
 
   function erstellen() {
@@ -137,7 +145,7 @@
     },
 
     aufgegeben: function () {
-      const imSpiel = online.phase === 'spiel';
+      const imSpiel = online.phase === 'spiel' && netzModus === 'koop';
       zuruecksetzen();
       ui().onlineHinweis(imSpiel ? 'Verbindung verloren. Euer Spielstand ist gespeichert – ihr könnt später weiterspielen.'
                                  : 'Verbindung verloren.');
@@ -205,20 +213,24 @@
   function starten() {
     const L = online.lobby;
     if (online.rolle !== 'host' || !L || !L.bereit[0] || !L.bereit[1] || !netz.verbunden) return;
-    Spiel.speicher.setzeKoopFarben(L.farben);     // das Koop-Spiel nimmt die Farben von hier
-    const koop = Spiel.koop;
-    koop.netzRolle = 'host';
+    Spiel.speicher.setzeKoopFarben(L.farben);     // Koop- und Endlos-Spiel nehmen die Farben von hier
+    Spiel.koop.netzRolle = null;
+    Spiel.endlos.netzRolle = null;
+    netzModus = L.auswahl === 'endlos' ? 'endlos' : 'koop';
+    netzSpiel().netzRolle = 'host';
     online.phase = 'spiel';
     online.pausiertVon = -1;
     gastHalt = leer(); gastEinmal = { springen: false, aktion: false };
+    const koop = Spiel.koop;
     const stand = Spiel.speicher.spielstand('koop');
     let test = false;
-    if (L.auswahl === 'stand' && stand) koop.fortsetzen('koop', stand);
+    if (netzModus === 'endlos') Spiel.endlos.beginne(2, false);
+    else if (L.auswahl === 'stand' && stand) koop.fortsetzen('koop', stand);
     else if (/^test-\d$/.test(L.auswahl) && online.test) {
       test = true;
       koop.beginneSpiel(Math.min(K.stufen.length - 1, Number(L.auswahl.slice(5))), K.leben, 0, true);
     } else koop.neuesSpiel();
-    netz.senden({ typ: 'start', test: test });
+    netz.senden({ typ: 'start', test: test, modus: netzModus });
     letzteSendung = 0;
     sendeZustand(true);
     ui().onlineSpielBeginnt();
@@ -262,12 +274,15 @@
       case 'start':
         online.phase = 'spiel';
         online.pausiertVon = -1;
-        Spiel.koop.netzRolle = 'gast';
-        Spiel.koop.beginneGast(!!m.test);
+        Spiel.koop.netzRolle = null;
+        Spiel.endlos.netzRolle = null;
+        netzModus = m.modus === 'endlos' ? 'endlos' : 'koop';
+        netzSpiel().netzRolle = 'gast';
+        netzSpiel().beginneGast(!!m.test);
         letzteEingabe = '';
         ui().onlineSpielBeginnt();
         break;
-      case 'zustand': if (online.phase === 'spiel' && m.z) Spiel.koop.empfange(m.z, m.ev || [], m.zeit); break;
+      case 'zustand': if (online.phase === 'spiel' && m.z) netzSpiel().empfange(m.z, m.ev || [], m.zeit); break;
       case 'pause': if (online.phase === 'spiel') { online.pausiertVon = 0; ui().zeigeOnline('pause'); } break;
       case 'weiter': if (online.phase === 'spiel') ui().onlineWeiter(); break;
       case 'ende': andererGeht(); break;
@@ -280,7 +295,8 @@
     const imSpiel = online.phase === 'spiel';
     netz.beenden();
     zuruecksetzen();
-    ui().onlineHinweis(wer + ' hat das Spiel verlassen.' + (imSpiel ? ' Euer Spielstand ist gespeichert.' : ''));
+    const gespeichert = imSpiel && netzModus === 'koop';   // Endlos hat keinen Spielstand
+    ui().onlineHinweis(wer + ' hat das Spiel verlassen.' + (gespeichert ? ' Euer Spielstand ist gespeichert.' : ''));
   }
 
   /* ---------- Pause (gilt für beide) ---------- */
@@ -339,7 +355,8 @@
   }
   let letzteSendung = 0;
   function sendeZustand(immer) {
-    const z = Spiel.koop.daten;
+    const spiel = netzSpiel();
+    const z = spiel.daten;
     if (!z || !netz.verbunden) return;
     const jetzt = performance.now();
     // Steht das Spiel (Menü offen), reicht ab und zu ein Update
@@ -348,8 +365,8 @@
     const kopie = JSON.parse(JSON.stringify(z, runden));
     kopie.ereignisse = [];
     // "zeit" = Uhr des Hosts: Damit kann der Gast gleichmäßig überblenden, auch wenn Pakete unregelmäßig ankommen
-    netz.senden({ typ: 'zustand', z: kopie, ev: Spiel.koop.nimmGastEreignisse(),
-                 zeit: Math.round((Spiel.koop.rechenZeit || jetzt) * 10) / 10 });
+    netz.senden({ typ: 'zustand', z: kopie, ev: spiel.nimmGastEreignisse(),
+                 zeit: Math.round((spiel.rechenZeit || jetzt) * 10) / 10 });
   }
   setInterval(function () {
     if (online.rolle === 'host' && online.phase === 'spiel') sendeZustand(false);

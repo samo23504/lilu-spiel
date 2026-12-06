@@ -171,10 +171,11 @@
             ' aria-pressed="' + (L.auswahl === wert) + '">' + text + '</button>';
         };
         wahl = '<div class="lobby-auswahl">' + opt('neu', 'Neues Spiel') + (L.stand ? opt('stand', standText(L.stand)) : '') +
+          opt('endlos', '🌈 Endlos <span class="knopf-zusatz">' + endlosRekordText('koop') + '</span>') +
           (o.test ? '<div class="test-stufen">' + C.koop.stufen.map(function (s, i) { return opt('test-' + i, '🧪 ' + (i + 1) + ' · ' + html(s.titel)); }).join('') + '</div>' : '') +
           '</div>';
       } else {
-        const was = L.auswahl === 'stand' && L.stand ? standText(L.stand) : /^test-/.test(L.auswahl) ? 'Test: Stufe ' + (Number(L.auswahl.slice(5)) + 1) : 'Neues Spiel';
+        const was = L.auswahl === 'stand' && L.stand ? standText(L.stand) : L.auswahl === 'endlos' ? '🌈 Endlos' : /^test-/.test(L.auswahl) ? 'Test: Stufe ' + (Number(L.auswahl.slice(5)) + 1) : 'Neues Spiel';
         wahl = '<p class="klein lobby-wahl">Lilu wählt: <b>' + html(was) + '</b></p>';
       }
       const beide = L.bereit[0] && L.bereit[1];
@@ -1009,7 +1010,7 @@
       if (['pause', 'einstellungen', 'tasten', 'verbindung'].indexOf(aktuell) >= 0) schliessen();
     },
     /** Das Online-Spiel beginnt (bei beiden). */
-    onlineSpielBeginnt: function () { schliessen(); },
+    onlineSpielBeginnt: function () { endlosNeu = { punkte: false, hoehe: false }; schliessen(); },
     /** Online-Spiel ist vorbei (der andere ist weg, Verbindung verloren …). */
     onlineHinweis: function (text) {
       hinweisText = text;
