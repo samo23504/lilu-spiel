@@ -253,6 +253,11 @@
 
     bewegeKamera(z, dt);
     erzeugePlattformen(z);
+    bewegeWolken(z, dt);
+    aktualisiereGegenstaende(z, dt);
+    pruefeSprungPunkte(z);
+    pruefeTreffer(z);
+    if (z.zustand !== 'spielen') return;
     pruefeBruecken(z);
     pruefeHoehe(z);
     pruefeRausfallen(z, dt);
@@ -285,6 +290,152 @@
     if (ziel < z.kameraY) z.kameraY += (ziel - z.kameraY) * (1 - Math.exp(-dt * K.nachziehTempo));
 
     z.level.untenY = z.kameraY + H + 40;     // Wolken darunter verschwinden (cloud.js)
+  }
+
+  /* ---------- Wolken ----------
+     Fallen von oben herab (vorher blinkt oben kurz ein Pfeil), landen auf
+     einer Plattform und rollen bergab. Mit der Höhe kommen sie öfter,
+     schneller und als hüpfende Sturmwolken (Werte: E.wolken). */
+  function bewegeWolken(z, dt) {
+    const W = nachHoehe(E.wolken, z.hoehe);
+    z.wolkenUhr -= dt;
+    if (z.wolkenUhr <= 0) {
+      z.wolkenUhr = zufall(W.alle);
+      if (z.wolken.length + z.warnungen.length < E.maxWolken) {
+        z.warnungen.push({ x: Math.round(Spiel.zufall(20, C.breite - 20)), t: 0.8,
+                           sturm: Math.random() < W.sturm, tempo: W.tempo, leiterChance: W.leiterChance });
+      }
+    }
+    z.warnungen = z.warnungen.filter(function (w) {
+      w.t -= dt;
+      if (w.t > 0) return true;
+      const wolke = F.wolkeNeu(z.level, z.level.traeger.length - 1, w.x, w.tempo, w.leiterChance, w.sturm, z.naechsteId++);
+      wolke.y = z.kameraY - 14;
+      wolke.zustand = 'fallen'; wolke.vx = 0; wolke.vy = 20;
+      z.wolken.push(wolke);
+      return false;
+    });
+    for (const w of z.wolken) F.wolkeSchritt(w, z.level, dt);
+    z.wolken = z.wolken.filter(function (w) { return w.zustand !== 'weg'; });
+  }
+
+  /* ---------- Gegenstände ----------
+     Herzen liegen schon beim Erzeugen der Plattformen bereit (siehe oben).
+     Sterne und Eiswaffeln tauchen nach Zufallszeit oben im Bild auf
+     und verschwinden nach einer Weile wieder. */
+  const RADIUS = { herz: 7, eis: C.eis.radius, stern: C.stern.radius };
+
+  function aktualisiereGegenstaende(z, dt) {
+    z.gegenstaende.forEach(function (g) { g.alter += dt; });
+    z.gegenstaende = z.gegenstaende.filter(function (g) {
+      if (g.art === 'eis') return g.alter < E.eisLebensdauer;
+      if (g.art === 'stern') return g.alter < C.stern.lebensdauer;
+      return true;
+    });
+
+    z.sternUhr -= dt;
+    if (z.sternUhr <= 0) {
+      z.sternUhr = zufall(E.sternAlle);
+      const g = legeObenHin(z, 'stern');
+      if (g) { g.y -= 4; g.r = C.stern.radius; }
+    }
+    z.eisUhr -= dt;
+    if (z.eisUhr <= 0) {
+      z.eisUhr = zufall(E.eisAlle);
+      const g = legeObenHin(z, 'eis');
+      if (g) {
+        g.y += 1;
+        z.effekte.push({ x: g.x, y: g.y, t: 0, glitzer: true });
+        melde(z, 'eisErscheint');
+      }
+    }
+
+    // Einsammeln
+    aktive(z).forEach(function (sp, i) {
+      const zone = F.spielerTrefferzone(sp);
+      z.gegenstaende = z.gegenstaende.filter(function (g) {
+        if (!Spiel.kreisTrifftRechteck({ x: g.x, y: g.y, r: RADIUS[g.art] }, zone)) return true;
+        const P = E.punkte;
+        if (g.art === 'herz') {
+          if (z.leben < E.maxHerzen) { z.leben += 1; zeigeText(z, '+1 ♥', g.x, g.y - 12); }
+          else { z.punkte += P.herzVoll; zeigeText(z, 'Herzen voll! +' + P.herzVoll, g.x, g.y - 12); }
+          z.effekte.push({ x: g.x, y: g.y, t: 0, glitzer: true });
+          melde(z, 'herz', sp.nr);
+        } else if (g.art === 'eis') {
+          z.punkte += P.eis;
+          zeigeText(z, '+' + P.eis, g.x, g.y - 12);
+          melde(z, 'eis', sp.nr);
+        } else if (g.art === 'stern') {
+          sp.sternZeit = C.stern.dauer;
+          z.punkte += P.stern;
+          zeigeText(z, '+' + P.stern, g.x, g.y - 12);
+          melde(z, 'stern', sp.nr);
+        }
+        return false;
+      });
+    });
+  }
+
+  /** Legt einen Gegenstand auf eine zufällige Plattform im oberen Teil des Bildes. */
+  function legeObenHin(z, art) {
+    const T = z.level.traeger, kandidaten = [];
+    T.forEach(function (t, i) {
+      const y = mitteY(t);
+      if (y > z.kameraY + 40 && y < z.kameraY + H * 0.55) kandidaten.push(i);
+    });
+    if (!kandidaten.length) return null;
+    const nr = kandidaten[Math.floor(Math.random() * kandidaten.length)];
+    const t = T[nr];
+    return legeGegenstand(z, art, nr, Spiel.zufall(links(t) + 20, rechts(t) - 20));
+  }
+
+  /* ---------- Über eine Wolke gesprungen? (pro Wolke und Sprung nur einmal) ---------- */
+  function pruefeSprungPunkte(z) {
+    aktive(z).forEach(function (sp) {
+      if (sp.zustand !== 'luft') return;
+      for (const w of z.wolken) {
+        if (sp.sprungPunkte.indexOf(w.id) >= 0) continue;
+        const darunter = w.y - w.r >= sp.y - 6 && w.y - sp.y < 45;
+        if (darunter && Math.abs(w.x - sp.x) < 8 && w.zustand === 'rollen') {
+          sp.sprungPunkte.push(w.id);
+          z.punkte += E.punkte.wolkeUebersprungen;
+          zeigeText(z, '+' + E.punkte.wolkeUebersprungen, sp.x, sp.y - 26);
+          melde(z, 'wolkeUebersprungen', sp.nr);
+        }
+      }
+    });
+  }
+
+  /* ---------- Treffer ----------
+     Kein Neustart: 1 Herz weg, die Wolke zerplatzt, die Figur blinkt
+     kurz (unverwundbar) und es geht sofort weiter. Mit Stern-Kraft
+     lösen sich Wolken auf und geben Punkte. */
+  function pruefeTreffer(z) {
+    aktive(z).forEach(function (sp) {
+      if (z.zustand !== 'spielen') return;
+      const zone = F.spielerTrefferzone(sp);
+      for (const w of z.wolken) {
+        if (w.zustand === 'weg' || !Spiel.kreisTrifftRechteck(F.wolkeTrefferkreis(w), zone)) continue;
+        if (sp.sternZeit > 0) {
+          w.zustand = 'weg';
+          z.effekte.push({ x: w.x, y: w.y, t: 0 });
+          z.punkte += E.punkte.wolkeMitStern;
+          zeigeText(z, '+' + E.punkte.wolkeMitStern, w.x, w.y - 12);
+          melde(z, 'wolkeAufgeloest', sp.nr);
+          continue;
+        }
+        if (sp.schutz > 0) continue;
+        w.zustand = 'weg';
+        z.effekte.push({ x: w.x, y: w.y, t: 0 });
+        z.leben = Math.max(0, z.leben - 1);
+        sp.schutz = E.schutzNachTreffer;
+        zeigeText(z, 'Autsch!', sp.x, sp.y - 30);
+        melde(z, 'treffer', sp.nr);
+        if (z.leben <= 0) gameOver(z);
+        break;
+      }
+    });
+    z.wolken = z.wolken.filter(function (w) { return w.zustand !== 'weg'; });
   }
 
   /* ---------- Höhe, Punkte, alle 100 m eine Einblendung ---------- */
