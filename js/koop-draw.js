@@ -1,0 +1,145 @@
+/* =========================================================
+   koop-draw.js – Zeichnet den Koop-Zustand.
+   Liest NUR den Zustand (koop-logik.js) und benutzt die
+   Mal-Helfer aus draw.js (Spiel.mal). Ändert nichts am Spiel.
+   ========================================================= */
+
+(function () {
+  'use strict';
+
+  const C = Spiel.CONFIG;
+  const K = C.koop;
+  const PI2 = Math.PI * 2;
+
+  Spiel.koopZeichne = function (ctx, z) {
+    const M = Spiel.mal;
+    const level = Spiel.Koop.level(z);
+    const deko = performance.now() / 1000;     // Deko läuft auch im Menü weiter
+    const lava = K.look === 'lava';
+
+    M.hintergrund(ctx, level, lava, deko);
+    M.ziel(ctx, { level: level, zielFrei: z.zielFrei }, deko);
+    M.eis(ctx, z);
+    M.boss(ctx, z.boss, lava);
+
+    // Liegende Gegenstände (hinter den Figuren)
+    z.gegenstaende.forEach(function (g) { if (g.halter < 0) zeichneGegenstand(ctx, g, z.animZeit); });
+
+    z.wolken.forEach(function (w) { M.wolke(ctx, w, z.animZeit, lava); });
+    M.effekte(ctx, z.effekte);
+
+    // Figuren: getroffene drehen sich, die anderen ganz normal
+    z.spieler.forEach(function (sp, nr) {
+      const farben = K.spieler[nr].farben;
+      if (z.zustand === 'getroffen') {
+        const p = 1 - z.zeitUmTimer / K.zeitUmAnim;
+        M.trefferFigur(ctx, sp, p, z.animZeit, nr === 0 ? 'Zeit um!' : '', farben);
+      } else if (sp.getroffen > 0) {
+        M.trefferFigur(ctx, sp, 1 - sp.getroffen / K.trefferAnim, z.animZeit, 'Autsch!', farben);
+      } else {
+        M.figur(ctx, sp, z.animZeit, farben);
+      }
+    });
+
+    // Getragene Gegenstände vor den Figuren (in der Hand)
+    z.gegenstaende.forEach(function (g) { if (g.halter >= 0) zeichneGegenstand(ctx, g, z.animZeit); });
+
+    // In den ersten Sekunden: Namen über den Figuren, damit jeder sich findet
+    if (!z.einblendung && z.zeit < 4) {
+      const alpha = Math.min(1, (4 - z.zeit) * 1.5);
+      z.spieler.forEach(function (sp, nr) {
+        if (sp.getroffen > 0) return;
+        M.text(ctx, K.spieler[nr].name, sp.x, sp.y - 30, 'bold 10px sans-serif', alpha);
+      });
+    }
+
+    M.texte(ctx, z.texte);
+    M.trefferzonen(ctx, { spielerListe: z.spieler, boss: z.boss, stern: null, wolken: z.wolken });
+    if (z.einblendung) zeichneEinblendung(ctx, z.einblendung);
+  };
+
+  /* ---------- Gegenstände ---------- */
+  function zeichneGegenstand(ctx, g, zeit) {
+    if (g.art === 'laterne') zeichneLaterne(ctx, g.x, g.y, zeit, g.halter >= 0);
+    else {
+      // Platzhalter für spätere Gegenstände: kleiner leuchtender Punkt
+      ctx.fillStyle = '#fff3a0';
+      ctx.beginPath(); ctx.arc(g.x, g.y - 4, 4, 0, PI2); ctx.fill();
+    }
+  }
+
+  /** Laterne: Henkel, Glas mit warmer Flamme, Leuchtschein. (x, y) = Unterkante. */
+  function zeichneLaterne(ctx, x, y, zeit, getragen) {
+    const flackern = 1 + Math.sin(zeit * 13) * 0.06 + Math.sin(zeit * 7.3) * 0.04;
+    const schwingen = getragen ? Math.sin(zeit * 6) * 0.12 : 0;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Warmer Schein
+    const r = 22 * flackern;
+    const schein = ctx.createRadialGradient(0, -7, 1, 0, -7, r);
+    schein.addColorStop(0, 'rgba(255, 220, 130, 0.55)');
+    schein.addColorStop(1, 'rgba(255, 220, 130, 0)');
+    ctx.fillStyle = schein;
+    ctx.beginPath(); ctx.arc(0, -7, r, 0, PI2); ctx.fill();
+
+    ctx.rotate(schwingen);
+    // Henkel
+    ctx.strokeStyle = '#6d5a7a'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, -13, 3, Math.PI, 0); ctx.stroke();
+    // Deckel und Boden
+    ctx.fillStyle = '#7c6690';
+    ctx.fillRect(-4.5, -13, 9, 2);
+    ctx.fillRect(-4.5, -2, 9, 2);
+    // Glas
+    ctx.fillStyle = 'rgba(255, 244, 200, 0.85)';
+    ctx.fillRect(-3.5, -11, 7, 9);
+    // Flamme
+    const f = ctx.createRadialGradient(0, -6, 0.5, 0, -6, 3.5 * flackern);
+    f.addColorStop(0, '#ffffff'); f.addColorStop(0.5, '#ffd35a'); f.addColorStop(1, 'rgba(255, 140, 60, 0)');
+    ctx.fillStyle = f;
+    ctx.beginPath(); ctx.ellipse(0, -6, 2.2 * flackern, 3.4 * flackern, 0, 0, PI2); ctx.fill();
+    // Gitterstreben
+    ctx.strokeStyle = '#6d5a7a'; ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.moveTo(-1.2, -11); ctx.lineTo(-1.2, -2); ctx.moveTo(1.2, -11); ctx.lineTo(1.2, -2); ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------- Einblendtext am Stufenanfang ---------- */
+  function zeichneEinblendung(ctx, e) {
+    const M = Spiel.mal;
+    const a = Spiel.ansicht;
+    const k = a.kulisse;
+    const mitte = a.kameraY + a.sichtH / 2;
+    // Weich ein- und ausblenden
+    const alpha = Math.min(1, e.alter * 4, e.rest * 3);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+    ctx.fillStyle = 'rgba(25, 14, 52, 0.78)';
+    ctx.fillRect(k.x0, mitte - 58, k.x1 - k.x0, 116);
+    ctx.lineWidth = 4;
+    M.text(ctx, e.titel, C.breite / 2, mitte - 24, 'bold 20px sans-serif', 1);
+    ctx.lineWidth = 3;
+    const zeilen = umbrechen(ctx, e.text, 'bold 11px sans-serif', 300);
+    zeilen.forEach(function (zeile, i) {
+      M.text(ctx, zeile, C.breite / 2, mitte + 2 + i * 15, 'bold 11px sans-serif', 1);
+    });
+    M.text(ctx, 'Springen = weiter', C.breite / 2, mitte + 48, '9px sans-serif', 0.7);
+    ctx.restore();
+  }
+
+  /** Bricht einen Text in Zeilen um, die höchstens "breite" breit sind. */
+  function umbrechen(ctx, text, schrift, breite) {
+    ctx.font = schrift;
+    const woerter = String(text).split(' ');
+    const zeilen = [];
+    let zeile = '';
+    woerter.forEach(function (w) {
+      const probe = zeile ? zeile + ' ' + w : w;
+      if (ctx.measureText(probe).width > breite && zeile) { zeilen.push(zeile); zeile = w; }
+      else zeile = probe;
+    });
+    if (zeile) zeilen.push(zeile);
+    return zeilen;
+  }
+})();

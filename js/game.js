@@ -401,4 +401,12 @@
   /* Das "aktive Spiel": Hauptschleife, Menüs, Anzeige und Musik fragen nur
      Spiel.spiel ab. Das ist dieses Einzelspiel oder das Koop-Spiel (koop-spiel.js). */
   Spiel.spiel = game;
+
+  /** Wechselt das aktive Spiel (Spiel.game oder Spiel.koop). */
+  Spiel.setzeAktivesSpiel = function (spiel) {
+    Spiel.spiel = spiel;
+    const koop = spiel !== game;
+    if (Spiel.koopEingabe) Spiel.koopEingabe.aktiv = koop;   // Koop-Tasten (E, K, L ...) nur im Koop
+    document.body.classList.toggle('koop', koop);           // zeigt am Handy den Aktions-Knopf
+  };
 })();

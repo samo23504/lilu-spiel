@@ -1,7 +1,8 @@
 /* =========================================================
    storage.js – Speichert Spielstände, Highscores und Einstellungen
    im Browser (localStorage). Mittel und Schwer haben jeweils
-   einen eigenen Spielstand und einen eigenen Highscore.
+   einen eigenen Spielstand und einen eigenen Highscore –
+   ebenso der Koop-Modus "Zu zweit" (koop).
 
    WICHTIG: Speichern darf das Spiel nie abstürzen lassen.
    Jeder Zugriff steckt deshalb in try/catch. Klappt etwas nicht
@@ -16,7 +17,7 @@
 
   function proModus(wert) {
     const o = {};
-    Spiel.MODI.forEach(function (m) { o[m] = wert; });
+    Spiel.SPEICHER_MODI.forEach(function (m) { o[m] = wert; });
     return o;
   }
 
@@ -44,8 +45,9 @@
   /** Prüft einen gespeicherten Spielstand; ungültig -> null (dann kein "Weiterspielen"). */
   function bereinigeSpielstand(st, modus) {
     if (!st || typeof st !== 'object') return null;
-    const maxStufe = Spiel.CONFIG.modi[modus].stufen.length - 1;
-    const leben = zahl(st.leben, 0, Spiel.CONFIG.spieler.startLeben, 0);
+    const maxStufe = Spiel.modusDaten(modus).stufen.length - 1;
+    const maxLeben = modus === 'koop' ? Spiel.CONFIG.koop.leben : Spiel.CONFIG.spieler.startLeben;
+    const leben = zahl(st.leben, 0, maxLeben, 0);
     if (leben < 1) return null;           // ohne Leben gibt es nichts weiterzuspielen
     return {
       stufe: Math.floor(zahl(st.stufe, 0, maxStufe, 0)),
@@ -60,7 +62,7 @@
     if (!roh || typeof roh !== 'object') return s;
     const staende = (roh.spielstaende && typeof roh.spielstaende === 'object') ? roh.spielstaende : {};
     const scores = (roh.highscores && typeof roh.highscores === 'object') ? roh.highscores : {};
-    Spiel.MODI.forEach(function (m) {
+    Spiel.SPEICHER_MODI.forEach(function (m) {
       s.spielstaende[m] = bereinigeSpielstand(staende[m], m);
       s.highscores[m] = Math.floor(zahl(scores[m], 0, 1e9, 0));
     });
@@ -97,7 +99,7 @@
     }
   }
 
-  function gueltig(modus) { return Spiel.MODI.indexOf(modus) >= 0; }
+  function gueltig(modus) { return Spiel.SPEICHER_MODI.indexOf(modus) >= 0; }
 
   Spiel.speicher = {
     /** Aktuelle Daten (nur lesen; ändern über die Funktionen unten). */

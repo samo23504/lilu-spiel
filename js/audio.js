@@ -303,6 +303,22 @@
       folge([['C3', 0.96, 0.8]], 'triangle', 0.15);
     },
 
+    // Koop: Gegenstand aufheben – kurzes "Hopp" nach oben
+    aufheben: function () {
+      ton(520, 0, 0.06, 'triangle', 0.14);
+      ton(780, 0.05, 0.08, 'triangle', 0.12);
+    },
+
+    // Koop: Gegenstand ablegen / fällt zu Boden – dumpfes "Plock"
+    ablegen: function () {
+      ton(300, 0, 0.1, 'triangle', 0.16, null, 160);
+    },
+
+    // Koop: Gegenstand übergeben – drei freundliche Töne
+    uebergabe: function () {
+      [660, 880, 1100].forEach(function (f, i) { ton(f, i * 0.05, 0.08, 'triangle', 0.12); });
+    },
+
     // Die Musik-Einstellungen haben sich geändert -> sofort übernehmen
     einstellungen: function () { if (laeuft()) planeMusik(); },
   };

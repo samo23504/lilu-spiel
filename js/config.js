@@ -163,8 +163,80 @@ Spiel.CONFIG = {
   },
 };
 
-// Die Namen der Modi in fester Reihenfolge (für Menüs und Speicher)
+/* =========================================================
+   Koop-Modus "Zu zweit": Lilu (rosa) und Blubb (blau) spielen zusammen.
+   Alle Koop-Werte stehen hier. Das Zeitlimit ist das gemeinsame
+   zeitLimit oben (gilt für alle Modi).
+   ========================================================= */
+Spiel.CONFIG.koop = {
+  name: 'Zu zweit',
+  look: 'abend',
+  musik: { grundTempo: 140, proStufe: 4, eilFaktor: 1.15, duester: false },
+
+  leben: 3,                  // gemeinsame Leben für beide
+  schutzNachTreffer: 2.0,    // Sekunden unverwundbar nach dem Neustart (Figur blinkt)
+  trefferAnim: 1.2,          // so lange dreht sich die getroffene Figur, bevor sie unten neu startet
+  zeitUmAnim: 1.3,           // Zeit abgelaufen: so lange läuft die Animation, dann Stufe von vorn
+  einblendDauer: 3.5,        // Einblendtext am Stufenanfang (Spiel steht still, Springen überspringt)
+  einblendSperre: 0.5,       // so lange nach dem Einblenden zählt Springen noch nicht als "Überspringen"
+  startAbstand: 30,          // Blubb startet so weit neben Lilu
+
+  // Die zwei Figuren: Name, Farbpalette und Tasten (e.code = Position auf der Tastatur)
+  spieler: [
+    { name: 'Lilu',  farben: { haut: '#ffb3cd', bauch: '#ffdce8', rand: '#e2729f', kiemen: '#ff6f9f', kiemenSpitze: '#ffc0d6', auge: '#2b2040' },
+      tasten: { links: ['KeyA'], rechts: ['KeyD'], hoch: ['KeyW'], runter: ['KeyS'], springen: ['Space'], aktion: ['KeyE'] },
+      tastenText: { laufen: 'W A S D', springen: 'Leertaste', aktion: 'E' } },
+    { name: 'Blubb', farben: { haut: '#a6d8ff', bauch: '#ddf1ff', rand: '#5b95d6', kiemen: '#4f8fe8', kiemenSpitze: '#c4e4ff', auge: '#1d2a4a' },
+      tasten: { links: ['ArrowLeft'], rechts: ['ArrowRight'], hoch: ['ArrowUp'], runter: ['ArrowDown'], springen: ['KeyL'], aktion: ['KeyK'] },
+      tastenText: { laufen: 'Pfeiltasten', springen: 'L', aktion: 'K' } },
+  ],
+
+  // Tragen: jeder kann EINEN Gegenstand tragen. Aktionstaste:
+  // neben dem anderen mit freien Händen -> übergeben, sonst ablegen; mit leeren Händen -> aufheben
+  tragen: {
+    aufhebAbstand: 16,       // so nah muss man an einem liegenden Gegenstand sein
+    uebergabeAbstand: 24,    // so nah müssen beide beieinander stehen zum Übergeben
+    fallSchwerkraft: 650,    // fallen gelassene Gegenstände fallen bis zur nächsten Plattform
+  },
+  // Was passiert mit einem getragenen Gegenstand, wenn sein Träger getroffen wird?
+  //   'fallen' = fällt an der Stelle zu Boden und kann wieder aufgehoben werden
+  //   'weg'    = ist verloren (verschwindet)
+  gegenstaende: {
+    laterne:   { beiTreffer: 'fallen' },
+    nudel:     { beiTreffer: 'fallen' },
+    ruehrstab: { beiTreffer: 'fallen' },
+    eiswaffel: { beiTreffer: 'weg' },     // Bosskampf: getroffen -> Eiswaffel verloren
+  },
+
+  /* Die 4 Koop-Stufen. Die eigentlichen Teamaufgaben (Hebel, Laterne,
+     Zaubertopf, Bosskampf) kommen in den nächsten Schritten dazu.
+     Bis dahin gilt in jeder Stufe: 3 Eiswaffeln sammeln, dann reicht
+     es, wenn EINER von beiden das Sternenlicht erreicht.
+       titel/aufgabe  Einblendtext am Stufenanfang
+       gegenstaende   liegen am Anfang auf dem Feld: [{art, x, traeger}]
+       Rest wie bei den Einzelspieler-Stufen (siehe oben). */
+  stufen: [
+    { name: 'Stufe 1', titel: 'Die zwei Hebel', aufgabe: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
+      layout: 'A', wolkenTempo: 55, ersterWurf: 2.5, wurfAbstand: [1.8, 2.8], doppelWurf: 0, maxWolken: 7, leiterChance: 0.25, sturmAnteil: 0,
+      gegenstaende: [] },
+    { name: 'Stufe 2', titel: 'Die Laterne', aufgabe: 'Vorschau: Mit E (Lilu) / K (Blubb) hebt ihr die Laterne auf, legt sie ab oder gebt sie weiter.',
+      layout: 'B', wolkenTempo: 62, ersterWurf: 2.5, wurfAbstand: [1.6, 2.5], doppelWurf: 0.1, maxWolken: 8, leiterChance: 0.35, sturmAnteil: 0,
+      gegenstaende: [{ art: 'laterne', x: 110, traeger: 0 }] },
+    { name: 'Stufe 3', titel: 'Der Zaubertopf', aufgabe: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
+      layout: 'B', wolkenTempo: 70, ersterWurf: 2.5, wurfAbstand: [1.4, 2.2], doppelWurf: 0.2, maxWolken: 9, leiterChance: 0.45, sturmAnteil: 0.1,
+      gegenstaende: [] },
+    { name: 'Stufe 4', titel: 'Bosskampf', aufgabe: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
+      layout: 'C', wolkenTempo: 78, ersterWurf: 2.5, wurfAbstand: [1.2, 2.0], doppelWurf: 0.25, maxWolken: 10, leiterChance: 0.5, sturmAnteil: 0.25,
+      gegenstaende: [] },
+  ],
+};
+
+// Die Namen der Einzelspieler-Modi in fester Reihenfolge (für Menüs)
 Spiel.MODI = ['mittel', 'schwer'];
+// Alle Modi mit eigenem Spielstand und Highscore (Einzelspieler + Koop)
+Spiel.SPEICHER_MODI = ['mittel', 'schwer', 'koop'];
+/** Einstellungen eines Modus (Name, Stufen, Musik, Look) – auch für 'koop'. */
+Spiel.modusDaten = function (modus) { return modus === 'koop' ? Spiel.CONFIG.koop : Spiel.CONFIG.modi[modus]; };
 
 // Mit "?debug" hinter der Adresse werden Trefferzonen angezeigt
 Spiel.DEBUG = /[?&]debug/.test(location.search);

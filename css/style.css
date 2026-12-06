@@ -215,6 +215,16 @@ body {
 }
 #knopf-sprung svg { width: 46%; height: 46%; fill: rgba(255, 255, 255, 0.9); display: block; margin: auto; }
 
+/* Aktions-Knopf (Koop): links über dem Sprung-Knopf, gut mit dem Daumen erreichbar */
+#knopf-aktion {
+  right: calc(var(--rand) + var(--sicher-rechts) + var(--sprung) * 0.82);
+  bottom: calc(var(--rand) + var(--sicher-unten) + var(--sprung) * 0.82);
+  width: calc(var(--sprung) * 0.75); height: calc(var(--sprung) * 0.75);
+  background: rgba(170, 215, 255, 0.28);
+}
+#knopf-aktion svg { width: 52%; height: 52%; fill: rgba(255, 255, 255, 0.9); display: block; margin: auto; }
+body:not(.koop) #knopf-aktion { display: none; }
+
 /* Joystick: in Ruhe als Hinweis unten links, beim Berühren unter dem Daumen */
 #joystick {
   position: absolute;
@@ -240,10 +250,16 @@ body {
 
 /* Anleitung am Handy: nur die Touch-Steuerung zeigen, am PC nur die Tastatur */
 .touch .intro-steuerung .nur-pc,
-body:not(.touch) .intro-steuerung .nur-touch { display: none; }
+body:not(.touch) .intro-steuerung .nur-touch,
+body:not(.touch) .nur-touch-text { display: none; }
+
+/* Ausgegrauter Knopf (z. B. "Online (bald)") */
+.menue-knopf:disabled { opacity: 0.4; cursor: default; }
+.menue-knopf:disabled:hover { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.5); transform: none; }
 .intro-steuerung { text-align: center; }
 
 /* Während ein Menü offen ist: keine Steuerung (die Anzeige bleibt sichtbar) */
 .menue-offen #joystick,
 .menue-offen #knopf-sprung,
+.menue-offen #knopf-aktion,
 .menue-offen #knopf-pause { display: none; }

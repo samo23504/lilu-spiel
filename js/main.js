@@ -119,8 +119,9 @@
   let kameraLevel = null;
   function aktualisiereKamera(dt) {
     if (!ansicht.kamera) { ansicht.kameraY = 0; return; }
-    const g = Spiel.spiel, sp = g.spieler;
-    const ziel = Spiel.begrenze(sp.y - ansicht.sichtH * C.touch.kameraLilu, 0, C.hoehe - ansicht.sichtH);
+    const g = Spiel.spiel;
+    const y = g.kameraZielY ? g.kameraZielY() : g.spieler.y;   // Koop: Mitte zwischen beiden Figuren
+    const ziel = Spiel.begrenze(y - ansicht.sichtH * C.touch.kameraLilu, 0, C.hoehe - ansicht.sichtH);
     if (g.level !== kameraLevel) { ansicht.kameraY = ziel; kameraLevel = g.level; }
     else ansicht.kameraY += (ziel - ansicht.kameraY) * (1 - Math.exp(-dt * C.touch.kameraTempo));
   }
@@ -139,15 +140,20 @@
     el('hud-zeit').classList.toggle('knapp', g.zeitRest <= 10);
     setzeHud('hud-stufe', String(g.stufeIndex + 1));
     setzeHud('hud-punkte', String(g.punkte));
-    setzeHud('hud-eis', g.eisGesammelt() + '/' + C.eis.anzahl);
-    el('hud-eis').classList.toggle('komplett', g.zielFrei);
+    // Aufgaben-Feld: im Einzelspiel die Eiswaffeln, im Koop die Aufgabe der Stufe
+    const aufgabe = g.hudAufgabe ? g.hudAufgabe()
+      : { name: 'Eis', wert: g.eisGesammelt() + '/' + C.eis.anzahl, komplett: g.zielFrei };
+    setzeHud('hud-eis-name', aufgabe.name);
+    setzeHud('hud-eis', aufgabe.wert);
+    el('hud-eis').classList.toggle('komplett', aufgabe.komplett);
     // Volle Herzen = übrige Leben, leere Herzen = verlorene Leben
     const voll = '♥'.repeat(g.leben);
-    const leer = '♡'.repeat(Math.max(0, C.spieler.startLeben - g.leben));
-    const vorher = hudWerte['hud-leben'];
+    const leer = '♡'.repeat(Math.max(0, (g.maxLeben || C.spieler.startLeben) - g.leben));
+    const vorher = hudWerte.lebenZahl;
+    hudWerte.lebenZahl = g.leben;
     setzeHud('hud-leben', voll + leer);
-    // Leben verloren -> Anzeige blinkt kurz rot auf
-    if (vorher !== undefined && vorher !== hudWerte['hud-leben'] && g.zustand === 'getroffen') {
+    // Leben verloren (weniger als im letzten Bild) -> Anzeige blinkt kurz rot auf
+    if (vorher !== undefined && g.leben < vorher && g.aktiv) {
       const anzeige = el('hud-leben');
       anzeige.classList.remove('verloren');
       void anzeige.offsetWidth;            // Trick: startet die CSS-Animation neu

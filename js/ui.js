@@ -42,15 +42,27 @@
       return '<h1>Lilu und das<br>Sternenlicht</h1>' +
         '<p class="untertitel">Hol das Sternenlicht von Graf Gewitter zurück!</p>' +
         knopf('neuesSpiel', 'Neues Spiel') +
-        // Für jeden Modus mit gespeichertem Spiel ein eigener Weiterspielen-Knopf
-        Spiel.MODI.map(function (m) {
+        knopf('zuZweit', 'Zu zweit') +
+        // Für jeden Modus mit gespeichertem Spiel ein eigener Weiterspielen-Knopf (auch Koop)
+        Spiel.SPEICHER_MODI.map(function (m) {
           const st = sp.spielstand(m);
-          return st ? knopf('weiterspielen', 'Weiterspielen: ' + C.modi[m].name + ' (Stufe ' + (st.stufe + 1) + ' · ' +
+          return st ? knopf('weiterspielen', 'Weiterspielen: ' + Spiel.modusDaten(m).name + ' (Stufe ' + (st.stufe + 1) + ' · ' +
                             '♥'.repeat(st.leben) + ')', m) : '';
         }).join('') +
         knopf('anleitung', 'Anleitung') +
         knopf('einstellungen', 'Einstellungen') +
-        '<p class="rekord">Rekord ' + Spiel.MODI.map(function (m) { return C.modi[m].name + ': ' + sp.highscore(m); }).join(' · ') + '</p>';
+        '<p class="rekord">Rekord ' + Spiel.SPEICHER_MODI.map(function (m) { return Spiel.modusDaten(m).name + ': ' + sp.highscore(m); }).join(' · ') + '</p>';
+    },
+    koop: function () {
+      return '<h2>Zu zweit</h2>' +
+        '<p class="untertitel">Lilu und Blubb spielen zusammen!</p>' +
+        knopf('koopStarten', 'Auf diesem Gerät') +
+        '<p class="klein">' + (Spiel.eingabe.istTouch
+          ? 'Braucht eine Tastatur für Blubb (Lilu kann auch per Touch spielen).'
+          : 'Beide an einer Tastatur.') + '</p>' +
+        '<button class="menue-knopf" disabled>Online (bald)</button>' +
+        '<p class="klein">Jeder an seinem eigenen Gerät – kommt später.</p>' +
+        knopf('zurueckStart', 'Zurück');
     },
     modus: function () {
       return '<h2>Wie schwer?</h2>' +
@@ -61,6 +73,7 @@
         knopf('zurueckStart', 'Zurück');
     },
     intro: function () {
+      if (introModus === 'koop') return koopIntro();
       // Die Zeilen blenden nacheinander ein (--v = Verzögerung, siehe style.css)
       return '<div class="intro">' +
         '<p class="intro-zeile" style="--v:0"><b>Graf Gewitter</b> hat das Sternenlicht gestohlen!</p>' +
@@ -111,6 +124,26 @@
     },
   };
 
+  /** Intro vor einem Koop-Spiel: Geschichte, Regeln und die Tasten beider Spieler. */
+  function koopIntro() {
+    const L = C.koop.spieler[0], B = C.koop.spieler[1];
+    const spalte = function (sp) {
+      const t = sp.tastenText;
+      return '<div><h3>' + sp.name + '</h3><p><b>' + t.laufen + '</b> laufen &amp; klettern<br><b>' + t.springen +
+        '</b> springen<br><b>' + t.aktion + '</b> Aktion</p></div>';
+    };
+    return '<div class="intro">' +
+      '<p class="intro-zeile" style="--v:0"><b>Lilu</b> und <b>Blubb</b> halten zusammen!</p>' +
+      '<p class="intro-zeile" style="--v:1">Löst die Aufgaben gemeinsam und holt das Sternenlicht zurück – es reicht, wenn <b>einer</b> von euch hinkommt.</p>' +
+      '<p class="intro-zeile klein" style="--v:2">Ihr habt ' + C.koop.leben + ' gemeinsame Leben. Wer getroffen wird, fängt unten neu an – der andere spielt weiter.</p>' +
+      '<div class="intro-steuerung intro-zeile" style="--v:3">' + spalte(L) + spalte(B) + '</div>' +
+      '<p class="intro-zeile klein" style="--v:4">Aktion = aufheben, ablegen oder dem anderen geben · <b>Esc</b> Pause' +
+        '<span class="nur-touch-text"><br>Lilu geht auch per Touch: Joystick links, ⇧ springen, ✋ Aktion</span></p>' +
+      knopf('introWeiter', 'Los geht\'s!') +
+      '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +
+      '</div>';
+  }
+
   function regler(name, text, wert) {
     return '<label class="regler">' + text + ' <span>' + Math.round(wert * 100) + ' %</span>' +
       '<input type="range" min="0" max="100" step="5" value="' + Math.round(wert * 100) + '" data-einstellung="' + name + '">' +
@@ -124,9 +157,12 @@
     waehleModus: function (k) {
       vollbild();
       introModus = k.dataset.modus;
+      Spiel.setzeAktivesSpiel(Spiel.game);
       game().zeigeKulisse(introModus);
       zeigeIntro();
     },
+    zuZweit: function () { vollbild(); zeige('koop'); },
+    koopStarten: function () { vollbild(); introModus = 'koop'; zeigeIntro(); },
     anleitung: function () { introModus = null; zeigeIntro(); },
     introWeiter: function () { weiterNachIntro(); },
     zurueckStart: function () { zeige('start'); },
@@ -136,7 +172,8 @@
       const stand = Spiel.speicher.spielstand(modus);
       if (!stand) { zeigeStart(); return; }
       vollbild();
-      game().fortsetzen(modus, stand);
+      if (modus === 'koop') Spiel.koop.fortsetzen(modus, stand);   // schaltet selbst auf das Koop-Spiel um
+      else { Spiel.setzeAktivesSpiel(Spiel.game); Spiel.game.fortsetzen(modus, stand); }
       schliessen();
     },
     einstellungen: function () { vorEinstellungen = aktuell; zeige('einstellungen'); },
@@ -184,6 +221,7 @@
     ebene.hidden = true;
     ebene.innerHTML = '';
     Spiel.eingabe.leeren();       // gedrückte Tasten aus dem Menü nicht ins Spiel mitnehmen
+    Spiel.koopEingabe.leeren();
     letzterZustand = game().zustand;
   }
 
@@ -201,12 +239,14 @@
   /** Intro überspringen: neues Spiel starten bzw. zurück ins Hauptmenü. */
   function weiterNachIntro() {
     if (aktuell !== 'intro' || performance.now() < introBereitAb) return;
-    if (introModus) { game().neuesSpiel(introModus); schliessen(); }
+    if (introModus === 'koop') { Spiel.koop.neuesSpiel(); schliessen(); }
+    else if (introModus) { game().neuesSpiel(introModus); schliessen(); }
     else zeigeStart();
   }
 
   function zeigeStart() {
-    // Hinter dem Startmenü steht Stufe 1 als Kulisse (wird nicht gespeichert)
+    // Hinter dem Startmenü steht Stufe 1 (Einzelspiel) als Kulisse (wird nicht gespeichert)
+    Spiel.setzeAktivesSpiel(Spiel.game);
     game().zeigeKulisse();
     letzterZustand = game().zustand;
     zeige('start');
@@ -218,7 +258,7 @@
   }
 
   function fokusierbare() {
-    return Array.prototype.slice.call(ebene.querySelectorAll('button, input'));
+    return Array.prototype.slice.call(ebene.querySelectorAll('button:not([disabled]), input'));
   }
 
   /* ---------- Tastatur im Menü ---------- */
@@ -234,7 +274,7 @@
       if (aktuell === null) pausiere();
       else if (aktuell === 'pause') schliessen();
       else if (aktuell === 'einstellungen') AKTIONEN.zurueck();
-      else if (aktuell === 'modus') AKTIONEN.zurueckStart();
+      else if (aktuell === 'modus' || aktuell === 'koop') AKTIONEN.zurueckStart();
       return;
     }
     if (aktuell === null) return;

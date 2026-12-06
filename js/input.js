@@ -28,13 +28,20 @@
 
     // "Einmal-Ereignisse": werden gesetzt und vom Spiel abgeholt
     _sprung: false,
+    _aktion: false,                 // Aktions-Knopf (nur im Koop-Modus sichtbar)
     _bestaetigen: false,
 
     /** Gibt true zurück, wenn seit dem letzten Abholen Springen gedrückt wurde. */
     nimmSprung: function () { const s = this._sprung; this._sprung = false; return s; },
 
+    /** Wie nimmSprung, für den Aktions-Knopf. */
+    nimmAktion: function () { const a = this._aktion; this._aktion = false; return a; },
+
+    /** Wird der Aktions-Knopf gerade gehalten? */
+    aktionGehalten: function () { return !!(touchHalter.aktion && touchHalter.aktion.size > 0); },
+
     /** Vergisst alle Einmal-Ereignisse (z. B. wenn ein Menü geschlossen wird). */
-    leeren: function () { this._sprung = false; this._bestaetigen = false; },
+    leeren: function () { this._sprung = false; this._aktion = false; this._bestaetigen = false; },
 
     /** Springen, Enter oder Tippen zählt als Bestätigung. */
     nimmBestaetigung: function () {
@@ -106,6 +113,7 @@
       touchHalter[aktion].add(e.pointerId);
       knopf.classList.add('aktiv');
       if (aktion === 'sprung') eingabe._sprung = true;
+      if (aktion === 'aktion') eingabe._aktion = true;
       aktualisiere();
     });
     knopf.addEventListener('pointerup', loslassen);
