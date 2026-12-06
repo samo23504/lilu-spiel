@@ -52,27 +52,32 @@
 
   /* ================= Zwischenbilder (Cache) ================= */
 
-  // Legt ein unsichtbares Canvas in Bildschirm-Auflösung an, in das wir
-  // mit Spielfeld-Koordinaten malen können.
+  // Größe des ganzen Spielfelds in echten Bildpunkten (bei der aktuellen Vergrößerung)
+  function zwischenbildGroesse(ctx) {
+    const k = ctx.getTransform().a;
+    return { b: Math.round(C.breite * k), h: Math.round(C.hoehe * k) };
+  }
+
+  // Legt ein unsichtbares Canvas in der Größe des ganzen Spielfelds an,
+  // in das wir mit Spielfeld-Koordinaten malen können.
   function neuesZwischenbild(ctx) {
+    const g = zwischenbildGroesse(ctx);
     const c = document.createElement('canvas');
-    c.width = ctx.canvas.width;
-    c.height = ctx.canvas.height;
+    c.width = g.b;
+    c.height = g.h;
     const k = c.getContext('2d');
     k.setTransform(c.width / C.breite, 0, 0, c.height / C.hoehe, 0, 0);
     return { canvas: c, k: k };
   }
 
+  // Zeichnet das Zwischenbild über das ganze Spielfeld (Rand und Kamera stecken in der Transformation)
   function kopiereZwischenbild(ctx, bild) {
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(bild, 0, 0);
-    ctx.restore();
+    ctx.drawImage(bild, 0, 0, C.breite, C.hoehe);
   }
 
   const himmelCache = { bild: null, b: 0, h: 0, lava: false };
   function himmelBild(ctx, lava) {
-    const b = ctx.canvas.width, h = ctx.canvas.height;
+    const { b, h } = zwischenbildGroesse(ctx);
     if (himmelCache.bild && himmelCache.b === b && himmelCache.h === h && himmelCache.lava === lava) return himmelCache.bild;
     const z = neuesZwischenbild(ctx);
     if (lava) maleLavaHimmel(z.k); else maleHimmel(z.k);
@@ -82,7 +87,7 @@
 
   const levelCache = { bild: null, level: null, b: 0, h: 0 };
   function levelBild(ctx, level) {
-    const b = ctx.canvas.width, h = ctx.canvas.height;
+    const { b, h } = zwischenbildGroesse(ctx);
     if (levelCache.bild && levelCache.level === level && levelCache.b === b && levelCache.h === h) return levelCache.bild;
     const z = neuesZwischenbild(ctx);
     for (const L of level.leitern) maleLeiter(z.k, level, L);
@@ -889,7 +894,9 @@
     const alpha = Math.min(1, (1.6 - g.zeit) * 2);
     const s = 0.8 + Math.min(1, g.zeit * 5) * 0.2;
     ctx.save();
-    ctx.translate(C.breite / 2, C.hoehe / 2);
+    // Mitte des sichtbaren Bereichs (am Handy kann die Kamera nur einen Teil zeigen)
+    const a = Spiel.ansicht;
+    ctx.translate(C.breite / 2, a ? a.kameraY + a.sichtH / 2 : C.hoehe / 2);
     ctx.scale(s, s);
     ctx.lineWidth = 5;
     umrandeterText(ctx, g.stufe.name, 0, 0, 'bold 30px sans-serif', alpha);

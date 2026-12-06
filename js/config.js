@@ -19,6 +19,23 @@ Spiel.CONFIG = {
   // Countdown pro Stufe in Sekunden – gilt für ALLE Modi (Mittel, Schwer und später Koop)
   zeitLimit: 120,
 
+  /* Handy/Tablet: Spielfeld im Vollbild, Steuerung liegt darüber.
+     Größen in Bildschirm-Pixeln (CSS-Pixel), Winkel in Grad. */
+  touch: {
+    joystickGroesse: 124,    // Durchmesser des Joysticks
+    toteZone: 0.25,          // so weit (Anteil vom Radius) darf der Daumen wandern, ohne dass Lilu läuft
+    kletterWinkel: 40,       // Daumen höchstens so weit schräg von "genau hoch/runter" -> klettern, sonst laufen
+    mitziehen: 1.25,         // zieht der Daumen weiter als Radius × das, wandert der Joystick mit
+    randAbstand: 26,         // Abstand von Joystick-Ruheplatz und Sprung-Knopf zum Bildschirmrand
+    sprungGroesse: 88,       // Durchmesser des Sprung-Knopfs
+    daumenZone: 150,         // Hochformat: so viel Platz bleibt unten für Joystick und Sprung-Knopf
+                             // (passt das Spielfeld dann nicht ganz, folgt die Kamera Lilu)
+    querBreite: 0.62,        // Querformat: Spielfeld höchstens so breit (Anteil der Bildschirmbreite) ...
+    querSichtbar: 0.6,       // ... und mindestens so viel der Spielfeld-Höhe gleichzeitig sichtbar
+    kameraLilu: 0.62,        // Kamera hält Lilus Füße auf dieser Höhe des Bildes (0 = oben, 1 = unten)
+    kameraTempo: 5,          // wie schnell die Kamera folgt (größer = schneller)
+  },
+
   spieler: {
     laufTempo: 85,
     sprungKraft: 235,        // Startgeschwindigkeit nach oben (ergibt ca. 42 px Sprunghöhe)

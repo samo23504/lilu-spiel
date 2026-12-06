@@ -1,0 +1,17 @@
+{
+  "name": "Lilu und das Sternenlicht",
+  "short_name": "Lilu",
+  "description": "Hol das Sternenlicht von Graf Gewitter zurück!",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#2e2a5a",
+  "theme_color": "#2e2a5a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

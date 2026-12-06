@@ -43,14 +43,6 @@ body {
   align-items: center;
   padding: 20px 12px;
 }
-/* Handy quer: Sprung-Knopf unten, wo der Daumen ist */
-.touch.quer #rechts { justify-content: flex-end; }
-/* Handy quer: Anzeige kompakt in 2 Spalten, damit das Steuerkreuz darunter Platz hat */
-.touch.quer .seite { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
-.touch.quer .hud { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
-.touch.quer .hud-name { font-size: 9px; }
-.touch.quer .hud-feld span:last-child { font-size: 16px; }
-.touch.quer .hud-feld #hud-leben { font-size: 20px; }
 .quer #hud-oben,
 .quer #steuerung { display: none; }
 
@@ -183,7 +175,6 @@ body {
 /* Countdown: groß; in den letzten 10 Sekunden rot und pulsierend */
 .hud-feld #hud-zeit { font-size: 30px; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
 .hoch .hud-feld #hud-zeit { font-size: 24px; }
-.touch.quer .hud-feld #hud-zeit { font-size: 20px; }
 #hud-zeit.knapp { color: #ff4d5e; animation: zeit-knapp 0.5s ease-in-out infinite alternate; }
 @keyframes zeit-knapp {
   from { transform: scale(1); text-shadow: 0 0 0 rgba(255, 60, 80, 0); }
@@ -204,52 +195,116 @@ body {
 .info h2 { font-size: 16px; margin-bottom: 6px; letter-spacing: 1px; }
 .info b { background: rgba(255, 255, 255, 0.18); border-radius: 4px; padding: 0 5px; }
 
-/* ---------- Touch-Knöpfe ---------- */
-body:not(.touch) #pad-links,
-body:not(.touch) #pad-rechts { display: none; }
-.touch #tasten-info { display: none; }
+/* =========================================================
+   Handy/Tablet (body.touch): Spielfeld im Vollbild,
+   Anzeige und Steuerung liegen halb durchsichtig darüber.
+   Größen (--joy, --sprung, --rand, --seite) setzt js/main.js
+   aus CONFIG.touch. Am PC ist das alles unsichtbar.
+   ========================================================= */
+#touch-ebene { display: none; }
 
-.pad { --k: 58px; }
+.touch #links,
+.touch #rechts,
+.touch #hud-oben,
+.touch #steuerung { display: none; }
+.touch #app { display: block; }
+.touch #rahmen { position: fixed; inset: 0; }
+.touch #leinwand { position: absolute; inset: 0; border-radius: 0; box-shadow: none; }
+.touch #menue { border-radius: 0; z-index: 2; }
+.touch .karte { width: min(78%, 22em); }
 
-#pad-links {
-  display: grid;
-  grid-template-columns: repeat(3, var(--k));
-  grid-template-rows: repeat(3, var(--k));
-  gap: 4px;
-}
-#pad-links [data-taste="hoch"]   { grid-column: 2; grid-row: 1; }
-#pad-links [data-taste="links"]  { grid-column: 1; grid-row: 2; }
-#pad-links [data-taste="rechts"] { grid-column: 3; grid-row: 2; }
-#pad-links [data-taste="runter"] { grid-column: 2; grid-row: 3; }
-
-#pad-rechts { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-
-.knopf {
-  width: 100%;
-  height: 100%;
-  border-radius: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
-  font-size: calc(var(--k) * 0.38);
-  font-family: inherit;
+.touch #touch-ebene {
+  /* Abstand zu Notch und abgerundeten Ecken (touch.js liest das aus) */
+  --sicher-oben: env(safe-area-inset-top, 0px);
+  --sicher-unten: env(safe-area-inset-bottom, 0px);
+  --sicher-links: env(safe-area-inset-left, 0px);
+  --sicher-rechts: env(safe-area-inset-right, 0px);
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   touch-action: none;
-}
-.knopf.aktiv { background: rgba(255, 255, 255, 0.45); }
-
-.knopf.pause {
-  width: calc(var(--k) * 0.85);
-  height: calc(var(--k) * 0.85);
-  border-radius: 50%;
-  font-size: calc(var(--k) * 0.3);
-  font-weight: 700;
+  line-height: 1.2;
 }
 
-.knopf.sprung {
-  width: calc(var(--k) * 1.7);
-  height: calc(var(--k) * 1.7);
-  border-radius: 50%;
-  font-size: calc(var(--k) * 0.3);
-  font-weight: 700;
-  background: rgba(255, 170, 205, 0.3);
+/* Anzeige: hochkant als Leiste oben, quer als Spalte im linken Seitenstreifen */
+#touch-hud { position: absolute; pointer-events: none; }
+.touch.hoch #touch-hud {
+  top: 0; left: 0; right: 0;
+  padding: calc(5px + var(--sicher-oben)) calc(60px + var(--sicher-rechts)) 5px calc(8px + var(--sicher-links));
+  background: linear-gradient(to bottom, rgba(20, 12, 45, 0.55), rgba(20, 12, 45, 0.25));
 }
+.touch.quer #touch-hud {
+  top: calc(8px + var(--sicher-oben));
+  left: calc(6px + var(--sicher-links));
+  width: calc(var(--seite) - 12px - var(--sicher-links));
+}
+.touch .hud { gap: 6px; }
+.touch.quer .hud { flex-direction: column; align-items: center; }
+.touch .hud-name { font-size: 9px; }
+.touch .hud-feld span:last-child { font-size: 17px; }
+.touch .hud-feld #hud-zeit { font-size: 19px; }
+.touch .hud-feld #hud-leben { font-size: 21px; letter-spacing: 1px; }
+
+/* Runde, halb durchsichtige Knöpfe */
+.rund-knopf {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-family: inherit;
+  font-weight: 700;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Unsichtbar größere Trefferfläche, damit der Daumen nicht danebentippt */
+.rund-knopf::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; }
+.rund-knopf.aktiv { background: rgba(255, 255, 255, 0.42); transform: scale(0.94); }
+
+#knopf-pause {
+  top: calc(6px + var(--sicher-oben));
+  right: calc(8px + var(--sicher-rechts));
+  width: 42px; height: 42px;
+  font-size: 14px;
+  background: rgba(20, 12, 45, 0.35);
+}
+
+#knopf-sprung {
+  right: calc(var(--rand) + var(--sicher-rechts));
+  bottom: calc(var(--rand) + var(--sicher-unten));
+  width: var(--sprung); height: var(--sprung);
+  background: rgba(255, 170, 205, 0.28);
+}
+#knopf-sprung svg { width: 46%; height: 46%; fill: rgba(255, 255, 255, 0.9); display: block; margin: auto; }
+
+/* Joystick: in Ruhe als Hinweis unten links, beim Berühren unter dem Daumen */
+#joystick {
+  position: absolute;
+  width: var(--joy); height: var(--joy);
+  margin: calc(var(--joy) / -2) 0 0 calc(var(--joy) / -2);   /* left/top = Mitte */
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.16) 100%);
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+#joystick.aktiv { opacity: 0.85; transition: none; }
+#joystick-knauf {
+  position: absolute;
+  left: 30%; top: 30%; width: 40%; height: 40%;
+  border-radius: 50%;
+  background: rgba(255, 200, 222, 0.75);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 2px 8px rgba(30, 10, 50, 0.4);
+}
+
+/* Anleitung am Handy: nur die Touch-Steuerung zeigen */
+.touch .intro-steuerung .nur-pc { display: none; }
+.touch .intro-steuerung { text-align: center; }
+
+/* Während ein Menü offen ist: keine Steuerung (die Anzeige bleibt sichtbar) */
+.menue-offen #joystick,
+.menue-offen #knopf-sprung,
+.menue-offen #knopf-pause { display: none; }

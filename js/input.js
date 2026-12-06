@@ -24,6 +24,7 @@
     links: false, rechts: false, hoch: false, runter: false,
     istTouch: window.matchMedia && window.matchMedia('(pointer: coarse)').matches,
     beiTouchErkannt: null,          // main.js hängt sich hier ein, um das Layout anzupassen
+    joy: { links: false, rechts: false, hoch: false, runter: false }, // Richtung des Joysticks (js/touch.js)
 
     // "Einmal-Ereignisse": werden gesetzt und vom Spiel abgeholt
     _sprung: false,
@@ -43,13 +44,14 @@
     },
   };
 
-  // Rechnet den Zustand aus Tastatur + Touch zusammen
+  // Rechnet den Zustand aus Tastatur + Touch-Knöpfen + Joystick zusammen
   function aktualisiere() {
     ['links', 'rechts', 'hoch', 'runter'].forEach(function (a) {
       const touch = touchHalter[a] && touchHalter[a].size > 0;
-      eingabe[a] = gedrueckt.has(a) || touch;
+      eingabe[a] = gedrueckt.has(a) || touch || eingabe.joy[a];
     });
   }
+  eingabe.aktualisiere = aktualisiere;
 
   /* ---------- Tastatur ---------- */
   window.addEventListener('keydown', function (e) {

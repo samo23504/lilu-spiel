@@ -23,6 +23,8 @@
   let introBereitAb = 0;       // kurze Sperre, damit der Auswahl-Klick das Intro nicht gleich überspringt
 
   const game = function () { return Spiel.game; };
+  // Am Handy beim Losspielen in den Vollbildmodus wechseln (siehe touch.js)
+  const vollbild = function () { if (Spiel.vollbild) Spiel.vollbild(); };
 
   /* ---------- Bildschirm-Vorlagen ---------- */
   function knopf(aktion, text, modus) {
@@ -66,8 +68,8 @@
         '<p class="intro-zeile" style="--v:2">und hol es dir zurück, <b>bevor die Zeit abläuft!</b></p>' +
         '<p class="intro-zeile klein" style="--v:3">Weiche seinen Wolken aus oder spring drüber. Ein Stern macht dich kurz unbesiegbar.</p>' +
         '<div class="intro-steuerung intro-zeile" style="--v:4">' +
-          '<div><h3>Tastatur</h3><p><b>← →</b> laufen<br><b>↑ ↓</b> klettern<br><b>Leertaste</b> springen<br><b>Esc</b> Pause</p></div>' +
-          '<div><h3>Touch</h3><p><b>◀ ▶</b> laufen<br><b>▲ ▼</b> klettern<br><b>Sprung</b> springen<br><b>II</b> Pause</p></div>' +
+          '<div class="nur-pc"><h3>Tastatur</h3><p><b>← →</b> laufen<br><b>↑ ↓</b> klettern<br><b>Leertaste</b> springen<br><b>Esc</b> Pause</p></div>' +
+          '<div><h3>Touch</h3><p><b>Linke Hälfte</b> Daumen auflegen und schieben: laufen &amp; klettern<br><b>⇧</b> rechts springen<br><b>II</b> Pause</p></div>' +
         '</div>' +
         '<p class="intro-weiter">Weiter mit beliebiger Taste oder Tippen</p>' +
         '</div>';
@@ -115,9 +117,10 @@
 
   /* ---------- Was die Knöpfe tun ---------- */
   const AKTIONEN = {
-    neuesSpiel: function () { zeige('modus'); },
+    neuesSpiel: function () { vollbild(); zeige('modus'); },
     // Modus gewählt -> erst das Intro (Kulisse schon im Look des Modus), dann Stufe 1
     waehleModus: function (k) {
+      vollbild();
       introModus = k.dataset.modus;
       game().zeigeKulisse(introModus);
       zeigeIntro();
@@ -129,6 +132,7 @@
       const modus = k.dataset.modus;
       const stand = Spiel.speicher.spielstand(modus);
       if (!stand) { zeigeStart(); return; }
+      vollbild();
       game().fortsetzen(modus, stand);
       schliessen();
     },
