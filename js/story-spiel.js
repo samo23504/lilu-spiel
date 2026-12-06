@@ -6,6 +6,7 @@
      szene   Bild-Szene mit Sprechblasen (story-szenen.js)
      karte   Weltkarte zum Herumlaufen (story-karte.js)
      level   ein Level einer Welt (story-logik.js)
+     volley  Minispiel Wolken-Volleyball in der Hütte von Welt 1 (story-volley.js)
    Der Laden ist ein Menü (ui.js: storyLaden), die Level-Auswahl auch (storyWelt).
 
    Gleiche Schnittstelle wie Spiel.koop / Spiel.endlos, damit
@@ -20,11 +21,12 @@
   const S = C.story;
 
   let stand = null;       // Spielstand (siehe storage.js: bereinigeStory)
-  let ort = 'karte';      // 'szene' | 'karte' | 'level'
+  let ort = 'karte';      // 'szene' | 'karte' | 'level' | 'volley'
   let z = null;           // Zustand des aktuellen Ortes (Karte, später Level ...)
   let szene = null;       // { name, nr, t, danach }
   let farben = null;      // Paletten [Lilu, Blubb]
   let accessoires = [null, null];
+  let belohnung = 0;      // Volleyball: so viele Splitter gab es für das letzte Spiel
 
   function neuerStand() {
     return { splitter: 0, freiBis: 1, levels: {}, huetten: {}, gesehen: [], pos: null };
@@ -96,6 +98,46 @@
     speichere();
   }
 
+  /* ---------- Minispiel-Hütten ---------- */
+  function starteVolley() {
+    ort = 'volley';
+    z = Spiel.StoryVolley.neu();
+    belohnung = 0;
+  }
+
+  /** Nach dem Minispiel: vor der Hütte wieder auf die Karte. */
+  function zurKarteVorHuette(welt) {
+    const h = Spiel.STORY.welten[welt - 1].huette;
+    stand.pos = { x: h.x, y: h.y + 20 };
+    zurKarte();
+  }
+
+  /** Spiel fertig: Sternsplitter für beide (höchstens maxBelohnung pro Hütte). */
+  function volleyBelohnung(welt) {
+    const V = S.volley, schon = stand.huetten[welt] || 0;
+    belohnung = Math.max(0, Math.min(V.belohnung, V.maxBelohnung - schon));
+    stand.huetten[welt] = schon + belohnung;
+    stand.splitter += belohnung;
+    speichere();
+  }
+
+  function volleyEreignisse(liste) {
+    const s = Spiel.sound;
+    liste.forEach(function (e) {
+      if (e.typ === 'sieg') volleyBelohnung(1);
+      if (!s) return;
+      switch (e.typ) {
+        case 'sprung': s.sprung(); break;
+        case 'schlag': s.wolkeUebersprungen(); break;
+        case 'schmettern': s.meilenstein(); break;
+        case 'netz': s.hebelZurueck(); break;
+        case 'wand': s.hebelTick(); break;
+        case 'punkt': s.stern(); break;
+        case 'sieg': s.geschafft(); break;
+      }
+    });
+  }
+
   function levelEreignisse(liste) {
     const s = Spiel.sound;
     if (!s) return;
@@ -161,7 +203,8 @@
     }
     if (o.art === 'laden') { speichere(); Spiel.ui.zeigeLaden(); return; }
     if (o.art === 'welt') { speichere(); Spiel.ui.zeigeWelt(o.welt); return; }
-    // Welten und Hütten kommen in den nächsten Schritten
+    if (o.art === 'huette' && o.welt === 1) { speichere(); starteVolley(); return; }
+    // die anderen Hütten kommen später
     z.hinweis = { text: o.name + ' öffnet bald!', zeit: 2 };
   }
 
@@ -186,7 +229,7 @@
     get ort() { return ort; },
     get stand() { return stand; },
     get inSzene() { return ort === 'szene'; },
-    get imLevel() { return ort === 'level'; },
+    get imLevel() { return ort === 'level' || ort === 'volley'; },
 
     /** Für die Level-Auswahl (ui.js): Liste der Level einer Welt mit Stand. */
     weltLevel: function (welt) {
@@ -200,7 +243,9 @@
     /** Level starten (aus der Level-Auswahl). */
     starteLevel: function (id) { if (levelOffen(id)) starteLevel(id); },
     /** Pausenmenü: Level verlassen, zurück zur Karte (nichts wird gewertet). */
-    levelVerlassen: function () { if (ort === 'level') { const welt = Number(z.id.split('-')[0]); zurKarteVorWelt(welt); speichere(); } },
+    levelVerlassen: function () {
+      if (ort === 'volley') { zurKarteVorHuette(1); speichere(); return; }
+      if (ort === 'level') { const welt = Number(z.id.split('-')[0]); zurKarteVorWelt(welt); speichere(); } },
 
     modusDaten: function () { return S; },
     istLetzteStufe: function () { return false; },
@@ -242,7 +287,7 @@
 
     neuesSpiel: function () { this.starte(this.geschummelt); },
     starteStufe: function () { },
-    stufeNeuStarten: function () { if (ort === 'level') starteLevel(z.id); },
+    stufeNeuStarten: function () { if (ort === 'level') starteLevel(z.id); else if (ort === 'volley') starteVolley(); },
 
     update: function (dt) {
       const e0 = Spiel.koopEingabe.hole(0), e1 = Spiel.koopEingabe.hole(1);
@@ -261,6 +306,14 @@
         else if (z.zustand === 'verloren' && z.warten > S.level.neustartWarten) starteLevel(z.id);
         return;
       }
+      if (ort === 'volley') {
+        Spiel.StoryVolley.schritt(z, [e0, e1], dt);
+        const liste = z.ereignisse;
+        z.ereignisse = [];
+        volleyEreignisse(liste);
+        if (z.zustand === 'ende' && z.warten > 2 && (tippen || e0.springen || e1.springen || e0.aktion || e1.aktion)) zurKarteVorHuette(1);
+        return;
+      }
       if (ort === 'karte') {
         Spiel.StoryKarte.schritt(z, [e0, e1], dt);
         const liste = z.ereignisse;
@@ -275,6 +328,7 @@
     zeichne: function (ctx) {
       if (ort === 'szene' && szene) Spiel.storySzenen.zeichne(ctx, szene.name, szene.nr, szene.t, farben, accessoires);
       else if (ort === 'level' && z) Spiel.storyZeichneLevel(ctx, z, { farben: farben, accessoires: accessoires });
+      else if (ort === 'volley' && z) Spiel.storyZeichneVolley(ctx, z, { farben: farben, accessoires: accessoires, belohnung: belohnung });
       else if (ort === 'karte' && z) {
         Spiel.storyZeichneKarte(ctx, z, {
           farben: farben, accessoires: accessoires,

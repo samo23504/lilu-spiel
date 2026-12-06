@@ -642,6 +642,24 @@ Spiel.CONFIG.story = {
     buchstabenProSekunde: 45,// so schnell erscheint der Text in der Sprechblase
     sperre: 0.35,            // so lange nach einem Bild kann man nicht weiterdrücken (kein Versehen)
   },
+  // Minispiel-Hütte Welt 1: Wolken-Volleyball (gegeneinander)
+  volley: {
+    bodenY: 440,             // Höhe des Wolkenbodens
+    netzX: 180, netzOben: 372, netzBreite: 6,   // Netz in der Mitte (zu hoch zum Drüberspringen)
+    ballRadius: 10,
+    schwerkraft: 250,        // der Wolkenball fällt langsamer als die Figuren
+    schlag: 245,             // so schnell fliegt der Ball nach einer Berührung
+    schmetter: 300,          // ... und so schnell, wenn man dabei in der Luft ist
+    minHoch: 170,            // nach einem Schlag fliegt der Ball mindestens so schnell nach oben
+    zumGegner: 70,           // Schubs in Richtung der anderen Seite
+    koerperRadius: 13,       // Trefferkreis der Figur (Mitte etwas über den Füßen)
+    schlagSperre: 0.25,      // so lange kann dieselbe Figur nicht gleich nochmal schlagen
+    aufschlagHoehe: 250,     // hier erscheint der Ball zum Aufschlag
+    pause: 1.3,              // Pause nach einem Punkt
+    gewinnPunkte: 5,         // wer zuerst so viele Punkte hat, gewinnt
+    belohnung: 2,            // Sternsplitter pro fertigem Spiel ...
+    maxBelohnung: 10,        // ... aber höchstens so viele pro Hütte insgesamt
+  },
 };
 
 // Alle Modi mit eigenem Spielstand und Highscore (Einzelspieler + Koop; die Story speichert extra)

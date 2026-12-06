@@ -550,6 +550,88 @@
   };
 
   /**
+   * Minispiel Wolken-Volleyball zeichnen. z = Zustand aus story-volley.js,
+   * info = { farben, accessoires, belohnung (so viele ✦ gibt es am Ende), hinweis }
+   */
+  Spiel.storyZeichneVolley = function (ctx, z, info) {
+    const M = Spiel.mal, V = C.story.volley;
+    const zeit = performance.now() / 1000;
+    const a = Spiel.ansicht;
+    zeichneLevelHimmel(ctx, zeit);
+    z.level.traeger.forEach(function (t) { zeichneWolkenPlattform(ctx, t); });
+    // Netz: zwei Pfosten mit Maschen
+    const nx = V.netzX, oben = V.netzOben, unten = V.bodenY;
+    ctx.fillStyle = '#b48a64';
+    ctx.fillRect(nx - 2, oben - 4, 4, unten - oben + 4);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 1;
+    for (let y = oben + 6; y < unten; y += 8) { ctx.beginPath(); ctx.moveTo(nx - 3, y); ctx.lineTo(nx + 3, y); ctx.stroke(); }
+    ctx.fillStyle = '#ff8fb8';
+    ctx.beginPath(); ctx.arc(nx, oben - 5, 4, 0, PI2); ctx.fill();
+
+    const b = z.ball;
+    if (b && z.zustand !== 'ende') {
+      // Schatten auf dem Boden zeigt, wo der Ball landet
+      const hoehe = Math.max(0, V.bodenY - b.y);
+      ctx.fillStyle = 'rgba(60, 60, 120, ' + Math.max(0.08, 0.3 - hoehe / 1200) + ')';
+      ctx.beginPath(); ctx.ellipse(b.x, V.bodenY + 2, Math.max(4, 11 - hoehe / 40), 3, 0, 0, PI2); ctx.fill();
+      // Wolkenball (blinkt beim Aufschlag-Warten)
+      const blink = z.zustand === 'punkt' ? 0.35 + 0.3 * Math.sin(zeit * 12) : 1;
+      if (z.zustand !== 'punkt' || z.warten > V.pause * 0.4) {
+        ctx.save(); ctx.globalAlpha = blink; ctx.translate(b.x, b.y); ctx.rotate(b.dreh);
+        const r = V.ballRadius;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, PI2); ctx.fill();
+        ctx.fillStyle = '#e4ecff';
+        ctx.beginPath(); ctx.arc(-3, 3, r * 0.55, 0, PI2); ctx.fill();
+        ctx.strokeStyle = '#9fb8ee'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, r - 0.8, 0, PI2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.45, 0.4, 3.6); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    z.spieler.forEach(function (sp, nr) { M.figur(ctx, sp, z.animZeit, info.farben[nr], info.accessoires[nr]); });
+    M.texte(ctx, z.texte);
+
+    // Punktestand oben
+    const namen = C.koop.spieler;
+    zeichnePanel(ctx, C.breite / 2 - 90, a.kameraY + 8, 180, 38);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillStyle = info.farben[0].ui || '#ff8fb8'; ctx.fillText(String(z.punkte[0]), C.breite / 2 - 50, a.kameraY + 35);
+    ctx.fillStyle = info.farben[1].ui || '#8fd0ff'; ctx.fillText(String(z.punkte[1]), C.breite / 2 + 50, a.kameraY + 35);
+    ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#ffe9a8';
+    ctx.fillText('Wolken-Volleyball', C.breite / 2, a.kameraY + 22);
+    ctx.font = '10px sans-serif'; ctx.fillStyle = '#ffffff';
+    ctx.fillText('bis ' + V.gewinnPunkte, C.breite / 2, a.kameraY + 37);
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(namen[0].name, C.breite / 2 - 50, a.kameraY + 56);
+    ctx.fillText(namen[1].name, C.breite / 2 + 50, a.kameraY + 56);
+
+    // Erklärung am Anfang
+    if (z.zeit < 4 && z.zustand !== 'ende' && !Spiel.ui.offen()) {
+      const alpha = Math.min(1, (4 - z.zeit) * 2);
+      ctx.save(); ctx.globalAlpha = alpha;
+      zeichnePanel(ctx, 20, a.kameraY + 70, C.breite - 40, 50);
+      ctx.restore();
+      M.text(ctx, 'Schlagt den Wolkenball über das Netz!', C.breite / 2, a.kameraY + 90, '12px sans-serif', alpha);
+      M.text(ctx, 'Im Sprung wird es ein Schmetterball.', C.breite / 2, a.kameraY + 108, '12px sans-serif', alpha);
+    }
+
+    if (z.zustand === 'ende' && z.warten > 0.6) {
+      const mitte = a.kameraY + a.sichtH / 2;
+      zeichnePanel(ctx, 30, mitte - 80, C.breite - 60, 160);
+      M.text(ctx, namen[z.sieger].name + ' gewinnt!', C.breite / 2, mitte - 48, 'bold 22px sans-serif', 1, '#ffe766');
+      M.text(ctx, z.punkte[0] + ' : ' + z.punkte[1], C.breite / 2, mitte - 18, 'bold 16px sans-serif', 1);
+      M.text(ctx, info.belohnung > 0 ? 'Belohnung für euch beide: +' + info.belohnung + ' ✦' : 'Die Hütte hat keine Sternsplitter mehr –',
+        C.breite / 2, mitte + 10, 'bold 13px sans-serif', 1, '#ffe9a8');
+      if (!(info.belohnung > 0)) M.text(ctx, 'aber Spaß macht es trotzdem!', C.breite / 2, mitte + 28, '12px sans-serif', 1);
+      if (z.warten > 2) {
+        M.text(ctx, 'Weiter: Springen oder Tippen', C.breite / 2, mitte + 56, 'bold 11px sans-serif', 0.6 + 0.4 * Math.sin(zeit * 5));
+      }
+    }
+  };
+
+  /**
    * Weltkarte zeichnen. z = Zustand aus story-karte.js,
    * info = { farben: [Palette, Palette], accessoires, levels(welt) -> Anzahl geschaffter Level, fertig(welt) -> bool }
    */
