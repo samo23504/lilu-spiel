@@ -286,11 +286,19 @@
     merke: function (id) { Spiel.speicher.merkeHinweis(id); },
   };
 
-  /** Hüpfender Pfeil mit Text über (x, y) (y = Oberkante des Dings). */
-  Spiel.zeichneHinweisPfeil = function (ctx, x, y, text, zeit, farbe) {
+  /** Hüpfender Pfeil mit Text über (x, y) (y = Oberkante des Dings).
+      Ist oben kein Platz (Bildrand), steht der Hinweis darunter (unten = Höhe des Dings) und zeigt nach oben. */
+  Spiel.zeichneHinweisPfeil = function (ctx, x, y, text, zeit, farbe, unten) {
     const hupf = Math.abs(Math.sin(zeit * 4)) * 6;
+    const a = Spiel.ansicht || { kameraY: 0 };
+    const kopf = y - 8 - 36 < a.kameraY + 30;     // oben kein Platz?
     const py = y - 8 - hupf;
     ctx.save();
+    if (kopf) {   // an der Unterkante spiegeln: alles zeigt jetzt nach oben
+      const mitte = y + (unten || 34) / 2;
+      ctx.translate(0, mitte * 2);
+      ctx.scale(1, -1);
+    }
     ctx.fillStyle = farbe || '#ffde59';
     ctx.strokeStyle = '#5c3d8a';
     ctx.lineWidth = 1.5;
@@ -307,7 +315,9 @@
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#3d2a5c';
     ctx.textAlign = 'center';
-    ctx.fillText(text, tx, py - 24);
+    if (kopf) {   // Schrift nicht spiegeln
+      ctx.save(); ctx.translate(0, (py - 28) * 2); ctx.scale(1, -1); ctx.fillText(text, tx, py - 24); ctx.restore();
+    } else ctx.fillText(text, tx, py - 24);
     ctx.restore();
   };
 })();

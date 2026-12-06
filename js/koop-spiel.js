@@ -259,9 +259,9 @@
         case 'gameover': loesche(); s.gameOver(); break;
         case 'sprung': s.sprung(); break;
         case 'wolkeUebersprungen': s.wolkeUebersprungen(); break;
-        case 'eis': s.eis(); break;
+        case 'eis': s.eis(); if (Spiel.hinweise) Spiel.hinweise.merke('koopEis'); break;
         case 'eisErscheint': s.eisErscheint(); break;
-        case 'zielFrei': s.zielFrei(); break;
+        case 'zielFrei': s.zielFrei(); if (Spiel.hinweise && z && z.ziel === 'eis') Spiel.hinweise.merke('koopSchloss'); break;
         case 'treffer': s.treffer(); break;
         case 'grummeln': s.grummeln(); break;
         case 'aufheben': s.aufheben(); break;
@@ -272,7 +272,7 @@
         case 'hebel': s.hebel(); break;
         case 'hebelTick': s.hebelTick(); break;
         case 'hebelZurueck': s.hebelZurueck(); break;
-        case 'hebelEingerastet': s.hebelEingerastet(); break;
+        case 'hebelEingerastet': s.hebelEingerastet(); if (Spiel.hinweise && z && z.hebelFertig) Spiel.hinweise.merke('hebel'); break;
         case 'platsch': s.platsch(); break;
         case 'stabEingesetzt': s.ablegen(); break;
         case 'ruehrenStart': case 'ruehren': s.blubbern(); break;

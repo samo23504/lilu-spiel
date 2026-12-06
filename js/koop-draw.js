@@ -108,8 +108,27 @@
     // Punkte und Hinweise eines Spielers erscheinen in seiner Farbe
     M.texte(ctx, z.texte, function (t) { return t.nr >= 0 ? paletteVon(z, t.nr).ui : null; });
     M.trefferzonen(ctx, { spielerListe: z.spieler, boss: z.boss, stern: null, wolken: z.wolken });
+    zeichneHinweise(ctx, z, level);
     if (z.einblendung) Spiel.koopErklaerung.zeichne(ctx, z.einblendung, [paletteVon(z, 0), paletteVon(z, 1)]);
   };
+
+  /* ---------- Hinweise beim ersten Mal (erklaerung.js) ----------
+     Hüpfender Pfeil über Hebeln, der Eiswaffel und dem verschlossenen Sternenlicht,
+     bis man es einmal geschafft hat. Abschaltbar in den Einstellungen. */
+  function zeichneHinweise(ctx, z, level) {
+    const H = Spiel.hinweise;
+    if (!H || z.einblendung || z.zustand !== 'spielen' || Spiel.ui.offen()) return;
+    const pfeil = Spiel.zeichneHinweisPfeil, t = z.animZeit;
+    if (!z.hebelFertig && H.zeigen('hebel')) {
+      z.hebel.forEach(function (h) { if (!h.umgelegt) pfeil(ctx, h.x, h.y - 26, 'Hebel: ✋ Aktion!', t); });
+    }
+    if (z.eis && H.zeigen('koopEis')) pfeil(ctx, z.eis.x, z.eis.y - 12, 'Hol das Eis!', t);
+    if (z.ziel === 'eis' && !z.zielFrei && H.zeigen('koopSchloss') && level.ziel) {
+      const zx = level.ziel.x, zy = Spiel.traegerY(level.traeger[level.ziel.traeger], zx) - 34;
+      const nah = z.spieler.some(function (sp) { return Math.abs(sp.x - zx) < 90 && Math.abs(sp.y - zy) < 80; });
+      if (nah) pfeil(ctx, zx, zy, 'Gesperrt – erst 3 Eis!', t, '#ffb3c8');
+    }
+  }
 
   /* ---------- Stufe 2: Dunkelheit ----------
      Auf ein unsichtbares Zweitbild ("Maske") wird die Nacht gemalt – ganz schwarz.

@@ -260,6 +260,7 @@
           this.sternTimer = this.neueSternZeit();
         } else if (kreisTrifftRechteck(F.sternTrefferkreis(this.stern), F.spielerTrefferzone(sp))) {
           sp.sternZeit = C.stern.dauer;
+          if (Spiel.hinweise) Spiel.hinweise.merke('stern');
           this.gibPunkte(C.punkte.sternGesammelt, this.stern.x, this.stern.y - 10);
           this.stern = null;
           this.sternTimer = this.neueSternZeit();
@@ -281,6 +282,7 @@
       if (!kreisTrifftRechteck({ x: e.x, y: e.y, r: C.eis.radius }, F.spielerTrefferzone(this.spieler))) return;
 
       this.eisZahl += 1;
+      if (Spiel.hinweise) Spiel.hinweise.merke('eis');   // Hinweis "Hol das Eis!" gelernt
       this.gibPunkte(C.punkte.eisWaffel, e.x, e.y - 12);
       if (Spiel.beiEis) Spiel.beiEis();
       if (this.eisZahl >= C.eis.anzahl) {
@@ -293,6 +295,7 @@
 
     schalteZielFrei: function () {
       this.zielFrei = true;
+      if (Spiel.hinweise) Spiel.hinweise.merke('schloss');
       const z = this.level.ziel;
       const zy = Spiel.traegerY(this.level.traeger[z.traeger], z.x) - 14;
       const p = C.punkte;

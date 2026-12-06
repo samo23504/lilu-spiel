@@ -44,6 +44,7 @@
     else zeichneSpieler(ctx, g.spieler, g.animZeit, einzelFarben(), Spiel.speicher.accessoire());
     zeichneTexte(ctx, g.texte);
     zeichneEisPfeil(ctx, g);
+    zeichneHinweise(ctx, g);
     if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g);
     // "Stufe N" am Anfang – nicht, solange ein Menü darüber liegt
     if (g.zustand === 'spielen' && g.zeit < 1.6 && !Spiel.ui.offen()) zeichneBanner(ctx, g.stufe.name, g.zeit);
@@ -1079,6 +1080,21 @@
     sternPfad: sternPfad,              // (ctx, aussen, innen, zacken)
     trefferzonen: function (ctx, g) { if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g); },
   };
+
+  /* ================= Hinweise beim ersten Mal (erklaerung.js) =================
+     Hüpfender Pfeil mit Text, bis man es einmal geschafft hat
+     (Eis gesammelt, Schloss offen, Stern geholt). Abschaltbar in den Einstellungen. */
+  function zeichneHinweise(ctx, g) {
+    const H = Spiel.hinweise;
+    if (!H || g.zustand !== 'spielen' || Spiel.ui.offen()) return;
+    const pfeil = Spiel.zeichneHinweisPfeil, t = g.animZeit;
+    if (g.eis && H.zeigen('eis')) pfeil(ctx, g.eis.x, g.eis.y - 12, 'Hol das Eis!', t);
+    if (g.stern && H.zeigen('stern')) pfeil(ctx, g.stern.x, g.stern.y - 12, 'Stern = kurz unbesiegbar!', t);
+    if (!g.zielFrei && H.zeigen('schloss')) {
+      const z = g.level.ziel, zy = Spiel.traegerY(g.level.traeger[z.traeger], z.x) - 34, sp = g.spieler;
+      if (Math.abs(sp.x - z.x) < 90 && Math.abs(sp.y - zy) < 80) pfeil(ctx, z.x, zy, 'Gesperrt – erst 3 Eis!', t, '#ffb3c8');
+    }
+  }
 
   /* ================= Eis-Pfeil ================= */
 

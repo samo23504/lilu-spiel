@@ -27,3 +27,9 @@ Auswählen unter „Aussehen“, in der Farbwahl für zwei Spieler und in der On
 - Neues Accessoire: Eintrag in `js/config.js` + Zeichenfunktion in `js/accessoires.js` (`ZEICHNER`).
 - Test-Adressen: `?test=endlos`, `?test=endlos-koop`, `?test=endlos-500`, `?test=endlos-graf`, `?test=endlos-dunkel` (Ereignis sofort; auch `?test=endlos-500-graf`, `?test=endlos-koop-dunkel`), `?test=koop-2`, `?test=story` (Test-Spiele speichern nichts).
 - Story-Level bauen: `js/story-daten.js` (Erklärung oben in der Datei). Jedes Level muss so gebaut sein, dass man es nur zu zweit schafft. Plan und Entscheidungen: `STORY-PLAN.md`.
+
+## Erklärungen und Hinweise
+- Vor jedem Spiel erklärt Lilu (zu zweit auch Blubb) Schritt für Schritt in einer Sprechblase mit kleinen Bildern. Weiter geht es nur mit „Verstanden!“, zu zweit müssen beide drücken.
+- Am Anfang jeder Koop-Stufe steht die Erklärung im Spielbild, bis beide sie mit Springen bestätigt haben (auch online). Nach einem Neustart derselben Stufe kommt sie nicht noch einmal.
+- Hinweise im Spiel: Ein hüpfender Pfeil zeigt beim ersten Mal, was zu tun ist („Hol das Eis!“, „Gesperrt – erst 3 Eis!“, Stern, Hebel). Hat man es einmal geschafft, kommt er nicht wieder. Ausschalten: Einstellungen → „Hinweise im Spiel“.
+- Texte, Bilder und Hinweise: `js/erklaerung.js`; die Schritte der Koop-Stufen stehen in `js/config.js` (`schritte`).
