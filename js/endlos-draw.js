@@ -33,7 +33,7 @@
     // ---- Welt ----
     for (const b of z.bruecken) if (!b.aktiv) zeichneBrueckenLuecke(ctx, z, b, zeit);
     for (const L of z.level.leitern) zeichneLeiter(ctx, z.level, L, zeit);
-    for (const t of z.level.traeger) zeichnePlattform(ctx, t);
+    for (const t of z.level.traeger) zeichnePlattform(ctx, t, zeit);
     for (const b of z.bruecken) zeichneSchalter(ctx, z, b, zeit);
     for (const g of z.gegenstaende) zeichneGegenstand(ctx, g, zeit);
     for (const w of z.wolken) M.wolke(ctx, w, zeit, false);
@@ -201,19 +201,94 @@
 
   /* ================= Plattformen und Leitern ================= */
 
-  // Regenbogen-Band: sechs weiche Streifen, helle Oberkante, zarter Schatten
-  function zeichnePlattform(ctx, t) {
+  // Regenbogen-Band: sechs weiche Streifen, helle Oberkante, zarter Schatten.
+  // Besondere Plattformen (siehe endlos-logik.js): Lücke, wackelnd/abgebrochen, beweglich
+  function zeichnePlattform(ctx, t, zeit) {
+    if (t.wackel) { zeichneWackelPlattform(ctx, t, zeit); return; }
+    if (t.luecke) {
+      // Zwei Stücke mit einer Lücke dazwischen
+      const a = Math.min(t.x1, t.x2), b = Math.max(t.x1, t.x2);
+      band(ctx, a, Spiel.traegerY(t, a), t.luecke.von, Spiel.traegerY(t, t.luecke.von), REGENBOGEN);
+      band(ctx, t.luecke.bis, Spiel.traegerY(t, t.luecke.bis), b, Spiel.traegerY(t, b), REGENBOGEN);
+      return;
+    }
+    band(ctx, t.x1, t.y1, t.x2, t.y2, REGENBOGEN);
+    if (t.bewegung) {
+      // Kleine Pfeile ◄ ► unter der Plattform: "ich bewege mich"
+      const mx = (t.x1 + t.x2) / 2, my = (t.y1 + t.y2) / 2 + 14;
+      ctx.save();
+      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(zeit * 4);
+      ctx.fillStyle = '#ffffff';
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.moveTo(mx + s * 18, my); ctx.lineTo(mx + s * 11, my - 4); ctx.lineTo(mx + s * 11, my + 4);
+        ctx.closePath(); ctx.fill();
+      });
+      ctx.restore();
+    }
+  }
+
+  function band(ctx, x1, y1, x2, y2, farben) {
     const d = 1.4;   // Breite eines Streifens
     ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(50, 25, 70, 0.22)'; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(t.x1, t.y1 + 7); ctx.lineTo(t.x2, t.y2 + 7); ctx.stroke();
-    for (let i = 0; i < REGENBOGEN.length; i++) {
+    ctx.beginPath(); ctx.moveTo(x1, y1 + 7); ctx.lineTo(x2, y2 + 7); ctx.stroke();
+    for (let i = 0; i < farben.length; i++) {
       const dy = 0.7 + i * d;
-      ctx.strokeStyle = REGENBOGEN[i]; ctx.lineWidth = d + 0.5;
-      ctx.beginPath(); ctx.moveTo(t.x1, t.y1 + dy); ctx.lineTo(t.x2, t.y2 + dy); ctx.stroke();
+      ctx.strokeStyle = farben[i]; ctx.lineWidth = d + 0.5;
+      ctx.beginPath(); ctx.moveTo(x1, y1 + dy); ctx.lineTo(x2, y2 + dy); ctx.stroke();
     }
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(t.x1, t.y1 + 0.4); ctx.lineTo(t.x2, t.y2 + 0.4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, y1 + 0.4); ctx.lineTo(x2, y2 + 0.4); ctx.stroke();
+  }
+
+  // Wackelnde Plattform: blasser, mit Rissen; zittert, sobald jemand draufsteht;
+  // abgebrochen: Bruchstücke fallen, kurz vor dem Nachwachsen schimmert ein Umriss
+  const BLASS = ['#e9c6d3', '#ecdcc6', '#eee9c6', '#d6ead3', '#cbdcec', '#d9d0ee'];
+  function zeichneWackelPlattform(ctx, t, zeit) {
+    const w = t.wackel, W = E.wackel;
+    if (t.weg) {
+      const seit = W.nachwachsen - w.rest;          // Sekunden seit dem Abbrechen
+      if (seit < 0.8) {
+        // Bruchstücke fallen und drehen sich
+        const n = 5;
+        ctx.save();
+        ctx.globalAlpha = 1 - seit / 0.8;
+        for (let i = 0; i < n; i++) {
+          const a = t.x1 + (t.x2 - t.x1) * (i + 0.5) / n;
+          const y = Spiel.traegerY(t, a) + 160 * seit * seit + 30 * seit * (i % 2);
+          ctx.save();
+          ctx.translate(a, y);
+          ctx.rotate((i % 2 ? 1 : -1) * seit * 3);
+          band(ctx, -(t.x2 - t.x1) / n / 2 + 2, 0, (t.x2 - t.x1) / n / 2 - 2, 0, BLASS);
+          ctx.restore();
+        }
+        ctx.restore();
+      } else if (w.rest < 1) {
+        ctx.save();
+        ctx.globalAlpha = 0.25 + 0.2 * Math.sin(zeit * 12);
+        ctx.setLineDash([3, 4]);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+    const wackelt = w.uhr >= 0;
+    const staerke = wackelt ? 1 + 2 * (1 - w.uhr / W.zeit) : 0;    // wird zum Schluss stärker
+    const dx = wackelt ? Math.sin(zeit * 55) * staerke * 0.6 : 0;
+    const dy = wackelt ? Math.cos(zeit * 47) * staerke * 0.5 : 0;
+    ctx.save();
+    ctx.translate(dx, dy);
+    band(ctx, t.x1, t.y1, t.x2, t.y2, BLASS);
+    // Risse
+    ctx.strokeStyle = 'rgba(90, 60, 110, 0.55)'; ctx.lineWidth = 0.9;
+    for (let i = 1; i < 4; i++) {
+      const a = t.x1 + (t.x2 - t.x1) * i / 4;
+      const y = Spiel.traegerY(t, a);
+      ctx.beginPath(); ctx.moveTo(a - 2, y); ctx.lineTo(a + 1, y + 3); ctx.lineTo(a - 1, y + 5); ctx.lineTo(a + 2, y + 8); ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // Leiter mit hellen Holmen und bunten Sprossen; die Brücke leuchtet und schimmert

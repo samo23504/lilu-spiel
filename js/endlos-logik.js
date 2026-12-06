@@ -141,23 +141,29 @@
       const x2 = C.breite - rand, x1 = x2 - laenge;
       t = { x1: x1, y1: y + neigung / 2, x2: x2, y2: y - neigung / 2 };
     }
+    const meter = meterVon(z, y);
+    if (unten > 1) macheBesonders(t, meter, seite);
+    // Beide Plattformen müssen sicher übereinander liegen, sonst führt die Leiter ins Leere
+    const noetig = 2 * P.leiterRand + 10;
+    const ueberlapp = function () { return Math.min(festRechts(alt), festRechts(t)) - Math.max(festLinks(alt), festLinks(t)); };
+    if (ueberlapp() < noetig && t.bewegung) delete t.bewegung;
+    const fehlt = noetig - ueberlapp();
+    if (fehlt > 0) {
+      if (seite < 0) t.x2 = Math.min(C.breite, t.x2 + fehlt);   // freies Ende verlängern
+      else t.x1 = Math.max(0, t.x1 - fehlt);
+      if (t.luecke && (t.luecke.von < links(t) + 30 || t.luecke.bis > rechts(t) - 30)) delete t.luecke;
+    }
     T.push(t);
     const oben = T.length - 1;
-    const meter = meterVon(z, y);
 
-    // Leitern zwischen alter und neuer Plattform (nur dort, wo beide übereinander liegen)
-    const von = Math.max(links(alt), links(t)) + P.leiterRand;
-    const bis = Math.min(rechts(alt), rechts(t)) - P.leiterRand;
-    const xs = [];
-    const anzahl = Math.round(zufall([P.leitern[0], P.leitern[1] + 0.49]));
-    for (let versuch = 0; versuch < 20 && xs.length < anzahl; versuch++) {
-      const x = bis > von ? Spiel.zufall(von, bis) : (von + bis) / 2;
-      if (xs.every(function (a) { return Math.abs(a - x) >= P.leiterAbstand; })) xs.push(x);
-    }
+    // Leitern zwischen alter und neuer Plattform
+    const xs = waehleLeitern(z, alt, t, unten, meter);
 
     // Zu zweit: ab und zu eine Lücke mit Regenbogen-Brücke statt Leitern
+    // (nicht auf wackelnden oder beweglichen Plattformen – dort kann man nicht in Ruhe warten)
     const B = E.koop.bruecke;
-    if (z.anzahl === 2 && unten > 0 && meter >= z.gen.naechsteBruecke && rechts(alt) - links(alt) >= 150) {
+    if (z.anzahl === 2 && unten > 0 && meter >= z.gen.naechsteBruecke && rechts(alt) - links(alt) >= 150 &&
+        !alt.wackel && !alt.bewegung) {
       z.gen.naechsteBruecke = meter + zufall(B.alle);
       z.bruecken.push({
         unten: unten,
@@ -178,9 +184,139 @@
     }
   }
 
+  /* ---------- Besondere Plattformen (siehe CONFIG.endlos.vielfalt) ----------
+       t.luecke   {von, bis}  kurze Lücke – drüberspringen
+       t.wackel   {uhr, rest} wackelt, sobald jemand draufsteht (uhr läuft ab), bricht dann ab (t.weg)
+                              und wächst nach rest Sekunden wieder nach
+       t.bewegung {x1, x2, weite, richtung, tempo, phase}  gleitet seitlich hin und her
+                              (x1/x2 = Ruhelage; sie gleitet nur zur Mitte hin und zurück) */
+  function macheBesonders(t, meter, seite) {
+    const V = nachHoehe(E.vielfalt, meter);
+    const wurf = Math.random();
+    if (wurf < V.luecke) {
+      const breite = zufall(E.luecke.breite);
+      const mitte = Spiel.zufall(links(t) + 45 + breite / 2, rechts(t) - 45 - breite / 2);
+      t.luecke = { von: Math.round(mitte - breite / 2), bis: Math.round(mitte + breite / 2) };
+    } else if (wurf < V.luecke + V.wackel) {
+      t.wackel = { uhr: -1, rest: 0 };
+    } else if (wurf < V.luecke + V.wackel + V.beweglich) {
+      t.bewegung = {
+        x1: t.x1, x2: t.x2,
+        weite: Math.round(zufall(E.beweglich.weite)),
+        richtung: seite < 0 ? 1 : -1,          // vom Rand weg zur Mitte hin
+        tempo: zufall(E.beweglich.tempo),
+        phase: 0,
+      };
+    }
+  }
+
+  /** Bereich, den eine Plattform IMMER abdeckt (bei beweglichen: auch ganz ausgelenkt). */
+  function festLinks(t) {
+    if (!t.bewegung) return links(t);
+    const b = t.bewegung;
+    return Math.min(b.x1, b.x2) + Math.max(0, b.richtung * b.weite);
+  }
+  function festRechts(t) {
+    if (!t.bewegung) return rechts(t);
+    const b = t.bewegung;
+    return Math.max(b.x1, b.x2) + Math.min(0, b.richtung * b.weite);
+  }
+  function inLuecke(t, x, rand) {
+    return !!t.luecke && x > t.luecke.von - rand && x < t.luecke.bis + rand;
+  }
+
+  /* Leitern von Plattform alt (Nummer unten) zur neuen Plattform t:
+     zufällig über den ganzen Bereich, in dem beide übereinander liegen,
+     oft an den Enden – und möglichst weit weg von der Leiter, über die man
+     auf alt ankommt (dann muss man die Plattform entlanglaufen). */
+  function waehleLeitern(z, alt, t, unten, meter) {
+    const P = E.plattform;
+    const art = nachHoehe(P.leiterArt, meter);
+    const von = Math.max(festLinks(alt), festLinks(t)) + P.leiterRand;
+    const bis = Math.min(festRechts(alt), festRechts(t)) - P.leiterRand;
+    const anzahl = Math.random() < art.zwei ? 2 : 1;
+    // Auf einer wackelnden Plattform muss es schnell gehen -> dort kein Mindestabstand
+    const versatz = alt.wackel ? 0 : art.versatz;
+    const ankunft = z.level.leitern.filter(function (L) { return L.oben === unten; }).map(function (L) { return L.x; });
+    const xs = [];
+    for (let versuch = 0; versuch < 40 && xs.length < anzahl; versuch++) {
+      let x;
+      if (bis <= von) x = (von + bis) / 2;
+      else if (Math.random() < art.ende) {
+        const rand = (bis - von) * P.endeBereich;
+        x = Math.random() < 0.5 ? von + Math.random() * rand : bis - Math.random() * rand;
+      } else x = Spiel.zufall(von, bis);
+      if (versuch < 35 && (inLuecke(alt, x, 14) || inLuecke(t, x, 14))) continue;
+      if (xs.some(function (a) { return Math.abs(a - x) < P.leiterAbstand; })) continue;
+      // die ersten Versuche: weit weg von der Ankunfts-Leiter; klappt das nicht, egal
+      if (versuch < 25 && ankunft.some(function (a) { return Math.abs(a - x) < versatz; })) continue;
+      // wackelnde Plattform: nah an einer Ankunfts-Leiter, sonst bricht sie unter einem weg
+      if (alt.wackel && ankunft.length && versuch < 35 &&
+          !ankunft.some(function (a) { return Math.abs(a - x) <= E.wackel.leiterNah; })) continue;
+      xs.push(x);
+    }
+    if (!xs.length) xs.push((von + bis) / 2);
+    // Steht eine Leiter doch an einer Lücke (es war kein anderer Platz): Lücke weglassen
+    xs.forEach(function (x) {
+      if (inLuecke(alt, x, 14)) delete alt.luecke;
+      if (inLuecke(t, x, 14)) delete t.luecke;
+    });
+    return xs;
+  }
+
+  /* ---------- Plattformen bewegen, wackeln, abbrechen, nachwachsen ---------- */
+  function aktualisierePlattformen(z, dt) {
+    const T = z.level.traeger;
+    const W = E.wackel;
+    T.forEach(function (t, i) {
+      if (t.bewegung) {
+        const b = t.bewegung;
+        b.phase += b.tempo * dt;
+        const versatz = b.richtung * b.weite * (0.5 - 0.5 * Math.cos(b.phase));
+        const dx = (b.x1 + versatz) - t.x1;
+        t.x1 = b.x1 + versatz; t.x2 = b.x2 + versatz;
+        // Wer draufsteht, fährt mit (Figuren, Wolken, Gegenstände)
+        z.spieler.forEach(function (sp) {
+          if (sp.zustand === 'boden' && sp.traeger === i && !sp.blase && !sp.geist) sp.x = Spiel.begrenze(sp.x + dx, 9, C.breite - 9);
+        });
+        z.wolken.forEach(function (w) { if (w.zustand === 'rollen' && w.traeger === i) w.x += dx; });
+        z.gegenstaende.forEach(function (g) { if (g.traeger === i) g.x += dx; });
+      }
+      if (t.wackel) {
+        const w = t.wackel;
+        if (t.weg) {
+          w.rest -= dt;
+          if (w.rest <= 0) {
+            t.weg = false;
+            z.effekte.push({ x: (t.x1 + t.x2) / 2, y: mitteY(t) - 4, t: 0, glitzer: true });
+          }
+          return;
+        }
+        if (w.uhr < 0) {
+          const drauf = aktive(z).some(function (sp) { return sp.zustand === 'boden' && sp.traeger === i; });
+          if (drauf) { w.uhr = W.zeit; melde(z, 'wackeln'); }
+        } else {
+          w.uhr -= dt;
+          if (w.uhr <= 0) {
+            // Abgebrochen! Wer draufsteht, fällt
+            w.uhr = -1;
+            w.rest = W.nachwachsen;
+            t.weg = true;
+            z.spieler.forEach(function (sp) {
+              if (sp.zustand === 'boden' && sp.traeger === i) { sp.zustand = 'luft'; sp.vy = 0; }
+            });
+            z.gegenstaende = z.gegenstaende.filter(function (g) { return g.traeger !== i; });
+            melde(z, 'abgebrochen');
+          }
+        }
+      }
+    });
+  }
+
   /** Legt einen Gegenstand (herz, eis, stern) auf Plattform nr an Stelle x. */
   function legeGegenstand(z, art, nr, x) {
     const t = z.level.traeger[nr];
+    if (inLuecke(t, x, 8)) x = t.luecke.von - 10;          // nicht über der Lücke schweben lassen
     const g = { id: z.naechsteId++, art: art, traeger: nr, x: x, y: Spiel.traegerY(t, x) - 10, alter: 0 };
     z.gegenstaende.push(g);
     return g;
@@ -245,6 +381,7 @@
     }
     if (z.zustand !== 'spielen') return;
     z.zeit += dt;
+    aktualisierePlattformen(z, dt);
 
     // Figuren bewegen
     z.spieler.forEach(function (sp, nr) {

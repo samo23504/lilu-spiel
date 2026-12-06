@@ -367,34 +367,67 @@ Spiel.CONFIG.endlos = {
     laenge: [170, 290],      // Länge
     neigung: [4, 12],        // Höhenunterschied der Enden (schräg, Wolken rollen bergab)
     randAbstand: 8,          // Plattformen beginnen so weit vom Rand entfernt (oder stoßen an)
-    leitern: [1, 2],         // so viele Leitern zur nächsten Plattform
-    leiterRand: 22,          // Leitern nicht näher als das an einem Plattformende
+    leiterRand: 18,          // Leitern nicht näher als das an einem Plattformende
     leiterAbstand: 50,       // zwei Leitern mindestens so weit auseinander
+    endeBereich: 0.2,        // "am Ende" heißt: im äußeren Fünftel des Bereichs, in dem Leitern gehen
     vorrat: 140,             // so weit (px) über dem oberen Bildrand liegen schon fertige Plattformen
+    // Wo die Leitern stehen – zufällig über die ganze Breite, mit der Höhe immer gemeiner:
+    //   zwei      Wahrscheinlichkeit für eine zweite Leiter (sonst nur eine)
+    //   ende      Wahrscheinlichkeit, dass eine Leiter an einem Ende steht
+    //   versatz   so weit (px) mindestens von der Leiter weg, über die man ankommt
+    //             -> man muss auf der Plattform entlanglaufen
+    leiterArt: [
+      { ab: 0,   zwei: 0.55, ende: 0.4,  versatz: 50 },
+      { ab: 150, zwei: 0.4,  ende: 0.5,  versatz: 80 },
+      { ab: 300, zwei: 0.3,  ende: 0.55, versatz: 100 },
+      { ab: 600, zwei: 0.2,  ende: 0.6,  versatz: 120 },
+    ],
+  },
+
+  // Besondere Plattformen: Anteil (0..1) pro neuer Plattform, je nach Höhe.
+  // Nie zwei Besonderheiten auf einer Plattform.
+  vielfalt: [
+    { ab: 0,   luecke: 0,    wackel: 0,    beweglich: 0 },
+    { ab: 60,  luecke: 0.15, wackel: 0,    beweglich: 0 },
+    { ab: 150, luecke: 0.18, wackel: 0.1,  beweglich: 0.08 },
+    { ab: 300, luecke: 0.2,  wackel: 0.15, beweglich: 0.15 },
+    { ab: 600, luecke: 0.22, wackel: 0.2,  beweglich: 0.2 },
+  ],
+  luecke: { breite: [22, 32] },        // kurze Lücke in der Plattform – drüberspringen (Sprungweite ca. 60 px)
+  wackel: {
+    zeit: 1.5,               // so lange wackelt sie, nachdem jemand draufsteht – dann bricht sie ab
+    nachwachsen: 3,          // nach so vielen Sekunden ist sie wieder da
+    leiterNah: 60,           // die Leiter weiter nach oben steht höchstens so weit (px) von der Ankunfts-Leiter weg
+  },
+  beweglich: {
+    weite: [26, 46],         // so weit gleitet sie seitlich hin und her
+    tempo: [0.7, 1.2],       // wie schnell (größer = schneller)
   },
 
   // Die Kamera schiebt sich automatisch nach oben
   kamera: {
-    startVerzoegerung: 2.5,  // Sekunden Ruhe am Anfang
-    tempo: 9,                // Pixel pro Sekunde am Anfang ...
-    proMeter: 0.035,         // ... plus so viel pro erreichtem Meter ...
-    maxTempo: 38,            // ... aber höchstens so schnell
+    startVerzoegerung: 2.0,  // Sekunden Ruhe am Anfang
+    tempo: 11,               // Pixel pro Sekunde am Anfang ...
+    proMeter: 0.05,          // ... plus so viel pro erreichtem Meter ...
+    maxTempo: 34,            // ... aber höchstens so schnell (ca. ab 460 m)
     obenRand: 0.38,          // ist die Figur höher als dieser Anteil des Bildes, zieht die Kamera nach
     nachziehTempo: 3,        // wie schnell sie dann nachzieht
     rausfallen: 16,          // so weit unter dem unteren Bildrand = rausgefallen
   },
 
   // Wolken fallen von oben herab (rollen dann bergab weiter)
+  //   alle = [min, max] Sekunden bis zur nächsten Wolke (kleiner = mehr Wolken)
   wolken: [
-    { ab: 0,    alle: [3.2, 4.6], tempo: 50, leiterChance: 0.2,  sturm: 0 },
-    { ab: 100,  alle: [2.6, 3.8], tempo: 58, leiterChance: 0.3,  sturm: 0 },
-    { ab: 200,  alle: [2.1, 3.2], tempo: 66, leiterChance: 0.35, sturm: 0.15 },
-    { ab: 400,  alle: [1.7, 2.7], tempo: 74, leiterChance: 0.4,  sturm: 0.3 },
-    { ab: 700,  alle: [1.3, 2.2], tempo: 82, leiterChance: 0.45, sturm: 0.4 },
-    { ab: 1000, alle: [1.0, 1.8], tempo: 90, leiterChance: 0.5,  sturm: 0.5 },
+    { ab: 0,    alle: [1.9, 2.8],  tempo: 55,  leiterChance: 0.25, sturm: 0 },
+    { ab: 100,  alle: [1.5, 2.2],  tempo: 62,  leiterChance: 0.3,  sturm: 0.1 },
+    { ab: 200,  alle: [1.15, 1.7], tempo: 70,  leiterChance: 0.35, sturm: 0.2 },
+    { ab: 300,  alle: [0.9, 1.35], tempo: 78,  leiterChance: 0.4,  sturm: 0.3 },
+    { ab: 500,  alle: [0.7, 1.05], tempo: 86,  leiterChance: 0.45, sturm: 0.4 },
+    { ab: 700,  alle: [0.55, 0.85], tempo: 94, leiterChance: 0.5,  sturm: 0.45 },
+    { ab: 1000, alle: [0.45, 0.7], tempo: 102, leiterChance: 0.55, sturm: 0.5 },
   ],
-  maxWolken: 12,
-  ersteWolke: 4,             // Sekunden bis zur ersten Wolke
+  maxWolken: 18,
+  ersteWolke: 1.5,           // Sekunden bis zur ersten Wolke
 
   // Herzen
   herzen: 3,                 // Start (zu zweit: jeder seine eigenen; 0 Herzen = Geister-Blase, siehe koop.geist)

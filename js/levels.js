@@ -177,7 +177,10 @@
   };
 
   // Liegt x innerhalb des Trägers?
+  // (Endlos-Modus: eine abgebrochene Plattform (t.weg) trägt nichts, und in einer Lücke (t.luecke) fällt man durch)
   Spiel.aufTraeger = function (t, x) {
+    if (t.weg) return false;
+    if (t.luecke && x > t.luecke.von && x < t.luecke.bis) return false;
     return x >= Math.min(t.x1, t.x2) && x <= Math.max(t.x1, t.x2);
   };
 

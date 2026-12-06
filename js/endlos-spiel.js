@@ -212,6 +212,8 @@
         case 'blase': s.blase(); break;
         case 'gerettet': s.uebergabe(); break;
         case 'geist': s.blase(); break;
+        case 'wackeln': s.hebelTick(); break;
+        case 'abgebrochen': s.hebelZurueck(); break;
         case 'bruecke': s.hebelEingerastet(); break;
         case 'gameover': s.gameOver(); break;
       }
