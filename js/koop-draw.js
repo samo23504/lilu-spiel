@@ -21,6 +21,7 @@
     M.ziel(ctx, { level: level, zielFrei: z.zielFrei }, deko);
     M.eis(ctx, z);
     M.boss(ctx, z.boss, lava);
+    z.hebel.forEach(function (h) { zeichneHebel(ctx, h, z); });
 
     // Liegende Gegenstände (hinter den Figuren)
     z.gegenstaende.forEach(function (g) { if (g.halter < 0) zeichneGegenstand(ctx, g, z.animZeit); });
@@ -57,6 +58,80 @@
     M.trefferzonen(ctx, { spielerListe: z.spieler, boss: z.boss, stern: null, wolken: z.wolken });
     if (z.einblendung) zeichneEinblendung(ctx, z.einblendung);
   };
+
+  /* ---------- Stufe 1: Hebel ----------
+     Sockel auf der Plattform, Stange nach links (aus) oder rechts (umgelegt).
+     Läuft die Uhr: über dem umgelegten Hebel eine Tortenuhr mit den
+     restlichen Sekunden, über dem anderen ein hüpfender Pfeil. */
+  function zeichneHebel(ctx, h, z) {
+    const t = z.animZeit;
+    const fertig = z.hebelFertig;
+    ctx.save();
+    ctx.translate(h.x, h.y);
+
+    // Leuchten: golden, wenn eingerastet; sanft pulsierend, solange er wartet
+    const puls = fertig ? 1 : 0.5 + 0.5 * Math.sin(t * 4);
+    const schein = ctx.createRadialGradient(0, -6, 1, 0, -6, 16);
+    schein.addColorStop(0, fertig ? 'rgba(255, 230, 120, 0.6)' : 'rgba(200, 230, 255, ' + (0.15 + puls * 0.2) + ')');
+    schein.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = schein;
+    ctx.beginPath(); ctx.arc(0, -6, 16, 0, PI2); ctx.fill();
+
+    // Stange (dreht sich um den Sockel)
+    ctx.save();
+    ctx.translate(0, -4);
+    ctx.rotate(h.umgelegt ? 0.6 : -0.6);
+    ctx.strokeStyle = '#8b7aa3'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -12); ctx.stroke();
+    ctx.fillStyle = fertig ? '#ffd35a' : (h.umgelegt ? '#7be08a' : '#ff6b8a');
+    ctx.strokeStyle = 'rgba(60, 30, 80, 0.6)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.arc(0, -13, 3, 0, PI2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // Sockel
+    ctx.fillStyle = '#5e5080';
+    ctx.beginPath();
+    ctx.moveTo(-7, 0); ctx.lineTo(-5, -5); ctx.lineTo(5, -5); ctx.lineTo(7, 0); ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c9bde0';
+    ctx.beginPath(); ctx.arc(0, -4, 1.6, 0, PI2); ctx.fill();
+    ctx.restore();
+
+    if (z.hebelUhr > 0 && !fertig) {
+      if (h.umgelegt) zeichneUhr(ctx, Spiel.begrenze(h.x, 14, C.breite - 14), h.y - 48,z.hebelUhr / K.hebel.fenster, Math.ceil(z.hebelUhr));
+      else zeichnePfeil(ctx, h.x, h.y - 26 - Math.abs(Math.sin(t * 6)) * 5);
+    }
+  }
+
+  // Tortenuhr: Anteil = wie viel Zeit noch übrig ist (1 = voll); wird zum Schluss rot
+  function zeichneUhr(ctx, x, y, anteil, sekunden) {
+    const knapp = sekunden <= 2;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(25, 14, 52, 0.75)';
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, PI2); ctx.fill();
+    ctx.fillStyle = knapp ? '#ff5d6c' : '#ffe766';
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 9, -Math.PI / 2, -Math.PI / 2 + anteil * PI2);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, PI2); ctx.stroke();
+    ctx.restore();
+    Spiel.mal.text(ctx, String(sekunden), x, y + 4, 'bold 11px sans-serif', 1);
+  }
+
+  // Goldener Pfeil nach unten: "Hier ist der andere Hebel!"
+  function zeichnePfeil(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#ffe766';
+    ctx.strokeStyle = 'rgba(60, 30, 80, 0.8)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-3, -8); ctx.lineTo(3, -8); ctx.lineTo(3, -2); ctx.lineTo(7, -2);
+    ctx.lineTo(0, 6); ctx.lineTo(-7, -2); ctx.lineTo(-3, -2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
 
   /* ---------- Gegenstände ---------- */
   function zeichneGegenstand(ctx, g, zeit) {

@@ -319,6 +319,28 @@
       [660, 880, 1100].forEach(function (f, i) { ton(f, i * 0.05, 0.08, 'triangle', 0.12); });
     },
 
+    // Koop Stufe 1: Hebel umgelegt – metallisches "Klack-Klack"
+    hebel: function () {
+      geraeusch(0, 0.04, 'bandpass', 2500, 0.3);
+      ton(220, 0, 0.08, 'square', 0.08, null, 140);
+      geraeusch(0.07, 0.05, 'bandpass', 1800, 0.25);
+    },
+
+    // Uhr am Hebel: leises Ticken jede Sekunde
+    hebelTick: function () { ton(1760, 0, 0.03, 'square', 0.04); },
+
+    // Zu langsam: Hebel schnappen zurück – "Boing" nach unten
+    hebelZurueck: function () {
+      ton(600, 0, 0.3, 'triangle', 0.16, null, 150);
+      geraeusch(0, 0.06, 'bandpass', 2000, 0.2);
+    },
+
+    // Beide Hebel rasten ein: schweres "Klonk", dann geht das Sternenlicht auf (zielFrei)
+    hebelEingerastet: function () {
+      ton(110, 0, 0.25, 'square', 0.1, null, 70);
+      geraeusch(0, 0.1, 'lowpass', 600, 0.3);
+    },
+
     // Die Musik-Einstellungen haben sich geändert -> sofort übernehmen
     einstellungen: function () { if (laeuft()) planeMusik(); },
   };

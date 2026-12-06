@@ -109,6 +109,40 @@
     },
   };
 
+  /* Layout H: Koop-Stufe 1 "Die zwei Hebel". Zickzack: Jede Plattform
+     stößt auf einer Seite an den Bildschirmrand, nach unten fallen kann
+     man also nur am anderen Ende. Die Leitern wechseln die Seite.
+     So schafft es niemand allein in 5 Sekunden von einem Hebel zum
+     anderen – man braucht sich gegenseitig. */
+  LAYOUTS.H = {
+    traeger: [
+      T(0,   452, 360, 460),  // 0 Boden: rollt nach rechts hinaus (Hebel unten rechts)
+      T(30,  390, 360, 382),  // 1 rollt nach links, stößt rechts an den Rand
+      T(0,   316, 330, 324),  // 2 rollt nach rechts, stößt links an den Rand
+      T(30,  254, 360, 246),  // 3 rollt nach links
+      T(0,   180, 330, 188),  // 4 rollt nach rechts (Hebel oben links)
+      T(30,  120, 360, 112),  // 5 Ebene von Graf Gewitter (rechts), rollt nach links
+      T(110,  56, 200,  56),  // 6 Zielplattform
+    ],
+    leitern: [
+      { x: 60,  unten: 0, oben: 1 },
+      { x: 150, unten: 0, oben: 1 },
+      { x: 230, unten: 1, oben: 2 },
+      { x: 290, unten: 1, oben: 2 },
+      { x: 70,  unten: 2, oben: 3 },
+      { x: 140, unten: 2, oben: 3 },
+      { x: 240, unten: 3, oben: 4 },
+      { x: 300, unten: 3, oben: 4 },
+      { x: 120, unten: 4, oben: 5 },
+      { x: 250, unten: 4, oben: 5 },
+      { x: 185, unten: 5, oben: 6 },
+    ],
+    start: { x: 30, traeger: 0 },
+    boss:  { x: 318, traeger: 5 },
+    wurfX: 276,
+    ziel:  { x: 130, traeger: 6 },
+  };
+
   /* ---------- Hilfsfunktionen rund um Träger ---------- */
 
   // Höhe (y) der Trägeroberkante an Stelle x

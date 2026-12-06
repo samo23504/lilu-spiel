@@ -208,24 +208,38 @@ Spiel.CONFIG.koop = {
     eiswaffel: { beiTreffer: 'weg' },     // Bosskampf: getroffen -> Eiswaffel verloren
   },
 
-  /* Die 4 Koop-Stufen. Die eigentlichen Teamaufgaben (Hebel, Laterne,
-     Zaubertopf, Bosskampf) kommen in den nächsten Schritten dazu.
-     Bis dahin gilt in jeder Stufe: 3 Eiswaffeln sammeln, dann reicht
-     es, wenn EINER von beiden das Sternenlicht erreicht.
-       titel/aufgabe  Einblendtext am Stufenanfang
+  // Stufe 1 "Die zwei Hebel"
+  hebel: {
+    fenster: 5,              // so viele Sekunden bleiben nach dem ersten Hebel für den zweiten
+    abstand: 14,             // so nah (seitlich) muss man am Hebel stehen, um ihn mit Aktion umzulegen
+    bonusStart: 1500,        // Bonus, wenn beide einrasten ...
+    bonusProSekunde: 15,     // ... wird pro Sekunde seit Stufenbeginn kleiner
+  },
+
+  /* Die 4 Koop-Stufen. In jeder reicht es, wenn EINER von beiden das
+     offene Sternenlicht erreicht.
+       titel/text     Einblendtext am Stufenanfang
+       ziel           was das Sternenlicht öffnet:
+                        'hebel' = beide Hebel innerhalb von hebel.fenster Sekunden umlegen
+                        'eis'   = 3 Eiswaffeln sammeln (wie im Einzelspiel)
+       hebel          Positionen der Hebel: [{x, traeger}]
        gegenstaende   liegen am Anfang auf dem Feld: [{art, x, traeger}]
-       Rest wie bei den Einzelspieler-Stufen (siehe oben). */
+       Rest wie bei den Einzelspieler-Stufen (siehe oben).
+     Die Teamaufgaben von Stufe 2–4 (Laterne im Dunkeln, Zaubertopf,
+     Bosskampf) kommen in den nächsten Schritten; bis dahin: Eis sammeln. */
   stufen: [
-    { name: 'Stufe 1', titel: 'Die zwei Hebel', aufgabe: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
-      layout: 'A', wolkenTempo: 55, ersterWurf: 2.5, wurfAbstand: [1.8, 2.8], doppelWurf: 0, maxWolken: 7, leiterChance: 0.25, sturmAnteil: 0,
+    { name: 'Stufe 1', titel: 'Die zwei Hebel', ziel: 'hebel',
+      text: 'Ein Hebel oben links, einer unten rechts. Legt beide mit der Aktionstaste innerhalb von 5 Sekunden um – dann öffnet sich das Sternenlicht!',
+      hebel: [{ x: 45, traeger: 4 }, { x: 330, traeger: 0 }],
+      layout: 'H', wolkenTempo: 55, ersterWurf: 2.5, wurfAbstand: [1.8, 2.8], doppelWurf: 0, maxWolken: 7, leiterChance: 0.25, sturmAnteil: 0,
       gegenstaende: [] },
-    { name: 'Stufe 2', titel: 'Die Laterne', aufgabe: 'Vorschau: Mit E (Lilu) / K (Blubb) hebt ihr die Laterne auf, legt sie ab oder gebt sie weiter.',
+    { name: 'Stufe 2', titel: 'Die Laterne', ziel: 'eis', text: 'Vorschau: Mit E (Lilu) / K (Blubb) hebt ihr die Laterne auf, legt sie ab oder gebt sie weiter.',
       layout: 'B', wolkenTempo: 62, ersterWurf: 2.5, wurfAbstand: [1.6, 2.5], doppelWurf: 0.1, maxWolken: 8, leiterChance: 0.35, sturmAnteil: 0,
       gegenstaende: [{ art: 'laterne', x: 110, traeger: 0 }] },
-    { name: 'Stufe 3', titel: 'Der Zaubertopf', aufgabe: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
+    { name: 'Stufe 3', titel: 'Der Zaubertopf', ziel: 'eis', text: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
       layout: 'B', wolkenTempo: 70, ersterWurf: 2.5, wurfAbstand: [1.4, 2.2], doppelWurf: 0.2, maxWolken: 9, leiterChance: 0.45, sturmAnteil: 0.1,
       gegenstaende: [] },
-    { name: 'Stufe 4', titel: 'Bosskampf', aufgabe: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
+    { name: 'Stufe 4', titel: 'Bosskampf', ziel: 'eis', text: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
       layout: 'C', wolkenTempo: 78, ersterWurf: 2.5, wurfAbstand: [1.2, 2.0], doppelWurf: 0.25, maxWolken: 10, leiterChance: 0.5, sturmAnteil: 0.25,
       gegenstaende: [] },
   ],

@@ -68,8 +68,12 @@
 
     zeichne: function (ctx) { Spiel.koopZeichne(ctx, z); },
 
-    /** Anzeige-Feld für die Aufgabe (bis die Teamaufgaben kommen: Eiswaffeln). */
+    /** Anzeige-Feld für die Aufgabe der Stufe (Hebel oder Eiswaffeln). */
     hudAufgabe: function () {
+      if (z.ziel === 'hebel') {
+        const um = z.hebel.filter(function (h) { return h.umgelegt; }).length;
+        return { name: 'Hebel', wert: um + '/' + z.hebel.length, komplett: z.hebelFertig };
+      }
       return { name: 'Eis', wert: z.eisZahl + '/' + C.eis.anzahl, komplett: z.zielFrei };
     },
 
@@ -115,6 +119,10 @@
         case 'uebergabe': s.uebergabe(); break;
         case 'gegenstandFaellt': s.ablegen(); break;
         case 'gegenstandVerloren': s.wolkeAufgeloest(); break;
+        case 'hebel': s.hebel(); break;
+        case 'hebelTick': s.hebelTick(); break;
+        case 'hebelZurueck': s.hebelZurueck(); break;
+        case 'hebelEingerastet': s.hebelEingerastet(); break;
       }
     });
   }

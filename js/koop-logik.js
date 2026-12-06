@@ -71,7 +71,11 @@
       zeit: 0,                     // Spielzeit in dieser Stufe (ohne Einblendtext)
       zeitRest: C.zeitLimit,       // Countdown
       animZeit: 0,                 // läuft immer (Blinken, Wackeln)
-      einblendung: { titel: stufe.name + ': ' + stufe.titel, text: stufe.aufgabe, rest: K.einblendDauer, alter: 0 },
+      einblendung: { titel: stufe.name + ': ' + stufe.titel, text: stufe.text, rest: K.einblendDauer, alter: 0 },
+      ziel: stufe.ziel,            // was das Sternenlicht öffnet: 'hebel' oder 'eis'
+      hebel: [],                   // Stufe 1: {x, y, traeger, umgelegt}
+      hebelUhr: 0,                 // > 0: so viele Sekunden bleiben für den zweiten Hebel
+      hebelFertig: false,          // beide eingerastet
       spieler: [],
       wolken: [],
       naechsteId: 1,               // eindeutige Nummern für Wolken und Gegenstände
@@ -95,7 +99,10 @@
       const t = level.traeger[g.traeger];
       z.gegenstaende.push({ id: z.naechsteId++, art: g.art, x: g.x, y: Spiel.traegerY(t, g.x), vy: 0, liegt: true, halter: -1 });
     });
-    z.eis = neueEiswaffel(z, level);
+    (stufe.hebel || []).forEach(function (h) {
+      z.hebel.push({ x: h.x, y: Spiel.traegerY(level.traeger[h.traeger], h.x), traeger: h.traeger, umgelegt: false });
+    });
+    z.eis = z.ziel === 'eis' ? neueEiswaffel(z, level) : null;
     return z;
   };
 
@@ -153,6 +160,7 @@
     z.wolken = z.wolken.filter(function (w) { return w.zustand !== 'weg'; });
 
     aktualisiereGegenstaende(z, level, dt);
+    aktualisiereHebelUhr(z, dt);
     pruefeEis(z, level, dt);
     pruefeSprungPunkte(z);
     pruefeTreffer(z, level);
@@ -167,7 +175,50 @@
 
   function melde(z, typ, spieler) { z.ereignisse.push(spieler === undefined ? { typ: typ } : { typ: typ, spieler: spieler }); }
 
+  /* ---------- Stufe 1: Die zwei Hebel ----------
+     Der erste umgelegte Hebel startet eine Uhr (CONFIG.koop.hebel.fenster).
+     Wird der zweite rechtzeitig umgelegt, rasten beide ein und das
+     Sternenlicht öffnet sich. Sonst springen beide zurück. */
+  function hebelInReichweite(z, sp) {
+    if (sp.zustand !== 'boden' || z.hebelFertig) return null;
+    for (const h of z.hebel) {
+      if (!h.umgelegt && h.traeger === sp.traeger && Math.abs(h.x - sp.x) <= K.hebel.abstand) return h;
+    }
+    return null;
+  }
+
+  function legeHebelUm(z, level, sp, h) {
+    h.umgelegt = true;
+    melde(z, 'hebel', sp.nr);
+    if (z.hebel.every(function (x) { return x.umgelegt; })) {
+      z.hebelFertig = true;
+      z.hebelUhr = 0;
+      z.hebel.forEach(function (x) { z.effekte.push({ x: x.x, y: x.y - 10, t: 0, gross: true }); });
+      melde(z, 'hebelEingerastet');
+      schalteZielFrei(z, level, K.hebel.bonusStart, K.hebel.bonusProSekunde, 'Hebel-Bonus');
+    } else if (z.hebelUhr <= 0) {
+      z.hebelUhr = K.hebel.fenster;
+      zeigeText(z, 'Schnell, der andere Hebel!', h.x, h.y - 34);
+    }
+  }
+
+  function aktualisiereHebelUhr(z, dt) {
+    if (z.hebelUhr <= 0 || z.hebelFertig) return;
+    const vorher = Math.ceil(z.hebelUhr);
+    z.hebelUhr = Math.max(0, z.hebelUhr - dt);
+    if (Math.ceil(z.hebelUhr) < vorher && z.hebelUhr > 0) melde(z, 'hebelTick');
+    if (z.hebelUhr <= 0) {
+      // Zu langsam: alle Hebel schnappen zurück
+      z.hebel.forEach(function (h) {
+        if (h.umgelegt) zeigeText(z, 'Zu langsam!', h.x, h.y - 34);
+        h.umgelegt = false;
+      });
+      melde(z, 'hebelZurueck');
+    }
+  }
+
   /* ---------- Tragen: aufheben, ablegen, übergeben ----------
+     Aktionstaste: zuerst "benutzen" (Hebel), dann ...
      Aktionstaste mit Gegenstand in der Hand:
        der andere steht daneben und hat freie Hände -> übergeben
        sonst -> ablegen (fällt bis zur Plattform)
@@ -182,6 +233,8 @@
 
   function aktion(z, level, sp) {
     const T = K.tragen;
+    const h = hebelInReichweite(z, sp);
+    if (h) { legeHebelUm(z, level, sp, h); return; }
     if (sp.traegt >= 0) {
       const g = gegenstand(z, sp.traegt);
       const anderer = z.spieler[1 - sp.nr];
@@ -290,17 +343,17 @@
     melde(z, 'eis', wer.nr);
     if (z.eisZahl >= C.eis.anzahl) {
       z.eis = null;
-      schalteZielFrei(z, level);
+      schalteZielFrei(z, level, C.punkte.eisBonusStart, C.punkte.eisBonusProSekunde, 'Eis-Bonus');
     } else z.eis = neueEiswaffel(z, level);
   }
 
-  function schalteZielFrei(z, level) {
+  /** Sternenlicht öffnen; Bonus = start - Sekunden seit Stufenbeginn × proSekunde. */
+  function schalteZielFrei(z, level, start, proSekunde, name) {
     z.zielFrei = true;
     const ziel = level.ziel;
     const zy = Spiel.traegerY(level.traeger[ziel.traeger], ziel.x) - 14;
-    const p = C.punkte;
-    const bonus = Math.max(0, p.eisBonusStart - Math.floor(z.zeit) * p.eisBonusProSekunde);
-    if (bonus > 0) gibPunkte(z, bonus, ziel.x, zy - 22, 'Eis-Bonus +' + bonus);
+    const bonus = Math.max(0, start - Math.floor(z.zeit) * proSekunde);
+    if (bonus > 0) gibPunkte(z, bonus, ziel.x, zy - 22, name + ' +' + bonus);
     else zeigeText(z, 'Sternenlicht frei!', ziel.x, zy - 22);
     z.effekte.push({ x: ziel.x, y: zy, t: 0, gross: true });
     melde(z, 'zielFrei');
@@ -387,7 +440,7 @@
     if (!wer) return;
     if (!z.zielFrei) {
       if (z.hinweisZeit <= 0) {
-        zeigeText(z, 'Noch ' + (C.eis.anzahl - z.eisZahl) + ' Eis sammeln!', ziel.x, wer.y - 34);
+        zeigeText(z, z.ziel === 'hebel' ? 'Erst beide Hebel umlegen!' : 'Noch ' + (C.eis.anzahl - z.eisZahl) + ' Eis sammeln!', ziel.x, wer.y - 34);
         z.hinweisZeit = 2;
       }
       return;
