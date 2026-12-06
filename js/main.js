@@ -230,5 +230,6 @@
 
   layout();
   Spiel.ui.zeigeStart();   // das Spiel beginnt mit dem Startbildschirm
+  Spiel.ui.testDirekt();   // nur mit "?test=koop-2" o. Ä. in der Adresse: gleich in diese Stufe
   requestAnimationFrame(bild);
 })();

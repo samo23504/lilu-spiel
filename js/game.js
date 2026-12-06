@@ -73,10 +73,11 @@
       this.beginneSpiel(modus, stand.stufe, stand.leben, stand.punkte);
     },
 
-    beginneSpiel: function (modus, stufe, leben, punkte) {
+    // test = true: Sprung aus dem Test-Menü -> nichts speichern, kein Rekord
+    beginneSpiel: function (modus, stufe, leben, punkte, test) {
       this.modus = C.modi[modus] ? modus : 'mittel';
       this.aktiv = true;
-      this.geschummelt = false;
+      this.geschummelt = !!test;
       this.punkte = punkte;
       this.leben = leben;
       this.rekordVorher = Spiel.speicher ? Spiel.speicher.highscore(this.modus) : 0;

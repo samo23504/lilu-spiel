@@ -442,3 +442,9 @@ body:not(.touch) .nur-touch-text { display: none; }
   #menue.menue-koopFarben .karte { width: min(94%, 42em); }
   .farbwahl-spieler .farb-knoepfe { flex-wrap: nowrap; }
 }
+
+/* Test-Menü "Stufe wählen": kleine Knöpfe im Raster */
+#menue.menue-testStufen .karte { width: min(94%, 30em); gap: 0.35em; max-height: 100%; overflow-y: auto; }
+#menue.menue-testStufen h3 { color: #ffe766; margin-top: 0.3em; }
+.test-stufen { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: 0.35em; width: 100%; }
+.test-stufen .menue-knopf { padding: 0.45em 0.4em; font-size: 0.85em; }

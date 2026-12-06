@@ -42,10 +42,11 @@
     neuesSpiel: function () { this.beginneSpiel(0, K.leben, 0); },
     fortsetzen: function (modus, stand) { this.beginneSpiel(stand.stufe, stand.leben, stand.punkte); },
 
-    beginneSpiel: function (stufe, leben, punkte) {
+    // test = true: Sprung aus dem Test-Menü -> nichts speichern, kein Rekord
+    beginneSpiel: function (stufe, leben, punkte, test) {
       Spiel.setzeAktivesSpiel(koop);
       this.aktiv = true;
-      this.geschummelt = false;
+      this.geschummelt = !!test;
       this.rekordVorher = Spiel.speicher.highscore('koop');
       z = Spiel.Koop.neu(stufe, punkte, leben, Spiel.speicher.koopFarben());
       verarbeiteEreignisse();

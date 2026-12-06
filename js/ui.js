@@ -34,6 +34,12 @@
   // Online (später) nur der eigene – die Spalte des anderen zeigt dann nur seine Wahl an.
   let lokaleSpieler = [0, 1];
 
+  // Test-Modus: "?test" hinter der Adresse -> im Hauptmenü "Stufe wählen (Test)".
+  // "?test=koop-2" startet sofort Koop Stufe 2 (auch mittel-3, schwer-5 usw.).
+  // Test-Spiele werden NICHT gespeichert und zählen nicht für den Rekord.
+  const TEST = /[?&]test\b/.test(location.search);
+  const TEST_DIREKT = /[?&]test=(mittel|schwer|koop)-(\d+)/.exec(location.search);
+
   const game = function () { return Spiel.spiel; };   // das aktive Spiel (Einzel oder Koop)
   // Am Handy beim Losspielen in den Vollbildmodus wechseln (siehe touch.js)
   const vollbild = function () { if (Spiel.vollbild) Spiel.vollbild(); };
@@ -60,7 +66,22 @@
         knopf('aussehen', 'Aussehen <span class="farb-punkt" style="' + farbStil(Spiel.speicher.farbe()) + '"></span>') +
         knopf('einstellungen', 'Einstellungen') +
         knopf('anleitung', 'Anleitung') +
+        (TEST ? knopf('testStufen', '🧪 Stufe wählen (Test)') : '') +
         '<p class="rekord">Rekord ' + Spiel.SPEICHER_MODI.map(function (m) { return Spiel.modusDaten(m).name + ': ' + sp.highscore(m); }).join(' · ') + '</p>';
+    },
+    // Test-Modus: jede Stufe jedes Modus direkt starten (wird nicht gespeichert)
+    testStufen: function () {
+      const gruppe = function (modus) {
+        const d = Spiel.modusDaten(modus);
+        return '<h3>' + d.name + '</h3><div class="test-stufen">' + d.stufen.map(function (s, i) {
+          return '<button class="menue-knopf" data-aktion="testStart" data-modus="' + modus + '" data-wert="' + i + '"' +
+            (s.titel ? ' title="' + html(s.titel) + '"' : '') + '>' + (i + 1) + (s.titel ? ' · ' + html(s.titel) : '') + '</button>';
+        }).join('') + '</div>';
+      };
+      return '<h2>Stufe wählen (Test)</h2>' +
+        '<p class="klein">Wird nicht gespeichert und zählt nicht für den Rekord.</p>' +
+        gruppe('koop') + gruppe('mittel') + gruppe('schwer') +
+        knopf('zurueckStart', 'Zurück');
     },
     // Spiel laden: eine Karte pro Spielstand (antippen = weiterspielen, Mülleimer = löschen mit Abfrage)
     laden: function () {
@@ -453,6 +474,8 @@
     fortsetzen: function () { schliessen(); },
     stufeNeu: function () { game().stufeNeuStarten(); schliessen(); },
     hauptmenue: function () { merkeRekord(); zeigeStart(); },
+    testStufen: function () { zeige('testStufen'); },
+    testStart: function (k) { testStarte(k.dataset.modus, Number(k.dataset.wert)); },
     weiter: function () { game().starteStufe(game().stufeIndex + 1); schliessen(); },
     nochmal: function () { game().neuesSpiel(game().modus); schliessen(); },
   };
@@ -517,6 +540,18 @@
     else zeigeStart();
   }
 
+  /** Test: Stufe index eines Modus sofort starten – ohne Intro, ohne Speichern. */
+  function testStarte(modus, index) {
+    const d = Spiel.modusDaten(modus);
+    const i = Math.max(0, Math.min(d.stufen.length - 1, index));
+    if (modus === 'koop') Spiel.koop.beginneSpiel(i, C.koop.leben, 0, true);
+    else {
+      Spiel.setzeAktivesSpiel(Spiel.game);
+      Spiel.game.beginneSpiel(modus, i, C.spieler.startLeben, 0, true);
+    }
+    schliessen();
+  }
+
   function zeigeStart() {
     // Hinter dem Startmenü steht Stufe 1 (Einzelspiel) als Kulisse (wird nicht gespeichert)
     Spiel.setzeAktivesSpiel(Spiel.game);
@@ -573,7 +608,7 @@
       else if (aktuell === 'einstellungen') AKTIONEN.zurueck();
       else if (aktuell === 'tasten') AKTIONEN.zurueckEinstellungen();
       else if (aktuell === 'laden') { if (loeschFrage) AKTIONEN.loeschenNein(); else AKTIONEN.zurueckStart(); }
-      else if (aktuell === 'modus' || aktuell === 'koop' || aktuell === 'aussehen') AKTIONEN.zurueckStart();
+      else if (aktuell === 'modus' || aktuell === 'koop' || aktuell === 'aussehen' || aktuell === 'testStufen') AKTIONEN.zurueckStart();
       else if (aktuell === 'koopFarben') AKTIONEN.zuZweit();
       return;
     }
@@ -648,6 +683,10 @@
     offen: function () { return aktuell !== null; },
     aktuell: function () { return aktuell; },
     zeigeStart: zeigeStart,
+    /** "?test=koop-2" in der Adresse: diese Stufe gleich beim Laden starten (nur zum Testen). */
+    testDirekt: function () {
+      if (TEST_DIREKT) testStarte(TEST_DIREKT[1], Number(TEST_DIREKT[2]) - 1);
+    },
     pausiere: pausiere,
 
     /** Wird jedes Bild aufgerufen: öffnet passende Bildschirme, wenn sich der Spielzustand ändert. */
