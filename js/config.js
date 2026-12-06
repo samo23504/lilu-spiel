@@ -253,6 +253,38 @@ Spiel.CONFIG.koop = {
     bonusProSekunde: 10,     // ... wird pro Sekunde seit Stufenbeginn kleiner
   },
 
+  // Stufe 4 "Bosskampf": Graf Gewitter schwebt oben hin und her.
+  // Werte als [Phase 1, Phase 2] – ab der Hälfte der Treffer wird er wütend (Phase 2).
+  boss: {
+    treffer: 8,              // so viele Eiswaffel-Treffer braucht es
+    phase2Ab: 4,             // ab so vielen Treffern: Phase 2 (rot, wütend, schneller)
+    hoehe: 112,              // Unterkante von Graf Gewitter (y)
+    grenzen: [50, 310],      // so weit schwebt er nach links und rechts
+    tempo: [40, 72],         // Schwebe-Tempo
+    wurfAbstand: [[1.8, 2.8], [1.1, 1.8]], // Sekunden zwischen zwei Wolken
+    wolkenTempo: [70, 88],
+    sturmAnteil: [0.1, 0.4], // Anteil hüpfender Sturmwolken
+    leiterChance: 0.3,
+    maxWolken: 7,
+    // Blitz-Linien: erst blinkt die Spalte (Vorwarnung), dann schlägt der Blitz ein
+    blitz: {
+      ersterNach: 6,                    // Sekunden bis zum ersten Blitz
+      abstand: [[5.5, 7.5], [3.2, 4.5]],
+      warnZeit: [1.2, 0.85],            // so lange blinkt die Warnung
+      dauer: 0.3,                       // so lange ist der Blitz gefährlich
+      breite: 22,                       // Breite der gefährlichen Spalte
+    },
+    // Eiswaffeln erscheinen regelmäßig auf den Plattformen
+    eis: { ersteNach: 1.0, abstand: [2.5, 4], max: 2 },
+    wurfTempo: 340,          // Eiswaffel fliegt so schnell nach oben
+    trefferRadius: 24,       // so groß ist Graf Gewitter für Eiswaffeln
+    blinken: 0.4,            // getroffen: so lange blinkt er
+    platzDauer: 2.2,         // Sieg: so lange dauert das Zerplatzen
+    punkteTreffer: 300,
+    siegBonus: 3000,
+    musik: { grundTempo: 152, proStufe: 0, eilFaktor: 1.15, duester: true },  // düstere Boss-Musik
+  },
+
   /* Die 4 Koop-Stufen. In jeder reicht es, wenn EINER von beiden das
      offene Sternenlicht erreicht.
        titel/text     Einblendtext am Stufenanfang
@@ -260,13 +292,13 @@ Spiel.CONFIG.koop = {
                         'hebel' = beide Hebel innerhalb von hebel.fenster Sekunden umlegen
                         'eis'   = 3 Eiswaffeln sammeln (wie im Einzelspiel)
                         'topf'  = Nudeln + Rührstab in den Topf, dann fertig rühren (siehe topf)
+                        'boss'  = Bosskampf: Graf Gewitter mit Eiswaffeln besiegen (siehe boss)
        topf           Position des Zaubertopfs {x, traeger}
        hebel          Positionen der Hebel: [{x, traeger}]
        gegenstaende   liegen am Anfang auf dem Feld: [{art, x, traeger}]
        Rest wie bei den Einzelspieler-Stufen (siehe oben).
        dunkel         true = dunkles Level, Licht nur von Laterne und Figuren (siehe dunkel)
-     Die Teamaufgabe von Stufe 4 (
-     Bosskampf) kommen in den nächsten Schritten; bis dahin: Eis sammeln. */
+     Die Boss-Stufe hat keine Wolken-Werte: die stehen in boss. */
   stufen: [
     { name: 'Stufe 1', titel: 'Die zwei Hebel', ziel: 'hebel',
       text: 'Ein Hebel oben links, einer unten rechts. Legt beide mit der Aktionstaste innerhalb von 5 Sekunden um – dann öffnet sich das Sternenlicht!',
@@ -283,8 +315,9 @@ Spiel.CONFIG.koop = {
       layout: 'B', wolkenTempo: 64, ersterWurf: 2.5, wurfAbstand: [1.6, 2.5], doppelWurf: 0.15, maxWolken: 9, leiterChance: 0.4, sturmAnteil: 0.1,
       gegenstaende: [{ art: 'nudel', x: 150, traeger: 5 }, { art: 'nudel', x: 60, traeger: 4 }, { art: 'nudel', x: 300, traeger: 3 },
                      { art: 'ruehrstab', x: 240, traeger: 4 }] },
-    { name: 'Stufe 4', titel: 'Bosskampf', ziel: 'eis', text: 'Vorschau: Sammelt 3 Eiswaffeln – dann muss nur einer von euch zum Sternenlicht!',
-      layout: 'C', wolkenTempo: 78, ersterWurf: 2.5, wurfAbstand: [1.2, 2.0], doppelWurf: 0.25, maxWolken: 10, leiterChance: 0.5, sturmAnteil: 0.25,
+    { name: 'Stufe 4', titel: 'Bosskampf', ziel: 'boss',
+      text: 'Graf Gewitter greift an! Hebt Eiswaffeln mit der Aktionstaste auf und werft sie mit Aktion nach oben auf ihn – 8 Treffer! Wo es blinkt, schlägt gleich ein Blitz ein.',
+      layout: 'X', ersterWurf: 2.5,
       gegenstaende: [] },
   ],
 };

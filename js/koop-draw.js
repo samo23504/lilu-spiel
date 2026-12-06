@@ -17,10 +17,14 @@
     const deko = performance.now() / 1000;     // Deko läuft auch im Menü weiter
     const lava = K.look === 'lava';
 
+    const bossKampf = z.ziel === 'boss';
     M.hintergrund(ctx, level, lava, deko);
-    M.ziel(ctx, { level: level, zielFrei: z.zielFrei }, deko);
+    if (!bossKampf) M.ziel(ctx, { level: level, zielFrei: z.zielFrei }, deko);
     M.eis(ctx, z);
-    M.boss(ctx, z.boss, lava);
+    if (bossKampf) {
+      zeichneBlitze(ctx, z, true);       // Vorwarnung hinter allem
+      zeichneGraf(ctx, z);
+    } else M.boss(ctx, z.boss, lava);
     z.hebel.forEach(function (h) { zeichneHebel(ctx, h, z); });
     if (z.topf) zeichneTopf(ctx, z.topf, z);
 
@@ -53,6 +57,13 @@
     });
     (z.blasen || []).forEach(function (b) { zeichneBlase(ctx, b); });
     if (z.topf && z.topf.begonnen && !z.topf.fertig) zeichneRuehrBalken(ctx, z.topf);
+
+    // Stufe 4: geworfene Eiswaffeln, einschlagende Blitze, Lebensbalken
+    if (bossKampf) {
+      (z.wuerfe || []).forEach(function (w) { zeichneWurf(ctx, w, z.animZeit); });
+      zeichneBlitze(ctx, z, false);
+      zeichneBossBalken(ctx, z);
+    }
 
     // Stufe 2: Dunkelheit mit Lichtkreisen, darüber leuchtende Augen
     if (z.dunkel) {
@@ -407,11 +418,133 @@
     }
   }
 
+  /* ---------- Stufe 4: Bosskampf ---------- */
+
+  // Graf Gewitter: Phase 2 = rot und wütend (wie im Schwer-Modus), getroffen = blinkt
+  function zeichneGraf(ctx, z) {
+    const b = z.boss;
+    if (b.platzt > 0) { zeichneZerplatzen(ctx, b); return; }
+    ctx.save();
+    if (b.blinken > 0 && Math.floor(b.blinken * 20) % 2 === 0) ctx.globalAlpha = 0.35;
+    Spiel.mal.boss(ctx, b, b.phase === 2);
+    ctx.restore();
+  }
+
+  // Sieg: er bläht sich auf, dann ein goldener Ring und Sterne fliegen in alle Richtungen
+  function zeichneZerplatzen(ctx, b) {
+    const p = 1 - b.platzt / K.boss.platzDauer;
+    const mx = b.x, my = b.y - 19;
+    if (p < 0.25) {
+      const s = 1 + p * 2;
+      ctx.save();
+      ctx.translate(mx, my); ctx.scale(s, s); ctx.translate(-mx, -my);
+      ctx.globalAlpha = 1 - p * 2;
+      Spiel.mal.boss(ctx, Object.assign({}, b, { ausholen: 1 }), true);
+      ctx.restore();
+    }
+    const q = Math.max(0, (p - 0.15) / 0.85);
+    if (q <= 0) return;
+    const r = 20 + q * 130;
+    const g = ctx.createRadialGradient(mx, my, 0, mx, my, r);
+    g.addColorStop(0, 'rgba(255, 240, 170, ' + 0.8 * (1 - q) + ')');
+    g.addColorStop(1, 'rgba(255, 240, 170, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(mx, my, r, 0, PI2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, ' + (1 - q) + ')'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(mx, my, q * 95, 0, PI2); ctx.stroke();
+    const farben = ['#ffe766', '#ffb3d1', '#a6d8ff'];
+    for (let i = 0; i < 14; i++) {
+      const w = i * PI2 / 14;
+      const weite = q * (90 + (i % 3) * 20);
+      ctx.save();
+      ctx.globalAlpha = 1 - q * 0.8;
+      ctx.translate(mx + Math.cos(w) * weite, my + Math.sin(w) * weite + q * q * 70);
+      ctx.rotate(q * 8 + i);
+      ctx.fillStyle = farben[i % 3];
+      Spiel.mal.sternPfad(ctx, 5, 2.2, 5); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Blitze: warnung = true -> blinkende Spalte (Vorwarnung), sonst der Einschlag selbst
+  function zeichneBlitze(ctx, z, warnung) {
+    const BL = K.boss.blitz;
+    const oben = z.boss.y - 10, unten = C.hoehe;
+    z.blitze.forEach(function (bl) {
+      if (warnung) {
+        if (bl.warn <= 0) return;
+        const schnell = bl.warn < 0.4;
+        const an = Math.floor(z.animZeit * (schnell ? 16 : 8)) % 2 === 0;
+        ctx.fillStyle = 'rgba(255, 240, 120, ' + (an ? 0.3 : 0.1) + ')';
+        ctx.fillRect(bl.x - BL.breite / 2, oben, BL.breite, unten - oben);
+        // Kleines Blitz-Zeichen oben in der Spalte
+        ctx.save();
+        ctx.translate(bl.x, oben + 14);
+        ctx.fillStyle = an ? '#ffe766' : 'rgba(255, 231, 102, 0.5)';
+        ctx.strokeStyle = 'rgba(60, 30, 80, 0.8)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(2, -9); ctx.lineTo(-5, 1); ctx.lineTo(0, 1); ctx.lineTo(-2, 9); ctx.lineTo(5, -1); ctx.lineTo(0, -1); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      if (bl.warn > 0) return;
+      // Einschlag: helle Spalte + gezackte Linie
+      ctx.fillStyle = 'rgba(255, 255, 220, 0.3)';
+      ctx.fillRect(bl.x - BL.breite / 2, oben, BL.breite, unten - oben);
+      ctx.beginPath();
+      ctx.moveTo(bl.x, oben);
+      for (let y = oben + 20, i = 0; y < unten; y += 20, i++) {
+        ctx.lineTo(bl.x + Math.sin(i * 7.3 + z.animZeit * 40) * 7, y);
+      }
+      ctx.lineTo(bl.x, unten);
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(255, 250, 180, 0.55)'; ctx.lineWidth = 8; ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+    });
+  }
+
+  // Geworfene Eiswaffel: dreht sich und zieht einen Glitzerschweif hinter sich her
+  function zeichneWurf(ctx, w, zeit) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    for (let i = 1; i <= 3; i++) {
+      ctx.beginPath(); ctx.arc(w.x + Math.sin(zeit * 20 + i) * 1.5, w.y + 10 + i * 7, 2.2 - i * 0.5, 0, PI2); ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    ctx.rotate(w.alter * 10);
+    Spiel.mal.eis(ctx, { eis: { x: 0, y: 0, alter: 9 }, animZeit: 0 });
+    ctx.restore();
+  }
+
+  // Lebensbalken von Graf Gewitter oben im Bild
+  function zeichneBossBalken(ctx, z) {
+    const b = z.boss, B = K.boss;
+    if (b.platzt > 0) return;
+    const breite = 150, x = C.breite / 2 - breite / 2;
+    const y = Math.max(30, (Spiel.ansicht ? Spiel.ansicht.kameraY : 0) + 30);
+    const rest = 1 - b.treffer / B.treffer;
+    ctx.fillStyle = 'rgba(25, 14, 52, 0.75)';
+    ctx.fillRect(x - 2, y - 2, breite + 4, 10);
+    const f = ctx.createLinearGradient(x, 0, x + breite, 0);
+    if (b.phase === 2) { f.addColorStop(0, '#ff4d5e'); f.addColorStop(1, '#ff9a5a'); }
+    else { f.addColorStop(0, '#9c8cff'); f.addColorStop(1, '#ff8fc0'); }
+    ctx.fillStyle = f;
+    ctx.fillRect(x, y, breite * rest, 6);
+    // Trennstriche: ein Abschnitt pro Treffer
+    ctx.fillStyle = 'rgba(25, 14, 52, 0.6)';
+    for (let i = 1; i < B.treffer; i++) ctx.fillRect(x + breite * i / B.treffer - 0.5, y, 1, 6);
+    ctx.strokeStyle = b.blinken > 0 ? '#ffe766' : '#ffffff'; ctx.lineWidth = 1;
+    ctx.strokeRect(x - 2, y - 2, breite + 4, 10);
+    Spiel.mal.text(ctx, b.phase === 2 ? 'Graf Gewitter (wütend!)' : 'Graf Gewitter', C.breite / 2, y - 5, 'bold 9px sans-serif', 1);
+  }
+
   /* ---------- Gegenstände ---------- */
   function zeichneGegenstand(ctx, g, zeit) {
     if (g.art === 'laterne') zeichneLaterne(ctx, g.x, g.y, zeit, g.halter >= 0);
     else if (g.art === 'nudel') zeichneNudel(ctx, g.x, g.y, zeit);
     else if (g.art === 'ruehrstab') zeichneRuehrstab(ctx, g.x, g.y, g.halter >= 0);
+    else if (g.art === 'eiswaffel') Spiel.mal.eis(ctx, { eis: { x: g.x, y: g.y - 9, alter: 9 }, animZeit: zeit });
     else {
       // Platzhalter für spätere Gegenstände: kleiner leuchtender Punkt
       ctx.fillStyle = '#fff3a0';

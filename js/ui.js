@@ -117,7 +117,8 @@
         knopf('nochmal', 'Nochmal') + knopf('hauptmenue', 'Zum Hauptmenü');
     },
     gewonnen: function () {
-      return '<p class="untertitel">Das Sternenlicht leuchtet wieder!</p>' +
+      const satz = game().modus === 'koop' ? 'Graf Gewitter ist zerplatzt – das Sternenlicht leuchtet wieder!' : 'Das Sternenlicht leuchtet wieder!';
+      return '<p class="untertitel">' + satz + '</p>' +
         '<h1>Gewonnen!</h1>' +
         '<p class="gross">Punkte: ' + game().punkte + '</p>' + rekordZeile() +
         knopf('nochmal', 'Nochmal') + knopf('hauptmenue', 'Zum Hauptmenü');
@@ -137,7 +138,7 @@
       '<p class="intro-zeile" style="--v:1">Löst die Aufgaben gemeinsam und holt das Sternenlicht zurück – es reicht, wenn <b>einer</b> von euch hinkommt.</p>' +
       '<p class="intro-zeile klein" style="--v:2">Ihr habt ' + C.koop.leben + ' gemeinsame Leben. Wer getroffen wird, fängt unten neu an – der andere spielt weiter.</p>' +
       '<div class="intro-steuerung intro-zeile" style="--v:3">' + spalte(L) + spalte(B) + '</div>' +
-      '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen, weitergeben, rühren (halten) oder Blasen schießen · <b>Esc</b> Pause' +
+      '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen, weitergeben, rühren (halten), Blasen schießen oder Eis werfen ·<b>Esc</b> Pause' +
         '<span class="nur-touch-text"><br>Lilu geht auch per Touch: Joystick links, ⇧ springen, ✋ Aktion</span></p>' +
       knopf('introWeiter', 'Los geht\'s!') +
       '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +

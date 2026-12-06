@@ -143,6 +143,32 @@
     ziel:  { x: 130, traeger: 6 },
   };
 
+  /* Layout X: Arena für den Koop-Bosskampf. Wenige Plattformen,
+     Graf Gewitter schwebt darüber (keine eigene Plattform, kein Sternenlicht).
+     Seine Wolken fallen von oben herab und rollen dann bergab. */
+  LAYOUTS.X = {
+    traeger: [
+      T(0,   456, 360, 462),  // 0 Boden: rollt nach rechts hinaus
+      T(30,  384, 170, 378),  // 1 links, rollt nach links
+      T(190, 378, 330, 384),  // 2 rechts, rollt nach rechts
+      T(80,  300, 280, 306),  // 3 Mitte, rollt nach rechts
+      T(10,  226, 140, 232),  // 4 oben links, rollt nach rechts
+      T(220, 232, 350, 226),  // 5 oben rechts, rollt nach links
+    ],
+    leitern: [
+      { x: 60,  unten: 0, oben: 1 },
+      { x: 300, unten: 0, oben: 2 },
+      { x: 150, unten: 1, oben: 3 },
+      { x: 210, unten: 2, oben: 3 },
+      { x: 100, unten: 3, oben: 4 },
+      { x: 260, unten: 3, oben: 5 },
+    ],
+    start: { x: 40, traeger: 0 },
+    boss:  { x: 180, traeger: 5 },   // wird in der Arena nicht benutzt (Graf schwebt)
+    wurfX: 180,
+    ziel:  { x: 180, traeger: 5 },   // wird in der Arena nicht gezeichnet
+  };
+
   /* ---------- Hilfsfunktionen rund um Träger ---------- */
 
   // Höhe (y) der Trägeroberkante an Stelle x

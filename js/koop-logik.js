@@ -91,6 +91,9 @@
       zielFrei: false,
       hinweisZeit: 0,
       gegenstaende: [],            // {id, art, x, y, vy, liegt, halter}
+      blitze: [],                  // Stufe 4: {x, warn, aktiv} – erst Vorwarnung, dann Einschlag
+      wuerfe: [],                  // Stufe 4: fliegende Eiswaffeln {x, y, vy, alter}
+      eisUhr: 0,                   // Stufe 4: Zeit bis zur nächsten Eiswaffel
       texte: [],                   // schwebende Texte ("+100")
       effekte: [],                 // kleine Ringe und Glitzer
       zeitUmTimer: 0,
@@ -100,7 +103,10 @@
     };
     const level = levelVon(z);
     for (let nr = 0; nr < K.spieler.length; nr++) z.spieler.push(neueFigur(level, nr));
-    z.boss = F.bossNeu(level, stufe);
+    if (stufe.ziel === 'boss') {
+      z.boss = grafNeu(stufe);
+      z.eisUhr = K.boss.eis.ersteNach;
+    } else z.boss = F.bossNeu(level, stufe);
     (stufe.gegenstaende || []).forEach(function (g) {
       const t = level.traeger[g.traeger];
       z.gegenstaende.push({ id: z.naechsteId++, art: g.art, x: g.x, y: Spiel.traegerY(t, g.x), vy: 0, liegt: true, halter: -1 });
@@ -173,9 +179,10 @@
       if (ein.aktion) aktion(z, level, sp, ein);
     });
 
-    // Graf Gewitter und seine Wolken
-    const neu = F.bossSchritt(z.boss, stufe, level, dt, z.wolken.length, z.naechsteId);
-    if (neu) {
+    // Graf Gewitter und seine Wolken (Stufe 4: eigener Bosskampf)
+    const neu = z.ziel === 'boss' ? bossKampf(z, level, dt)
+      : F.bossSchritt(z.boss, stufe, level, dt, z.wolken.length, z.naechsteId);
+    if (neu && z.ziel !== 'boss') {
       z.wolken.push(neu); z.naechsteId += 1;
       // Stufe 3: Während gerührt wird, zielt er im hohen Bogen auf den Topf
       const topf = z.topf;
@@ -201,8 +208,8 @@
     pruefeTreffer(z, level);
     if (z.zustand === 'spielen') pruefeZiel(z, level);
 
-    // Countdown
-    if (z.zustand === 'spielen') {
+    // Countdown (steht still, während Graf Gewitter zerplatzt)
+    if (z.zustand === 'spielen' && !(z.boss.platzt > 0)) {
       z.zeitRest = Math.max(0, z.zeitRest - dt);
       if (z.zeitRest <= 0) zeitUm(z);
     }
@@ -375,6 +382,195 @@
     });
   }
 
+  /* ---------- Stufe 4: Bosskampf ----------
+     Graf Gewitter schwebt oben hin und her und lässt Wolken fallen.
+     Ab und zu ein Blitz: erst blinkt die Spalte (Vorwarnung), dann schlägt er ein.
+     Auf den Plattformen erscheinen Eiswaffeln: aufheben, dann Aktion = nach oben werfen.
+     Nach K.boss.phase2Ab Treffern wird er wütend (Phase 2: rot, schneller).
+     Nach K.boss.treffer Treffern zerplatzt er – gewonnen! */
+  function grafNeu(stufe) {
+    const B = K.boss;
+    return {
+      x: C.breite / 2, y: B.hoehe, wurfX: C.breite / 2 + 1,   // wurfX = dorthin schaut er
+      breite: 50, hoehe: 40,
+      zeit: 0, timer: stufe.ersterWurf, ausholen: 0, doppelFolgt: false,
+      richtung: 1,           // schwebt nach rechts (1) oder links (-1)
+      treffer: 0,
+      phase: 1,              // 2 = wütend
+      blinken: 0,            // > 0: gerade getroffen
+      platzt: 0,             // > 0: zerplatzt gerade (Sieg)
+      blitzUhr: B.blitz.ersterNach,
+    };
+  }
+
+  // Werte wie [Phase 1, Phase 2] aus der Konfiguration
+  function phaseWert(b, liste) { return liste[b.phase - 1]; }
+  function zufallAus(paar) { return Spiel.zufall(paar[0], paar[1]); }
+
+  function bossKampf(z, level, dt) {
+    const B = K.boss, b = z.boss;
+    b.zeit += dt;
+    b.blinken = Math.max(0, b.blinken - dt);
+    aktualisiereWuerfe(z, dt);
+    if (b.platzt > 0) {
+      b.platzt -= dt;
+      if (b.platzt <= 0) bossBesiegt(z);
+      return null;
+    }
+
+    // Schweben (beim Ausholen bleibt er stehen und grollt)
+    if (b.ausholen <= 0) {
+      b.x += b.richtung * phaseWert(b, B.tempo) * dt;
+      if (b.x < B.grenzen[0]) { b.x = B.grenzen[0]; b.richtung = 1; }
+      if (b.x > B.grenzen[1]) { b.x = B.grenzen[1]; b.richtung = -1; }
+    }
+    // Er schaut zur nächsten Figur
+    const aktive = z.spieler.filter(istAktiv);
+    if (aktive.length) {
+      const naechste = aktive.reduce(function (a, sp) { return Math.abs(sp.x - b.x) < Math.abs(a.x - b.x) ? sp : a; });
+      b.wurfX = Math.abs(naechste.x - b.x) < 1 ? b.x + b.richtung : naechste.x;
+    }
+
+    // Wolken: ausholen, dann fällt die Wolke direkt unter ihm herab
+    if (b.ausholen > 0) {
+      b.ausholen -= dt;
+      if (b.ausholen <= 0) {
+        const w = F.wolkeNeu(level, 0, b.x, phaseWert(b, B.wolkenTempo), B.leiterChance,
+                             Math.random() < phaseWert(b, B.sturmAnteil), z.naechsteId++);
+        w.y = b.y + 4;
+        w.zustand = 'fallen';
+        w.vx = 0;
+        w.vy = 30;
+        z.wolken.push(w);
+        b.timer = zufallAus(phaseWert(b, B.wurfAbstand));
+      }
+    } else {
+      b.timer -= dt;
+      if (b.timer <= 0) {
+        if (z.wolken.length >= B.maxWolken) b.timer = 0.3;
+        else b.ausholen = C.boss.ausholZeit;
+      }
+    }
+
+    aktualisiereBlitze(z, dt);
+    aktualisiereBossEis(z, level, dt);
+    return null;
+  }
+
+  /** Blitze: zielen auf eine Figur (wütend: auf beide), erst Warnung, dann Einschlag. */
+  function aktualisiereBlitze(z, dt) {
+    const BL = K.boss.blitz, b = z.boss;
+    b.blitzUhr -= dt;
+    if (b.blitzUhr <= 0) {
+      b.blitzUhr = zufallAus(phaseWert(b, BL.abstand));
+      let ziele = z.spieler.filter(istAktiv);
+      if (b.phase === 1 && ziele.length > 1) ziele = [ziele[Math.floor(Math.random() * ziele.length)]];
+      ziele.forEach(function (sp) {
+        const x = Spiel.begrenze(sp.x, BL.breite / 2, C.breite - BL.breite / 2);
+        if (z.blitze.some(function (bl) { return Math.abs(bl.x - x) < BL.breite; })) return;
+        z.blitze.push({ x: x, warn: phaseWert(b, BL.warnZeit), aktiv: 0 });
+      });
+      if (ziele.length) melde(z, 'blitzWarnung');
+    }
+    z.blitze.forEach(function (bl) {
+      if (bl.warn > 0) {
+        bl.warn -= dt;
+        if (bl.warn <= 0) { bl.aktiv = BL.dauer; melde(z, 'blitz'); }
+        return;
+      }
+      bl.aktiv -= dt;
+      z.spieler.forEach(function (sp) {
+        if (istAktiv(sp) && sp.schutz <= 0 && Math.abs(sp.x - bl.x) < BL.breite / 2) treffer(z, sp);
+      });
+    });
+    z.blitze = z.blitze.filter(function (bl) { return bl.warn > 0 || bl.aktiv > 0; });
+  }
+
+  /** Regelmäßig eine neue Eiswaffel auf einer Plattform (höchstens K.boss.eis.max gleichzeitig). */
+  function aktualisiereBossEis(z, level, dt) {
+    const E = K.boss.eis;
+    z.eisUhr -= dt;
+    if (z.eisUhr > 0) return;
+    z.eisUhr = zufallAus(E.abstand);
+    const anzahl = z.gegenstaende.filter(function (g) { return g.art === 'eiswaffel'; }).length + z.wuerfe.length;
+    if (anzahl >= E.max) return;
+    for (let versuch = 0; versuch < 30; versuch++) {
+      const nr = Math.floor(Math.random() * level.traeger.length);
+      const t = level.traeger[nr];
+      const x = Spiel.zufall(Math.min(t.x1, t.x2) + 14, Math.max(t.x1, t.x2) - 14);
+      // nicht direkt neben einer Figur (sonst wäre es zu leicht) – außer es geht nicht anders
+      const zuNah = z.spieler.some(function (sp) { return sp.traeger === nr && Math.abs(sp.x - x) < 30; });
+      if (zuNah && versuch < 25) continue;
+      const y = Spiel.traegerY(t, x);
+      z.gegenstaende.push({ id: z.naechsteId++, art: 'eiswaffel', x: x, y: y, vy: 0, liegt: true, halter: -1 });
+      z.effekte.push({ x: x, y: y - 9, t: 0, glitzer: true });
+      melde(z, 'eisErscheint');
+      return;
+    }
+  }
+
+  /** Eiswaffel in der Hand + Aktion = nach oben werfen. */
+  function wirfEiswaffel(z, sp) {
+    if (z.ziel !== 'boss' || sp.traegt < 0) return false;
+    const g = gegenstand(z, sp.traegt);
+    if (!g || g.art !== 'eiswaffel') return false;
+    z.gegenstaende = z.gegenstaende.filter(function (x) { return x !== g; });
+    sp.traegt = -1;
+    z.wuerfe.push({ x: sp.x + sp.blick * 4, y: sp.y - 22, vy: -K.boss.wurfTempo, alter: 0 });
+    melde(z, 'eisWurf', sp.nr);
+    return true;
+  }
+
+  function aktualisiereWuerfe(z, dt) {
+    const B = K.boss, b = z.boss;
+    z.wuerfe.forEach(function (w) {
+      w.alter += dt;
+      w.y += w.vy * dt;
+      if (b.platzt > 0 || w.alter > 9) return;
+      if (Math.hypot(w.x - b.x, w.y - (b.y - 19)) < B.trefferRadius) {
+        w.alter = 99;
+        bossGetroffen(z, w);
+      }
+    });
+    z.wuerfe = z.wuerfe.filter(function (w) { return w.alter < 9 && w.y > -30; });
+  }
+
+  function bossGetroffen(z, w) {
+    const B = K.boss, b = z.boss;
+    b.treffer += 1;
+    b.blinken = B.blinken;
+    b.ausholen = 0;
+    b.timer = Math.max(b.timer, 0.8);            // kurz aus dem Takt gebracht
+    z.effekte.push({ x: w.x, y: w.y, t: 0, gross: true });
+    gibPunkte(z, B.punkteTreffer, b.x, b.y - 50);
+    melde(z, 'bossTreffer');
+    if (b.treffer >= B.treffer) {
+      // Sieg: er zerplatzt, alle Wolken und Blitze verschwinden
+      b.platzt = B.platzDauer;
+      z.wolken.forEach(function (x) { z.effekte.push({ x: x.x, y: x.y, t: 0 }); });
+      z.wolken = [];
+      z.blitze = [];
+      melde(z, 'bossZerplatzt');
+      zeigeText(z, 'Graf Gewitter zerplatzt!', b.x, b.y + 34);
+    } else if (b.treffer === B.phase2Ab) {
+      b.phase = 2;
+      b.blitzUhr = Math.min(b.blitzUhr, 2.5);
+      melde(z, 'bossWuetend');
+      zeigeText(z, 'Jetzt wird er wütend!', b.x, b.y + 34);
+    }
+  }
+
+  /** Nach dem Zerplatzen: Punkte wie beim Erreichen des Sternenlichts + Sieg-Bonus. */
+  function bossBesiegt(z) {
+    const p = C.punkte;
+    z.letzteRestzeit = Math.floor(z.zeitRest);
+    z.letzterBonus = z.letzteRestzeit * p.restSekunde;
+    gibPunkte(z, p.stufeGeschafft + z.letzterBonus + K.boss.siegBonus, C.breite / 2, 200);
+    z.zielFrei = true;
+    z.zustand = z.stufeIndex === K.stufen.length - 1 ? 'gewonnen' : 'geschafft';
+    melde(z, z.zustand);
+  }
+
   /* ---------- Tragen: aufheben, ablegen, übergeben ----------
      Aktionstaste: zuerst "benutzen" (Hebel), dann ...
      Aktionstaste mit Gegenstand in der Hand:
@@ -394,6 +590,7 @@
     const h = hebelInReichweite(z, sp);
     if (h) { legeHebelUm(z, level, sp, h); return; }
     if (topfAktion(z, level, sp)) return;
+    if (wirfEiswaffel(z, sp)) return;
     if (sp.blaster && sp.traegt < 0) { schiesse(z, sp, ein); return; }
     if (sp.traegt >= 0) {
       const g = gegenstand(z, sp.traegt);
@@ -540,6 +737,7 @@
      (mit Schutzzeit). Die andere spielt einfach weiter.
      Gemeinsame Leben: 1 weg pro Treffer, bei 0 -> Game Over. */
   function pruefeTreffer(z, level) {
+    if (z.boss.platzt > 0) return;      // Graf zerplatzt gerade: nichts kann mehr treffen
     z.spieler.forEach(function (sp) {
       if (!istAktiv(sp) || sp.schutz > 0) return;
       const zone = F.spielerTrefferzone(sp);
@@ -595,6 +793,7 @@
   /* ---------- Ziel: es reicht, wenn EINER das offene Sternenlicht erreicht ---------- */
   function pruefeZiel(z, level) {
     if (z.leben <= 0) return;           // letztes Leben weg: gleich kommt Game Over
+    if (z.ziel === 'boss') return;      // im Bosskampf gibt es kein Sternenlicht zum Hinlaufen
     const ziel = level.ziel;
     const wer = z.spieler.find(function (sp) {
       return istAktiv(sp) && sp.zustand === 'boden' && sp.traeger === ziel.traeger && Math.abs(sp.x - ziel.x) < 14;

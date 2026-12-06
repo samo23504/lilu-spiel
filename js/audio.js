@@ -374,6 +374,45 @@
       ['C5', 'E5', 'G5', 'C6', 'E6', 'G6'].forEach(function (n, i) { ton(hz(n), i * 0.06, 0.2, 'triangle', 0.1); });
     },
 
+    // Koop Bosskampf: Eiswaffel nach oben geworfen – "Wusch" aufwärts
+    eisWurf: function () {
+      ton(300, 0, 0.18, 'triangle', 0.12, null, 1200);
+      geraeusch(0, 0.12, 'highpass', 3000, 0.1);
+    },
+
+    // Graf Gewitter getroffen – "Bonk" mit Glitzer
+    bossTreffer: function () {
+      ton(240, 0, 0.2, 'square', 0.1, null, 110);
+      geraeusch(0, 0.15, 'bandpass', 1200, 0.25);
+      ton(1320, 0.06, 0.12, 'triangle', 0.08);
+    },
+
+    // Graf Gewitter wird wütend – tiefes Grollen
+    bossWuetend: function () {
+      ton(110, 0, 0.7, 'sawtooth', 0.1, null, 55);
+      geraeusch(0, 0.6, 'lowpass', 400, 0.3);
+    },
+
+    // Graf Gewitter zerplatzt – großer "Puff", dann Glitzer nach oben
+    bossZerplatzt: function () {
+      musikPause(2.4);
+      geraeusch(0, 0.6, 'lowpass', 1200, 0.45);
+      ton(180, 0, 0.5, 'square', 0.1, null, 60);
+      ['C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7'].forEach(function (n, i) { ton(hz(n), 0.35 + i * 0.07, 0.25, 'triangle', 0.09); });
+    },
+
+    // Blitz-Warnung: knisterndes Summen
+    blitzWarnung: function () {
+      ton(900, 0, 0.35, 'sawtooth', 0.035, null, 1400);
+      geraeusch(0, 0.3, 'highpass', 5000, 0.08);
+    },
+
+    // Blitz schlägt ein: Krachen
+    blitz: function () {
+      geraeusch(0, 0.45, 'lowpass', 2500, 0.45);
+      ton(70, 0, 0.4, 'square', 0.12, null, 40);
+    },
+
     // Die Musik-Einstellungen haben sich geändert -> sofort übernehmen
     einstellungen: function () { if (laeuft()) planeMusik(); },
   };

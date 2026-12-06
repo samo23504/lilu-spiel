@@ -14,6 +14,7 @@
   const C = Spiel.CONFIG;
   const K = C.koop;
   let z = null;            // der Koop-Zustand (reine Daten, siehe koop-logik.js)
+  const BOSS_DATEN = Object.assign({}, K, { musik: K.boss.musik });
 
   const koop = Spiel.koop = {
     modus: 'koop',
@@ -34,7 +35,8 @@
     get level() { return z ? Spiel.Koop.level(z) : null; },
     get daten() { return z; },             // der rohe Zustand (zum Testen und später fürs Netz)
 
-    modusDaten: function () { return K; },
+    // Im Bosskampf: dieselben Daten, aber mit düsterer Boss-Musik
+    modusDaten: function () { return z && z.ziel === 'boss' ? BOSS_DATEN : K; },
     istLetzteStufe: function () { return z && z.stufeIndex === K.stufen.length - 1; },
 
     neuesSpiel: function () { this.beginneSpiel(0, K.leben, 0); },
@@ -80,6 +82,9 @@
         if (t.nudeln < T.nudeln) return { name: 'Nudeln', wert: t.nudeln + '/' + T.nudeln, komplett: false };
         if (!t.stab) return { name: 'Rührstab', wert: 'holen', komplett: false };
         return { name: 'Suppe', wert: Math.floor(t.fortschritt * 100) + ' %', komplett: false };
+      }
+      if (z.ziel === 'boss') {
+        return { name: 'Graf', wert: z.boss.treffer + '/' + K.boss.treffer, komplett: z.boss.treffer >= K.boss.treffer };
       }
       return { name: 'Eis', wert: z.eisZahl + '/' + C.eis.anzahl, komplett: z.zielFrei };
     },
@@ -137,6 +142,12 @@
         case 'blasePlatzt': s.blasePlatzt(); break;
         case 'ruehrerGetroffen': s.ruehrerGetroffen(); break;
         case 'suppeFertig': s.suppeFertig(); break;
+        case 'eisWurf': s.eisWurf(); break;
+        case 'bossTreffer': s.bossTreffer(); break;
+        case 'bossWuetend': s.bossWuetend(); break;
+        case 'bossZerplatzt': s.bossZerplatzt(); break;
+        case 'blitzWarnung': s.blitzWarnung(); break;
+        case 'blitz': s.blitz(); break;
       }
     });
   }
