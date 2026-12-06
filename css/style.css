@@ -591,3 +591,20 @@ body.endlos #knopf-aktion { display: none; }
   10%, 80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -10px); }
 }
+
+/* ---------- Story: Accessoire-Laden ---------- */
+.laden-kasse { font-size: 1.05em; }
+.laden-kasse b { color: #ffe766; }
+.vorschau.klein { width: 5em; height: 4em; }
+.laden-waren { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em; margin: 0.5em 0; }
+.laden-ware {
+  display: flex; flex-direction: column; align-items: center; gap: 0.25em;
+  padding: 0.45em; border-radius: 0.8em;
+  background: rgba(255, 255, 255, 0.1); border: 2px solid rgba(255, 255, 255, 0.25);
+}
+.laden-ware.gekauft { border-color: rgba(255, 231, 102, 0.6); }
+.laden-ware .acc-bild { width: 3em; height: 3em; }
+.laden-knoepfe { display: flex; gap: 0.3em; width: 100%; }
+.menue-knopf.klein-knopf { padding: 0.4em 0.3em; font-size: 0.85em; min-height: 36px; }
+.menue-knopf.klein-knopf.an { background: color-mix(in srgb, var(--f, #ffe766) 45%, transparent); border-color: var(--f, #ffe766); }
+.menue-knopf.klein-knopf.zu-teuer { opacity: 0.55; }

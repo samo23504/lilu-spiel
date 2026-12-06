@@ -191,6 +191,87 @@
     stern(ctx, 7.4, -15.4, 1.6, 0.8, 5); ctx.fill();
   }
 
+  /* ---------- Blumenkranz: bunte Blüten mit Blättchen (Story-Laden) ---------- */
+  function bluete(ctx, x, y, farbe, r) {
+    ctx.fillStyle = farbe;
+    for (let i = 0; i < 5; i++) {
+      const w = i * PI2 / 5;
+      ctx.beginPath(); ctx.arc(x + Math.cos(w) * r, y + Math.sin(w) * r, r * 0.85, 0, PI2); ctx.fill();
+    }
+    ctx.fillStyle = '#ffe066';
+    ctx.beginPath(); ctx.arc(x, y, r * 0.7, 0, PI2); ctx.fill();
+  }
+  function blumenkranz(ctx) {
+    ctx.strokeStyle = '#5fae4f'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.ellipse(0, 0, 6.2, 1.6, 0, 0, PI2); ctx.stroke();
+    ctx.fillStyle = '#7fcf6a';
+    [[-4.5, 0.6, -0.6], [4.8, 0.4, 0.6], [0.6, 1.3, 0]].forEach(function (b) {
+      ctx.beginPath(); ctx.ellipse(b[0], b[1], 1.6, 0.8, b[2], 0, PI2); ctx.fill();
+    });
+    [[-5.4, -0.4, '#ff8fb8'], [-2.2, -1.2, '#ffffff'], [1.2, -1.4, '#c6a0ff'], [4.4, -0.8, '#ff9f7a'], [6.2, 0.6, '#ffffff']].forEach(function (b) {
+      bluete(ctx, b[0], b[1], b[2], 0.95);
+    });
+  }
+
+  /* ---------- Piratenhut: schwarzer Dreispitz mit Totenkopf und goldenem Rand ---------- */
+  function piratenhut(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(-7.5, 0.6);
+    ctx.quadraticCurveTo(-6, -2, -4.6, -3.2);
+    ctx.quadraticCurveTo(-3, -8.4, 0, -8.2);
+    ctx.quadraticCurveTo(3, -8.4, 4.6, -3.2);
+    ctx.quadraticCurveTo(6, -2, 7.5, 0.6);
+    ctx.quadraticCurveTo(0, -2.4, -7.5, 0.6);
+    ctx.closePath();
+    ctx.fillStyle = '#2a2433'; ctx.fill();
+    ctx.strokeStyle = '#e8b830'; ctx.lineWidth = 0.8; ctx.lineJoin = 'round'; ctx.stroke();
+    // Totenkopf (freundlich)
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(0, -4.8, 1.7, 0, PI2); ctx.fill();
+    ctx.fillRect(-1, -3.6, 2, 1);
+    ctx.fillStyle = '#2a2433';
+    ctx.beginPath(); ctx.arc(-0.6, -5, 0.45, 0, PI2); ctx.arc(0.6, -5, 0.45, 0, PI2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(-2.4, -1.6); ctx.lineTo(2.4, -3.6); ctx.moveTo(2.4, -1.6); ctx.lineTo(-2.4, -3.6); ctx.stroke();
+  }
+
+  /* ---------- Kopfhörer: Bügel über dem Kopf, runde Muscheln an den Ohren ---------- */
+  function kopfhoererSeite(ctx) {
+    ctx.strokeStyle = '#5b5f74'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(3, -14, 7.6, Math.PI * 1.05, Math.PI * 1.75); ctx.stroke();   // Bügel
+    ctx.fillStyle = '#ff6f91'; ctx.strokeStyle = '#c23a62'; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.ellipse(-3.2, -13.2, 2.2, 3, 0.15, 0, PI2); ctx.fill(); ctx.stroke();   // Muschel
+    ctx.fillStyle = '#ffd1dc';
+    ctx.beginPath(); ctx.ellipse(-3.4, -13.2, 0.9, 1.5, 0.15, 0, PI2); ctx.fill();
+  }
+  function kopfhoererRuecken(ctx) {
+    ctx.strokeStyle = '#5b5f74'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, -14.5, 7.6, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    ctx.fillStyle = '#ff6f91'; ctx.strokeStyle = '#c23a62'; ctx.lineWidth = 0.6;
+    [-7.4, 7.4].forEach(function (x) { ctx.beginPath(); ctx.ellipse(x, -13.5, 1.8, 2.8, 0, 0, PI2); ctx.fill(); ctx.stroke(); });
+  }
+
+  /* ---------- Zauberhut: hoher blauer Hut mit Sternen und Mond, Spitze knickt ab ---------- */
+  function zauberhut(ctx, o) {
+    const w = Math.sin((o.zeit || 0) * 3) * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(-4.6, 0);
+    ctx.quadraticCurveTo(-2.5, -7, -0.8, -11.5);
+    ctx.quadraticCurveTo(1.5 + w, -14, 4.5 + w, -12.6);
+    ctx.quadraticCurveTo(1.6, -11.4, 1.6, -9.5);
+    ctx.quadraticCurveTo(3, -4, 4.6, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#4b4fc9'; ctx.fill();
+    ctx.strokeStyle = '#2b2d7a'; ctx.lineWidth = 0.6; ctx.lineJoin = 'round'; ctx.stroke();
+    stern(ctx, -1, -4.5, 1.5, 0.7, 5); ctx.fillStyle = '#ffe14d'; ctx.fill();
+    stern(ctx, 1.6, -7.6, 0.9, 0.45, 5); ctx.fill();
+    ctx.fillStyle = '#fff6c8';
+    ctx.beginPath(); ctx.arc(4.6 + w, -12.6, 0.9, 0, PI2); ctx.fill();          // Bommel an der Spitze
+    ctx.fillStyle = '#6f73e8';                                                   // breite Krempe
+    ctx.beginPath(); ctx.ellipse(0, 0, 7.6, 1.6, 0, 0, PI2); ctx.fill();
+    ctx.strokeStyle = '#2b2d7a'; ctx.stroke();
+  }
+
   /* ---------- Welche Funktion auf welcher Ebene? ----------
      seite / ruecken: { hinten, hals, vorne } (nur, was gebraucht wird)
      symbol: Mitte und Größe des Bildes im Auswahlknopf (Figur-Koordinaten) */
@@ -222,6 +303,26 @@
       seite: { vorne: brilleSeite },
       ruecken: { vorne: brilleRuecken },
       symbol: { x: 2.4, y: -15.3, groesse: 16 },
+    },
+    blumenkranz: {
+      seite: { vorne: aufKopf(blumenkranz, 2.8, -19.6, -0.1) },
+      ruecken: { vorne: aufKopf(blumenkranz, 0, -20.2) },
+      symbol: { x: 2.8, y: -20, groesse: 15 },
+    },
+    piratenhut: {
+      seite: { vorne: aufKopf(piratenhut, 2.8, -19.3, -0.08) },
+      ruecken: { vorne: aufKopf(piratenhut, 0, -20.1) },
+      symbol: { x: 2.8, y: -23, groesse: 17 },
+    },
+    kopfhoerer: {
+      seite: { vorne: kopfhoererSeite },
+      ruecken: { vorne: kopfhoererRuecken },
+      symbol: { x: 1.5, y: -16.5, groesse: 18 },
+    },
+    zauberhut: {
+      seite: { vorne: aufKopf(zauberhut, 2.6, -19.3, -0.15) },
+      ruecken: { vorne: aufKopf(zauberhut, 0, -20.3) },
+      symbol: { x: 2.5, y: -25.5, groesse: 17 },
     },
   };
 

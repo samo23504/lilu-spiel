@@ -569,6 +569,11 @@ Spiel.CONFIG.accessoires = [
   { id: 'umhang',   name: 'Blitz-Umhang',     hinweis: 'Besiegt zu zweit Graf Gewitter.',            frei: { gewonnen: 'koop' } },
   { id: 'schal',    name: 'Regenbogen-Schal', hinweis: 'Erreiche 500 m im Endlos-Modus.',            frei: { hoehe: 500 } },
   { id: 'brille',   name: 'Sternenbrille',    hinweis: 'Erreiche 1000 m im Endlos-Modus.',           frei: { hoehe: 1000 } },
+  // Im Story-Laden mit Sternsplittern kaufen (laden = Preis)
+  { id: 'blumenkranz', name: 'Blumenkranz',   hinweis: 'Im Story-Laden für 8 Sternsplitter.',        frei: { laden: 8 } },
+  { id: 'piratenhut',  name: 'Piratenhut',    hinweis: 'Im Story-Laden für 12 Sternsplitter.',       frei: { laden: 12 } },
+  { id: 'kopfhoerer',  name: 'Kopfhörer',     hinweis: 'Im Story-Laden für 16 Sternsplitter.',       frei: { laden: 16 } },
+  { id: 'zauberhut',   name: 'Zauberhut',     hinweis: 'Im Story-Laden für 24 Sternsplitter.',       frei: { laden: 24 } },
 ];
 
 // Die Namen der Einzelspieler-Modi in fester Reihenfolge (für Menüs)

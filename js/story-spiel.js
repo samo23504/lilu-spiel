@@ -83,7 +83,8 @@
       Spiel.endlos.beginne(2);
       return;
     }
-    // Welten, Laden und Hütten kommen in den nächsten Schritten
+    if (o.art === 'laden') { speichere(); Spiel.ui.zeigeLaden(); return; }
+    // Welten und Hütten kommen in den nächsten Schritten
     z.hinweis = { text: o.name + ' öffnet bald!', zeit: 2 };
   }
 
@@ -124,6 +125,22 @@
       else zurKarte();
       speichere();
     },
+
+    /** Laden: Accessoire id kaufen. Gibt {ok, grund} zurück. */
+    kaufe: function (id) {
+      const info = Spiel.accessoires.info(id);
+      if (!info || !info.frei.laden) return { ok: false, grund: 'Das gibt es hier nicht.' };
+      if (Spiel.speicher.istFrei(id)) return { ok: false, grund: 'Habt ihr schon!' };
+      const preis = info.frei.laden;
+      if (stand.splitter < preis) return { ok: false, grund: 'Zu wenig Sternsplitter – es fehlen noch ✦ ' + (preis - stand.splitter) + '.' };
+      stand.splitter -= preis;
+      Spiel.speicher.schalteFrei(id);
+      speichere();
+      if (Spiel.sound) Spiel.sound.freigeschaltet();
+      return { ok: true };
+    },
+    /** Laden geschlossen: neue Accessoires gleich auf der Karte zeigen. */
+    ladenZu: function () { accessoires = Spiel.accessoires.koopWahl(); },
 
     /** Pausenmenü: Szene überspringen. */
     szeneUeberspringen: function () { if (szene) beendeSzene(); },

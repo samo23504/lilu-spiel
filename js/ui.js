@@ -41,6 +41,7 @@
   let hinweisText = '';        // Online: warum das Spiel zu Ende ist ("Verbindung verloren …")
   let koopZiel = 'geschichte'; // "Zu zweit" auf diesem Gerät: 'geschichte' (4 Stufen) oder 'endlos'
   let endlosNeu = { punkte: false, hoehe: false };   // Endlos: neuer Rekord in diesem Spiel?
+  let ladenMeldung = '';       // Story-Laden: "Gekauft!" / "Zu wenig Sternsplitter"
 
   // Online-Gast: Weiter/Nochmal entscheidet der Host (Lilu)
   function istGast() { return Spiel.online.imSpiel && Spiel.online.rolle === 'gast'; }
@@ -234,6 +235,35 @@
         '<div class="farbwahl-zwei">' + spalte(0) + spalte(1) + '</div>' +
         '<p class="farb-meldung" role="status">' + html(farbMeldung) + '</p>' +
         '<div class="knopf-reihe">' + knopf('zuZweit', 'Zurück') + knopf('koopFarbenWeiter', 'Weiter') + '</div>';
+    },
+    // Story: Accessoire-Laden – mit Sternsplittern kaufen, dann Lilu oder Blubb anziehen
+    storyLaden: function () {
+      const st = Spiel.story.stand;
+      const getragen = Spiel.speicher.koopAccessoires();
+      const farben = Spiel.speicher.koopFarben();
+      const waren = Spiel.accessoires.liste.filter(function (a) { return a.frei.laden; }).map(function (a) {
+        const frei = Spiel.speicher.istFrei(a.id), preis = a.frei.laden;
+        const knoepfe = frei
+          ? [0, 1].map(function (nr) {
+              const an = getragen[nr] === a.id;
+              return '<button class="menue-knopf klein-knopf' + (an ? ' an' : '') + '" data-aktion="ladenAnziehen" data-acc="' + a.id + '" data-nr="' + nr + '"' +
+                ' style="' + farbStil(farben[nr]) + '" aria-pressed="' + an + '">' + (an ? '✓ ' : '') + C.koop.spieler[nr].name + '</button>';
+            }).join('')
+          : '<button class="menue-knopf klein-knopf' + (st.splitter >= preis ? '' : ' zu-teuer') + '" data-aktion="ladenKaufen" data-acc="' + a.id + '">Kaufen · ✦ ' + preis + '</button>';
+        return '<div class="laden-ware' + (frei ? ' gekauft' : '') + '">' +
+          '<canvas class="acc-bild" data-acc-bild="' + a.id + '"' + (frei ? '' : ' data-gesperrt="1"') + ' aria-hidden="true"></canvas>' +
+          '<b>' + html(a.name) + '</b>' +
+          '<div class="laden-knoepfe">' + knoepfe + '</div>' +
+          '</div>';
+      }).join('');
+      return '<h2>Accessoire-Laden</h2>' +
+        '<p class="laden-kasse">Eure Kasse: <b>✦ ' + st.splitter + '</b> Sternsplitter</p>' +
+        '<div class="farbwahl-zwei">' + [0, 1].map(function (nr) {
+          return '<canvas class="vorschau klein" data-vorschau="' + farben[nr] + '" data-accessoire="' + (getragen[nr] || '') + '" aria-hidden="true"></canvas>';
+        }).join('') + '</div>' +
+        '<div class="laden-waren">' + waren + '</div>' +
+        '<p class="farb-meldung" role="status">' + html(ladenMeldung) + '</p>' +
+        knopf('ladenZurueck', 'Zurück zur Insel');
     },
     modus: function () {
       return '<h2>Wie schwer?</h2>' +
@@ -692,6 +722,21 @@
     koopStarten: function () { koopZiel = 'geschichte'; zeigeKoopFarben(); },
     koopStory: function () { koopZiel = 'story'; zeigeKoopFarben(); },
     szeneUeberspringen: function () { Spiel.story.szeneUeberspringen(); schliessen(); },
+    ladenKaufen: function (k) {
+      const r = Spiel.story.kaufe(k.dataset.acc);
+      ladenMeldung = r.ok ? '✨ ' + Spiel.accessoires.info(k.dataset.acc).name + ' gekauft! Wer soll es tragen?' : r.grund;
+      zeige('storyLaden');
+      fokussiere('[data-aktion="ladenAnziehen"][data-acc="' + k.dataset.acc + '"]') ;
+    },
+    ladenAnziehen: function (k) {
+      const nr = Number(k.dataset.nr), id = k.dataset.acc;
+      // nochmal tippen = wieder ausziehen
+      Spiel.speicher.setzeKoopAccessoire(nr, Spiel.speicher.koopAccessoires()[nr] === id ? null : id);
+      ladenMeldung = '';
+      zeige('storyLaden');
+      fokussiere('[data-aktion="ladenAnziehen"][data-acc="' + id + '"][data-nr="' + nr + '"]');
+    },
+    ladenZurueck: function () { ladenMeldung = ''; Spiel.story.ladenZu(); schliessen(); },
     koopFarbe: function (k) {
       const nr = Number(k.dataset.nr), id = k.dataset.farbe;
       koopFarbeSetzen(nr, id);
@@ -1090,6 +1135,7 @@
       else if (aktuell === 'laden') { if (loeschFrage) AKTIONEN.loeschenNein(); else AKTIONEN.zurueckStart(); }
       else if (aktuell === 'modus' || aktuell === 'koop' || aktuell === 'aussehen' || aktuell === 'testStufen') AKTIONEN.zurueckStart();
       else if (aktuell === 'koopFarben') AKTIONEN.zuZweit();
+      else if (aktuell === 'storyLaden') AKTIONEN.ladenZurueck();
       return;
     }
     if (aktuell === null) return;
@@ -1163,6 +1209,8 @@
     offen: function () { return aktuell !== null; },
     aktuell: function () { return aktuell; },
     zeigeStart: zeigeStart,
+    /** Story: Accessoire-Laden öffnen (das Spiel steht still, solange er offen ist). */
+    zeigeLaden: function () { ladenMeldung = ''; zeige('storyLaden'); },
     /** "?test=koop-2" in der Adresse: diese Stufe gleich beim Laden starten (nur zum Testen). */
     testDirekt: function () {
       if (TEST_DIREKT) testStarte(TEST_DIREKT[1], Number(TEST_DIREKT[2]) - 1);
