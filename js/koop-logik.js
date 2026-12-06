@@ -71,7 +71,8 @@
       zustand: 'spielen',
       punkte: punkte,
       punkteBeiStufenstart: punkte,
-      leben: leben,
+      leben: leben,                // GEMEINSAME Herzen für beide (ein Vorrat, eine Anzeige)
+      herzWegBei: -1,              // animZeit des letzten Herz-Abzugs (ein Schlag = nur ein Herz)
       zeit: 0,                     // Spielzeit in dieser Stufe (ohne Einblendtext)
       zeitRest: C.zeitLimit,       // Countdown
       animZeit: 0,                 // läuft immer (Blinken, Wackeln)
@@ -752,7 +753,14 @@
   }
 
   function treffer(z, sp) {
-    z.leben = Math.max(0, z.leben - 1);
+    // Gemeinsame Herzen: EIN Schlag kostet nur EIN Herz – auch wenn dieselbe Wolke
+    // oder derselbe Blitz im selben Moment beide trifft (herzWegBei = Zeitpunkt des letzten Abzugs).
+    const herzWeg = z.herzWegBei !== z.animZeit;
+    if (herzWeg) {
+      z.leben = Math.max(0, z.leben - 1);
+      z.herzWegBei = z.animZeit;
+      zeigeText(z, '-1 ♥', sp.x, sp.y - 44);
+    }
     sp.getroffen = K.trefferAnim;
     // Getragener Gegenstand: fällt an der Stelle zu Boden – oder ist weg (siehe CONFIG.koop.gegenstaende)
     if (sp.traegt >= 0) {
@@ -769,7 +777,7 @@
       }
     }
     melde(z, 'treffer', sp.nr);
-    melde(z, 'lebenVerloren');
+    if (herzWeg) melde(z, 'lebenVerloren');
   }
 
   function neustartNachTreffer(z, level, nr) {

@@ -174,6 +174,7 @@ Spiel.CONFIG.koop = {
   musik: { grundTempo: 140, proStufe: 4, eilFaktor: 1.15, duester: false },
 
   leben: 3,                  // gemeinsame Leben für beide
+  herzFarbe: '#ff5c7a',      // Farbe der gemeinsamen Herzen oben (gehört keinem der beiden)
   schutzNachTreffer: 2.0,    // Sekunden unverwundbar nach dem Neustart (Figur blinkt)
   trefferAnim: 1.2,          // so lange dreht sich die getroffene Figur, bevor sie unten neu startet
   zeitUmAnim: 1.3,           // Zeit abgelaufen: so lange läuft die Animation, dann Stufe von vorn

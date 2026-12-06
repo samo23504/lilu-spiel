@@ -70,11 +70,8 @@
 
     zeichne: function (ctx) { Spiel.koopZeichne(ctx, z); },
 
-    /** Farben für die Herzen oben: je eine pro Figur (gemeinsame Leben = beide Farben). */
-    hudFarben: function () {
-      const ids = z ? z.farben : Spiel.speicher.koopFarben();
-      return ids.map(function (id) { return Spiel.farbwahl.palette(id).ui; });
-    },
+    /** Farbe der Herzen oben: EINE gemeinsame Farbe – es ist ja ein gemeinsamer Vorrat. */
+    hudFarben: function () { return [K.herzFarbe]; },
 
     /** Anzeige-Feld für die Aufgabe der Stufe (Hebel oder Eiswaffeln). */
     hudAufgabe: function () {

@@ -147,7 +147,7 @@
     setzeHud('hud-eis', aufgabe.wert);
     el('hud-eis').classList.toggle('komplett', aufgabe.komplett);
     // Volle Herzen = übrige Leben, leere Herzen = verlorene Leben.
-    // Jedes Herz in der Farbe der Figur (Koop: abwechselnd die Farben beider Figuren).
+    // Einzelspiel: Herzen in der Farbe der Figur. Koop: eine gemeinsame Herzfarbe (siehe koop-spiel.js).
     const farben = g.hudFarben ? g.hudFarben() : [Spiel.farbwahl.palette(Spiel.speicher.farbe()).ui];
     const max = Math.max(g.leben, g.maxLeben || C.spieler.startLeben);
     const vorher = hudWerte.lebenZahl;
