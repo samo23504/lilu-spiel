@@ -62,6 +62,9 @@
 
   /* ---------- Tastatur ---------- */
   window.addEventListener('keydown', function (e) {
+    // Im Koop-Modus gehören die Tasten koop-eingabe.js (eigene Belegung pro Spieler).
+    // Sonst könnte z. B. eine Taste von Blubb auch Lilu springen lassen.
+    if (Spiel.koopEingabe && Spiel.koopEingabe.aktiv) return;
     const aktion = TASTEN[e.code];
     if (!aktion) return;
     e.preventDefault();                     // verhindert Scrollen der Seite

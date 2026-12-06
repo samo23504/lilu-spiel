@@ -181,18 +181,18 @@ Spiel.CONFIG.koop = {
   einblendSperre: 0.5,       // so lange nach dem Einblenden zählt Springen noch nicht als "Überspringen"
   startAbstand: 30,          // Blubb startet so weit neben Lilu
 
-  // Die zwei Figuren: Name, Farbpalette und Tasten (e.code = Position auf der Tastatur)
+  // Die zwei Figuren: Name, Farbpalette und STANDARD-Tasten (e.code = Position auf der Tastatur).
+  // Eine Taste pro Aktion; keine darf doppelt vorkommen (wird beim Start geprüft, siehe tastenbelegung.js).
+  // Im Spiel kann man die Tasten unter Einstellungen -> Tastenbelegung selbst ändern.
   spieler: [
     { name: 'Lilu',  farben: { haut: '#ffb3cd', bauch: '#ffdce8', rand: '#e2729f', kiemen: '#ff6f9f', kiemenSpitze: '#ffc0d6', auge: '#2b2040' },
-      tasten: { links: ['KeyA'], rechts: ['KeyD'], hoch: ['KeyW'], runter: ['KeyS'], springen: ['Space'], aktion: ['KeyE'] },
-      tastenText: { laufen: 'W A S D', springen: 'Leertaste', aktion: 'E' } },
+      tasten: { hoch: 'KeyW', links: 'KeyA', runter: 'KeyS', rechts: 'KeyD', springen: 'Space', aktion: 'KeyE' } },
     { name: 'Blubb', farben: { haut: '#a6d8ff', bauch: '#ddf1ff', rand: '#5b95d6', kiemen: '#4f8fe8', kiemenSpitze: '#c4e4ff', auge: '#1d2a4a' },
       // Für kleine Tastaturen ohne Pfeiltasten: P L Ö Ä wie W A S D, nur rechts.
-      // (Auf der Tastatur heißt Ö "Semicolon" und Ä "Quote" – das ist die Position, nicht der Buchstabe.)
-      // Die Pfeiltasten gehen zusätzlich, falls doch welche da sind.
-      tasten: { links: ['KeyL', 'ArrowLeft'], rechts: ['Quote', 'ArrowRight'], hoch: ['KeyP', 'ArrowUp'], runter: ['Semicolon', 'ArrowDown'],
-                springen: ['Enter', 'NumpadEnter'], aktion: ['KeyO'] },
-      tastenText: { laufen: 'P L Ö Ä', springen: 'Enter', aktion: 'O' } },
+      // Springen = # (kleiner Finger, direkt rechts neben Ä), Aktion = O (über L, wie E bei Lilu).
+      // Die Namen sind POSITIONEN auf der Tastatur (wie bei einer US-Tastatur benannt):
+      //   Semicolon = Ö, Quote = Ä, Backslash = # (deutsche Tastatur)
+      tasten: { hoch: 'KeyP', links: 'KeyL', runter: 'Semicolon', rechts: 'Quote', springen: 'Backslash', aktion: 'KeyO' } },
   ],
 
   // Tragen: jeder kann EINEN Gegenstand tragen. Aktionstaste:

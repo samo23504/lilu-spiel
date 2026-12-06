@@ -3,6 +3,7 @@
      start        Startbildschirm
      pause        Pausenmenü (Escape oder Pause-Knopf)
      einstellungen Musik-/Effekt-Lautstärke, Musik an/aus
+     tasten       Tastenbelegung für "Zu zweit" (Taste anklicken, neue Taste drücken)
      geschafft    Stufe geschafft
      gameover     Game Over mit Punkten und Highscore
      gewonnen     Gewinn-Bildschirm nach Stufe 5
@@ -21,6 +22,8 @@
   let neuerRekord = false;
   let introModus = null;       // Intro vor einem neuen Spiel: gewählter Modus; null = Anleitung aus dem Hauptmenü
   let introBereitAb = 0;       // kurze Sperre, damit der Auswahl-Klick das Intro nicht gleich überspringt
+  let warteAufTaste = null;    // Tastenbelegung: {nr, aktion} – der nächste Tastendruck wird die neue Taste
+  let tastenMeldung = { text: '', fehler: false };
 
   const game = function () { return Spiel.spiel; };   // das aktive Spiel (Einzel oder Koop)
   // Am Handy beim Losspielen in den Vollbildmodus wechseln (siehe touch.js)
@@ -59,7 +62,7 @@
         knopf('koopStarten', 'Auf diesem Gerät') +
         '<p class="klein">' + (Spiel.eingabe.istTouch
           ? 'Braucht eine Tastatur für Blubb (Lilu kann auch per Touch spielen).'
-          : 'Beide an einer Tastatur.') + '</p>' +
+          : 'Beide an einer Tastatur. Tasten ändern: Einstellungen → Tastenbelegung.') + '</p>' +
         '<button class="menue-knopf" disabled>Online (bald)</button>' +
         '<p class="klein">Jeder an seinem eigenen Gerät – kommt später.</p>' +
         knopf('zurueckStart', 'Zurück');
@@ -102,7 +105,28 @@
         regler('musikLautstaerke', 'Musik-Lautstärke', e.musikLautstaerke) +
         regler('effektLautstaerke', 'Effekt-Lautstärke', e.effektLautstaerke) +
         knopf('musikUmschalten', 'Musik: ' + (e.musikAn ? 'An' : 'Aus')) +
+        knopf('tastenbelegung', 'Tastenbelegung') +
         knopf('zurueck', 'Zurück');
+    },
+    // Tasten für "Zu zweit" selbst festlegen: Knopf anklicken, dann neue Taste drücken
+    tasten: function () {
+      const T = Spiel.tasten;
+      let tabelle = '<div class="tasten-tabelle"><span></span>' +
+        C.koop.spieler.map(function (sp) { return '<b>' + sp.name + '</b>'; }).join('');
+      T.AKTIONEN.forEach(function (a) {
+        tabelle += '<span class="tasten-aktion">' + T.AKTION_NAMEN[a] + '</span>';
+        C.koop.spieler.forEach(function (sp, nr) {
+          tabelle += '<button class="menue-knopf taste-knopf" data-aktion="tasteAendern" data-wert="' + nr + ':' + a + '">' +
+            html(T.text(nr, a)) + '</button>';
+        });
+      });
+      tabelle += '</div>';
+      return '<h2>Tastenbelegung</h2>' +
+        '<p class="klein">Für „Zu zweit“: Taste anklicken, dann die neue Taste drücken.</p>' +
+        tabelle +
+        '<p class="tasten-meldung' + (tastenMeldung.fehler ? ' fehler' : '') + '">' + html(tastenMeldung.text) + '</p>' +
+        knopf('tastenStandard', 'Standard wiederherstellen') +
+        knopf('zurueckEinstellungen', 'Zurück');
     },
     geschafft: function () {
       const g = game();
@@ -129,11 +153,10 @@
 
   /** Intro vor einem Koop-Spiel: Geschichte, Regeln und die Tasten beider Spieler. */
   function koopIntro() {
-    const L = C.koop.spieler[0], B = C.koop.spieler[1];
-    const spalte = function (sp) {
-      const t = sp.tastenText;
-      return '<div><h3>' + sp.name + '</h3><p><b>' + t.laufen + '</b> laufen &amp; klettern<br><b>' + t.springen +
-        '</b> springen<br><b>' + t.aktion + '</b> Aktion</p></div>';
+    const T = Spiel.tasten;
+    const spalte = function (nr) {
+      return '<div><h3>' + C.koop.spieler[nr].name + '</h3><p><b>' + html(T.laufenText(nr)) + '</b> laufen &amp; klettern<br><b>' +
+        html(T.text(nr, 'springen')) + '</b> springen<br><b>' + html(T.text(nr, 'aktion')) + '</b> Aktion</p></div>';
     };
     return '<div class="intro">' +
       '<p class="intro-zeile" style="--v:0"><b>Lilu</b> und <b>Blubb</b> halten zusammen!</p>' +
@@ -141,12 +164,17 @@
       '<p class="intro-zeile klein" style="--v:1">' + C.koop.stufen.length + ' Stufen: ' +
         C.koop.stufen.map(function (s) { return s.titel; }).join(', ').replace(/, ([^,]*)$/, ' und zum Schluss: <b>$1</b>') + '!</p>' +
       '<p class="intro-zeile klein" style="--v:2">Ihr habt ' + C.koop.leben + ' gemeinsame Leben. Wer getroffen wird, fängt unten neu an – der andere spielt weiter.</p>' +
-      '<div class="intro-steuerung intro-zeile" style="--v:3">' + spalte(L) + spalte(B) + '</div>' +
+      '<div class="intro-steuerung intro-zeile" style="--v:3">' + spalte(0) + spalte(1) + '</div>' +
       '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen, weitergeben, rühren (halten), Blasen schießen oder Eis werfen · <b>Esc</b> Pause' +
         '<span class="nur-touch-text"><br>Lilu geht auch per Touch: Joystick links, ⇧ springen, ✋ Aktion</span></p>' +
       knopf('introWeiter', 'Los geht\'s!') +
       '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +
       '</div>';
+  }
+
+  // Text sicher ins HTML einsetzen (eine Taste kann z. B. "<" heißen)
+  function html(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   function regler(name, text, wert) {
@@ -188,6 +216,29 @@
       Spiel.speicher.setzeEinstellung('musikAn', !e.musikAn);
       if (Spiel.beiEinstellungen) Spiel.beiEinstellungen();
       zeige('einstellungen', 'musikUmschalten');
+    },
+    tastenbelegung: function () { warteAufTaste = null; tastenMeldung = { text: '', fehler: false }; zeige('tasten'); },
+    zurueckEinstellungen: function () { warteAufTaste = null; zeige('einstellungen', 'tastenbelegung'); },
+    tasteAendern: function (k) {
+      const teile = k.dataset.wert.split(':');
+      warteAufTaste = { nr: Number(teile[0]), aktion: teile[1] };
+      ebene.querySelectorAll('.taste-knopf.wartet').forEach(function (x) {
+        x.classList.remove('wartet');
+        const t = x.dataset.wert.split(':');
+        x.textContent = Spiel.tasten.text(Number(t[0]), t[1]);
+      });
+      k.classList.add('wartet');
+      k.textContent = '…';
+      const m = ebene.querySelector('.tasten-meldung');
+      m.classList.remove('fehler');
+      m.textContent = 'Jetzt die neue Taste für ' + C.koop.spieler[warteAufTaste.nr].name + ' – ' +
+        Spiel.tasten.AKTION_NAMEN[warteAufTaste.aktion] + ' drücken (Esc = abbrechen)';
+    },
+    tastenStandard: function () {
+      warteAufTaste = null;
+      Spiel.tasten.zuruecksetzen();
+      tastenMeldung = { text: 'Standard-Tasten wiederhergestellt.', fehler: false };
+      zeige('tasten', 'tastenStandard');
     },
     fortsetzen: function () { schliessen(); },
     stufeNeu: function () { game().stufeNeuStarten(); schliessen(); },
@@ -266,6 +317,30 @@
     return Array.prototype.slice.call(ebene.querySelectorAll('button:not([disabled]), input'));
   }
 
+  /* ---------- Tastenbelegung: die nächste Taste abfangen ----------
+     "true" = dieser Teil läuft VOR allen anderen Tasten-Behandlungen,
+     damit die Taste nicht gleichzeitig das Menü bedient oder eine Figur bewegt. */
+  window.addEventListener('keydown', function (e) {
+    if (!warteAufTaste || aktuell !== 'tasten') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    const w = warteAufTaste;
+    warteAufTaste = null;
+    const name = C.koop.spieler[w.nr].name + ' – ' + Spiel.tasten.AKTION_NAMEN[w.aktion];
+    if (e.code === 'Escape') {
+      tastenMeldung = { text: 'Abgebrochen.', fehler: false };
+    } else {
+      const t = Spiel.tasten.ausEreignis(e);
+      const ergebnis = Spiel.tasten.setze(w.nr, w.aktion, t);
+      tastenMeldung = ergebnis.ok ? { text: '✓ ' + name + ': ' + t.zeichen, fehler: false }
+                                  : { text: '✗ ' + ergebnis.grund, fehler: true };
+    }
+    zeige('tasten');
+    const k = ebene.querySelector('[data-wert="' + w.nr + ':' + w.aktion + '"]');
+    if (k) k.focus({ preventScroll: true });
+  }, true);
+
   /* ---------- Tastatur im Menü ---------- */
   window.addEventListener('keydown', function (e) {
     // Intro: jede Taste geht weiter
@@ -279,6 +354,7 @@
       if (aktuell === null) pausiere();
       else if (aktuell === 'pause') schliessen();
       else if (aktuell === 'einstellungen') AKTIONEN.zurueck();
+      else if (aktuell === 'tasten') AKTIONEN.zurueckEinstellungen();
       else if (aktuell === 'modus' || aktuell === 'koop') AKTIONEN.zurueckStart();
       return;
     }

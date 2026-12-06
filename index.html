@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Lilu">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
   <!-- Grundaufbau: Das Spielbild füllt das ganze Fenster (PC und Handy).
@@ -47,24 +47,27 @@
     </div>
   </div>
 
-  <!-- Skripte in fester Reihenfolge (keine Module, damit Doppelklick auf index.html funktioniert) -->
-  <script src="js/config.js"></script>
-  <script src="js/storage.js"></script>
-  <script src="js/levels.js"></script>
-  <script src="js/input.js"></script>
-  <script src="js/touch.js"></script>
-  <script src="js/player.js"></script>
-  <script src="js/cloud.js"></script>
-  <script src="js/boss.js"></script>
-  <script src="js/star.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/koop-eingabe.js"></script>
-  <script src="js/koop-logik.js"></script>
-  <script src="js/koop-spiel.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/draw.js"></script>
-  <script src="js/koop-draw.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/main.js"></script>
+  <!-- Skripte in fester Reihenfolge (keine Module, damit Doppelklick auf index.html funktioniert).
+       ?v=... ist die Versionsnummer: Bei jeder Änderung hochzählen! Sonst nimmt der Browser
+       manchmal noch alte Dateien aus seinem Zwischenspeicher und mischt alt und neu. -->
+  <script src="js/config.js?v=3"></script>
+  <script src="js/storage.js?v=3"></script>
+  <script src="js/tastenbelegung.js?v=3"></script>
+  <script src="js/levels.js?v=3"></script>
+  <script src="js/input.js?v=3"></script>
+  <script src="js/touch.js?v=3"></script>
+  <script src="js/player.js?v=3"></script>
+  <script src="js/cloud.js?v=3"></script>
+  <script src="js/boss.js?v=3"></script>
+  <script src="js/star.js?v=3"></script>
+  <script src="js/game.js?v=3"></script>
+  <script src="js/koop-eingabe.js?v=3"></script>
+  <script src="js/koop-logik.js?v=3"></script>
+  <script src="js/koop-spiel.js?v=3"></script>
+  <script src="js/audio.js?v=3"></script>
+  <script src="js/draw.js?v=3"></script>
+  <script src="js/koop-draw.js?v=3"></script>
+  <script src="js/ui.js?v=3"></script>
+  <script src="js/main.js?v=3"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
    Beim Online-Spiel schickt das zweite Gerät später genau so ein
    Objekt übers Netz – an der Logik muss dann nichts geändert werden.
 
-   Tasten stehen in CONFIG.koop.spieler[n].tasten.
+   Welche Taste was macht, steht in tastenbelegung.js (Standard: CONFIG.koop.spieler[n].tasten).
    Spieler 1 (Lilu) kann zusätzlich die Handy-Steuerung benutzen:
    Joystick, Sprung-Knopf und Aktions-Knopf (siehe touch.js/input.js).
    ========================================================= */
@@ -20,13 +20,12 @@
   const K = Spiel.CONFIG.koop;
   const RICHTUNGEN = ['links', 'rechts', 'hoch', 'runter'];
 
-  // Taste (e.code) -> { spieler, aktion }
-  const zuordnung = {};
-  K.spieler.forEach(function (sp, nr) {
-    Object.keys(sp.tasten).forEach(function (aktion) {
-      sp.tasten[aktion].forEach(function (code) { zuordnung[code] = { spieler: nr, aktion: aktion }; });
-    });
-  });
+  // Welche Taste zu welchem Spieler und welcher Aktion gehört, weiß tastenbelegung.js
+  // (Standard aus config.js oder eigene Belegung aus dem Menü).
+  // Beim Drücken merken wir uns die Zuordnung pro Tastenposition – so wird beim
+  // Loslassen sicher dieselbe Taste wieder freigegeben (auch wenn Shift sich geändert hat).
+  const gedrueckteTasten = {};   // e.code bzw. Zeichen -> { spieler, aktion }
+  function schluessel(e) { return e.code && e.code !== 'Unidentified' ? e.code : 'zeichen:' + String(e.key).toLowerCase(); }
 
   function leererZustand() {
     return { links: false, rechts: false, hoch: false, runter: false, springen: false, aktion: false, aktionHalten: false };
@@ -35,21 +34,27 @@
   const gedrueckt = K.spieler.map(function () { return { springen: false, aktion: false }; });
 
   window.addEventListener('keydown', function (e) {
-    const z = zuordnung[e.code];
-    if (!z || !Spiel.koopEingabe.aktiv) return;
+    if (!Spiel.koopEingabe.aktiv || e.ctrlKey || e.metaKey || e.altKey) return;
+    const z = Spiel.tasten.finde(e);
+    if (!z) return;
     e.preventDefault();
+    gedrueckteTasten[schluessel(e)] = z;
     if (!e.repeat && (z.aktion === 'springen' || z.aktion === 'aktion')) gedrueckt[z.spieler][z.aktion] = true;
     gehalten[z.spieler][z.aktion] = true;
   });
 
   window.addEventListener('keyup', function (e) {
-    const z = zuordnung[e.code];
+    const k = schluessel(e);
+    const z = gedrueckteTasten[k] || Spiel.tasten.finde(e);
+    delete gedrueckteTasten[k];
     if (z) gehalten[z.spieler][z.aktion] = false;
   });
 
-  window.addEventListener('blur', function () {
+  function allesLoslassen() {
     gehalten.forEach(function (g) { Object.keys(g).forEach(function (a) { g[a] = false; }); });
-  });
+    Object.keys(gedrueckteTasten).forEach(function (k) { delete gedrueckteTasten[k]; });
+  }
+  window.addEventListener('blur', allesLoslassen);
 
   Spiel.koopEingabe = {
     aktiv: false,    // nur während eines Koop-Spiels werden die Koop-Tasten abgefangen
@@ -76,6 +81,7 @@
     /** Vergisst alle "gedrückt"-Ereignisse (z. B. wenn ein Menü geschlossen wird). */
     leeren: function () {
       gedrueckt.forEach(function (d) { d.springen = d.aktion = false; });
+      allesLoslassen();     // auch gehaltene Tasten vergessen (sonst kann eine Taste "hängen bleiben")
       Spiel.eingabe.leeren();
     },
   };

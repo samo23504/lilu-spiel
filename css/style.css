@@ -91,6 +91,18 @@ body {
 .menue-knopf:hover,
 .menue-knopf:focus { outline: none; background: rgba(255, 150, 195, 0.55); border-color: #fff; transform: scale(1.04); }
 
+/* Tastenbelegung: Tabelle mit einem Knopf pro Spieler und Aktion */
+#menue.menue-tasten .karte { gap: 0.4em; }
+#menue.menue-tasten h2 { font-size: 1.4em; margin-bottom: 0; }
+#menue.menue-tasten .menue-knopf:not(.taste-knopf) { padding: 0.45em 0.5em; }
+.tasten-tabelle { display: grid; grid-template-columns: auto 1fr 1fr; gap: 0.3em 0.5em; width: 100%; align-items: center; }
+.tasten-tabelle b { color: #ffe766; font-size: 0.9em; }
+.tasten-aktion { text-align: left; font-size: 0.85em; }
+.menue-knopf.taste-knopf { padding: 0.3em 0.4em; border-radius: 0.6em; min-height: 1.9em; }
+.menue-knopf.taste-knopf.wartet { background: rgba(255, 231, 102, 0.45); border-color: #ffe766; animation: intro-blinken 0.5s ease-in-out infinite alternate; }
+.tasten-meldung { font-size: 0.8em; min-height: 2.4em; color: #c8f7c5; }
+.tasten-meldung.fehler { color: #ffb8c0; font-weight: 700; }
+
 .regler { width: 100%; display: flex; flex-direction: column; gap: 0.3em; font-weight: 700; }
 .regler span { font-weight: 400; opacity: 0.85; }
 .regler input { width: 100%; accent-color: #ff8fb8; height: 1.6em; cursor: pointer; }

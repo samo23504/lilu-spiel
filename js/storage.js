@@ -34,7 +34,22 @@
         effektLautstaerke: 0.8,
         musikAn: true,
       },
+      // Eigene Koop-Tastenbelegung (siehe tastenbelegung.js) oder null = Standard aus config.js
+      tasten: null,
     };
+  }
+
+  /** Grobe Form-Prüfung der Tastenbelegung (die genaue Prüfung macht tastenbelegung.js). */
+  function bereinigeTasten(t) {
+    if (!Array.isArray(t)) return null;
+    const ok = t.every(function (b) {
+      return b && typeof b === 'object' && Object.keys(b).every(function (a) {
+        const x = b[a];
+        return x && typeof x.code === 'string' && typeof x.zeichen === 'string' && typeof x.taste === 'string' &&
+               x.code.length < 40 && x.zeichen.length < 20 && x.taste.length < 5;
+      });
+    });
+    return ok ? t : null;
   }
 
   // Prüft eine Zahl; bei Unsinn wird der Standardwert genommen
@@ -76,6 +91,7 @@
       s.einstellungen.effektLautstaerke = zahl(e.effektLautstaerke, 0, 1, s.einstellungen.effektLautstaerke);
       if (typeof e.musikAn === 'boolean') s.einstellungen.musikAn = e.musikAn;
     }
+    s.tasten = bereinigeTasten(roh.tasten);
     return s;
   }
 
@@ -130,6 +146,15 @@
       if (!gueltig(modus)) return false;
       if (punkte > daten.highscores[modus]) { daten.highscores[modus] = punkte; speichern(); return true; }
       return false;
+    },
+
+    /** Eigene Koop-Tastenbelegung oder null (= Standard). */
+    tasten: function () { return daten.tasten; },
+
+    /** Tastenbelegung speichern (null = zurück zum Standard). */
+    setzeTasten: function (belegung) {
+      daten.tasten = belegung ? JSON.parse(JSON.stringify(belegung)) : null;
+      speichern();
     },
 
     /** Einstellung ändern und sofort speichern. */
