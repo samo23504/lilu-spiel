@@ -259,12 +259,22 @@
     }
   });
 
-  // Intro: Tippen irgendwo geht weiter. "click" kommt erst nach dem Loslassen –
-  // so landet der Finger nicht versehentlich auf einem Knopf des nächsten Menüs,
-  // und ein Druck auf "Sprung" lässt Lilu nicht gleich springen.
-  window.addEventListener('click', function () {
-    if (aktuell === 'intro') weiterNachIntro();
+  /* Intro: Tippen oder Klicken irgendwo geht weiter – beim LOSLASSEN.
+     Wichtig: Handys (vor allem das iPhone) schicken beim Tippen auf eine
+     Fläche ohne Knopf oft KEIN "click". "pointerup" kommt dagegen immer.
+     Der Klick, den der Browser danach evtl. noch schickt, wird kurz
+     abgefangen – sonst würde derselbe Finger einen Knopf im nächsten
+     Menü auslösen (z. B. nach der Anleitung im Hauptmenü). */
+  let klickSperreBis = 0;
+  window.addEventListener('pointerup', function () {
+    if (aktuell !== 'intro') return;
+    const vorher = aktuell;
+    weiterNachIntro();
+    if (aktuell !== vorher) klickSperreBis = performance.now() + 500;
   });
+  window.addEventListener('click', function (e) {
+    if (performance.now() < klickSperreBis) { e.stopPropagation(); e.preventDefault(); }
+  }, true);   // true = vor allen anderen Klick-Behandlungen
 
   // Pause-Knopf (Touch)
   document.querySelectorAll('[data-ui="pause"]').forEach(function (k) {
