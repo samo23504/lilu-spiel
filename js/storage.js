@@ -37,6 +37,8 @@
       },
       // Eigene Koop-Tastenbelegung (siehe tastenbelegung.js) oder null = Standard aus config.js
       tasten: null,
+      // Farben der Axolotl (siehe farbwahl.js): Einzelspiel und die zwei Koop-Figuren
+      farben: { einzel: Spiel.farbwahl.EINZEL_STANDARD, koop: Spiel.farbwahl.koopStandard() },
     };
   }
 
@@ -94,6 +96,9 @@
       if (typeof e.musikAn === 'boolean') s.einstellungen.musikAn = e.musikAn;
     }
     s.tasten = bereinigeTasten(roh.tasten);
+    const f = (roh.farben && typeof roh.farben === 'object') ? roh.farben : {};
+    if (Spiel.farbwahl.gueltig(f.einzel)) s.farben.einzel = f.einzel;
+    s.farben.koop = Spiel.farbwahl.bereinige(f.koop, Spiel.CONFIG.koop.spieler.length);  // nie zweimal dieselbe Farbe
     return s;
   }
 
@@ -156,6 +161,21 @@
     /** Tastenbelegung speichern (null = zurück zum Standard). */
     setzeTasten: function (belegung) {
       daten.tasten = belegung ? JSON.parse(JSON.stringify(belegung)) : null;
+      speichern();
+    },
+
+    /** Farbe im Einzelspiel (z. B. 'rosa'). */
+    farbe: function () { return daten.farben.einzel; },
+    setzeFarbe: function (id) {
+      if (!Spiel.farbwahl.gueltig(id)) return;
+      daten.farben.einzel = id;
+      speichern();
+    },
+
+    /** Farben der Koop-Figuren als Liste, z. B. ['rosa', 'blau'] (Kopie). */
+    koopFarben: function () { return daten.farben.koop.slice(); },
+    setzeKoopFarben: function (liste) {
+      daten.farben.koop = Spiel.farbwahl.bereinige(liste, Spiel.CONFIG.koop.spieler.length);
       speichern();
     },
 

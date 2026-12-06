@@ -5,6 +5,8 @@
      einstellungen Musik-/Effekt-Lautstärke, Musik an/aus
      tasten       Tastenbelegung für "Zu zweit" (Taste anklicken, neue Taste drücken)
      laden        Spiel laden: eine Karte pro Spielstand, mit Löschen (und Sicherheitsabfrage)
+     aussehen     Farbe des Axolotls im Einzelspiel (mit Vorschau)
+     koopFarben   Vor "Zu zweit": jeder wählt seine Farbe, doppelte Farben sind gesperrt
      geschafft    Stufe geschafft
      gameover     Game Over mit Punkten und Highscore
      gewonnen     Gewinn-Bildschirm nach Stufe 5
@@ -26,6 +28,11 @@
   let warteAufTaste = null;    // Tastenbelegung: {nr, aktion} – der nächste Tastendruck wird die neue Taste
   let tastenMeldung = { text: '', fehler: false };
   let loeschFrage = null;      // Spiel laden: bei diesem Modus steht gerade "Wirklich löschen?"
+  let koopWahl = null;         // Koop-Farbwahl: Liste der Farben, z. B. ['rosa', 'blau']
+  let farbMeldung = '';        // Hinweis unter der Koop-Farbwahl (z. B. "Blau hat schon Blubb")
+  // Welche Spieler an DIESEM Gerät wählen dürfen. An einer Tastatur beide.
+  // Online (später) nur der eigene – die Spalte des anderen zeigt dann nur seine Wahl an.
+  let lokaleSpieler = [0, 1];
 
   const game = function () { return Spiel.spiel; };   // das aktive Spiel (Einzel oder Koop)
   // Am Handy beim Losspielen in den Vollbildmodus wechseln (siehe touch.js)
@@ -50,6 +57,7 @@
         (spielstaende().length ? knopf('spielLaden', 'Spiel laden') : '') +
         knopf('neuesSpiel', 'Neues Spiel') +
         knopf('zuZweit', 'Zu zweit') +
+        knopf('aussehen', 'Aussehen <span class="farb-punkt" style="' + farbStil(Spiel.speicher.farbe()) + '"></span>') +
         knopf('einstellungen', 'Einstellungen') +
         knopf('anleitung', 'Anleitung') +
         '<p class="rekord">Rekord ' + Spiel.SPEICHER_MODI.map(function (m) { return Spiel.modusDaten(m).name + ': ' + sp.highscore(m); }).join(' · ') + '</p>';
@@ -72,6 +80,34 @@
         '<button class="menue-knopf" disabled>Online (bald)</button>' +
         '<p class="klein">Jeder an seinem eigenen Gerät – kommt später.</p>' +
         knopf('zurueckStart', 'Zurück');
+    },
+    // Aussehen im Einzelspiel: Vorschau + 5 Farben. Antippen speichert sofort.
+    aussehen: function () {
+      const id = Spiel.speicher.farbe();
+      return '<h2>Aussehen</h2>' +
+        '<canvas class="vorschau" data-vorschau="' + id + '" style="' + farbStil(id) + '" aria-hidden="true"></canvas>' +
+        '<p class="farb-name" style="' + farbStil(id) + '">' + Spiel.farbwahl.palette(id).name + '</p>' +
+        farbKnoepfe('farbeWaehlen', -1, id, function () { return false; }, true) +
+        knopf('zurueckStart', 'Fertig');
+    },
+    // Zu zweit: jeder wählt seine Farbe, beide Figuren nebeneinander
+    koopFarben: function () {
+      const spalte = function (nr) {
+        const id = koopWahl[nr];
+        const bedienbar = lokaleSpieler.indexOf(nr) >= 0;
+        const T = Spiel.tasten;
+        return '<div class="farbwahl-spieler" style="' + farbStil(id) + '">' +
+          '<h3>' + C.koop.spieler[nr].name + '</h3>' +
+          '<canvas class="vorschau" data-vorschau="' + id + '" style="' + farbStil(id) + '" aria-hidden="true"></canvas>' +
+          '<p class="farb-name">' + Spiel.farbwahl.palette(id).name + '</p>' +
+          farbKnoepfe('koopFarbe', nr, id, function (f) { return Spiel.farbwahl.belegt(koopWahl, nr, f); }, bedienbar) +
+          '<p class="klein nur-pc-text">' + html(T.text(nr, 'links')) + ' / ' + html(T.text(nr, 'rechts')) + ' wechseln</p>' +
+          '</div>';
+      };
+      return '<h2>Wer hat welche Farbe?</h2>' +
+        '<div class="farbwahl-zwei">' + spalte(0) + spalte(1) + '</div>' +
+        '<p class="farb-meldung" role="status">' + html(farbMeldung) + '</p>' +
+        '<div class="knopf-reihe">' + knopf('zuZweit', 'Zurück') + knopf('koopFarbenWeiter', 'Weiter') + '</div>';
     },
     modus: function () {
       return '<h2>Wie schwer?</h2>' +
@@ -118,7 +154,7 @@
     tasten: function () {
       const T = Spiel.tasten;
       let tabelle = '<div class="tasten-tabelle"><span></span>' +
-        C.koop.spieler.map(function (sp) { return '<b>' + sp.name + '</b>'; }).join('');
+        C.koop.spieler.map(function (sp, nr) { return '<b style="color:' + Spiel.farbwahl.palette(Spiel.speicher.koopFarben()[nr]).ui + '">' + sp.name + '</b>'; }).join('');
       T.AKTIONEN.forEach(function (a) {
         tabelle += '<span class="tasten-aktion">' + T.AKTION_NAMEN[a] + '</span>';
         C.koop.spieler.forEach(function (sp, nr) {
@@ -161,7 +197,7 @@
   function koopIntro() {
     const T = Spiel.tasten;
     const spalte = function (nr) {
-      return '<div><h3>' + C.koop.spieler[nr].name + '</h3><p><b>' + html(T.laufenText(nr)) + '</b> laufen &amp; klettern<br><b>' +
+      return '<div><h3 style="color:' + Spiel.farbwahl.palette(Spiel.speicher.koopFarben()[nr]).ui + '">' + C.koop.spieler[nr].name + '</h3><p><b>' + html(T.laufenText(nr)) + '</b> laufen &amp; klettern<br><b>' +
         html(T.text(nr, 'springen')) + '</b> springen<br><b>' + html(T.text(nr, 'aktion')) + '</b> Aktion</p></div>';
     };
     return '<div class="intro">' +
@@ -237,6 +273,83 @@
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /* ---------- Farbwahl ---------- */
+  // CSS-Variablen einer Farbe: --f = kräftige Farbe, --h = Haut, --b = Bauch
+  function farbStil(id) {
+    const P = Spiel.farbwahl.palette(id);
+    return '--f:' + P.ui + ';--h:' + P.haut + ';--b:' + P.bauch;
+  }
+
+  /**
+   * Fünf runde Farbknöpfe. nr = Spieler (-1 = Einzelspiel), gewaehlt = aktuelle Farbe,
+   * istBelegt(f) = hat der ANDERE Spieler diese Farbe? (dann ausgegraut mit Schloss)
+   */
+  function farbKnoepfe(aktion, nr, gewaehlt, istBelegt, bedienbar) {
+    return '<div class="farb-knoepfe">' + C.farben.map(function (P) {
+      const belegt = istBelegt(P.id);
+      const an = P.id === gewaehlt;
+      const titel = P.name + (belegt ? ' (schon vergeben)' : '');
+      return '<button class="farb-knopf' + (an ? ' gewaehlt' : '') + (belegt ? ' belegt' : '') + '"' +
+        ' data-aktion="' + aktion + '" data-farbe="' + P.id + '" data-nr="' + nr + '"' +
+        ' style="' + farbStil(P.id) + '" title="' + titel + '" aria-label="' + titel + '"' +
+        ' aria-pressed="' + an + '"' + (belegt ? ' aria-disabled="true"' : '') +
+        (bedienbar ? '' : ' disabled') + '></button>';
+    }).join('') + '</div>';
+  }
+
+  /** Nach einer Änderung neu aufbauen und den Fokus auf denselben Farbknopf legen. */
+  function zeigeFarbwahl(name, nr, id) {
+    zeige(name);
+    fokussiere('.farb-knopf[data-nr="' + nr + '"][data-farbe="' + id + '"]');
+  }
+
+  /** Koop: Spieler nr möchte Farbe id (dieselbe Regel gilt später in der Online-Lobby). */
+  function koopFarbeSetzen(nr, id) {
+    const r = Spiel.farbwahl.waehle(koopWahl, nr, id);
+    if (r.ok) {
+      koopWahl = r.wahlen;
+      Spiel.speicher.setzeKoopFarben(koopWahl);
+      farbMeldung = '';
+    } else {
+      const anderer = koopWahl.indexOf(id);
+      farbMeldung = anderer >= 0 ? Spiel.farbwahl.palette(id).name + ' hat schon ' + C.koop.spieler[anderer].name + '.' : r.grund;
+    }
+    return r.ok;
+  }
+
+  /* Vorschau: Die Figur steht auf einem kleinen Bild, blinzelt, wackelt mit
+     den Kiemen und schaut ab und zu in die andere Richtung. Läuft nur,
+     solange ein Bildschirm mit Vorschau offen ist. */
+  let vorschauLaeuft = false;
+  function starteVorschau() {
+    if (vorschauLaeuft) return;
+    vorschauLaeuft = true;
+    requestAnimationFrame(vorschauBild);
+  }
+  function vorschauBild(jetzt) {
+    const flaechen = ebene.querySelectorAll('canvas[data-vorschau]');
+    if (!flaechen.length) { vorschauLaeuft = false; return; }
+    flaechen.forEach(function (c, i) { maleVorschau(c, c.dataset.vorschau, jetzt / 1000 + i * 1.3); });
+    requestAnimationFrame(vorschauBild);
+  }
+  function maleVorschau(c, id, t) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const b = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (!b || !h) return;
+    if (c.width !== b || c.height !== h) { c.width = b; c.height = h; }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, b, h);
+    const s = h / 31;                                   // die Figur ist etwa 26 Einheiten hoch
+    const blick = Math.floor(t / 2.6) % 2 === 0 ? 1 : -1;
+    ctx.setTransform(s, 0, 0, s, b / 2 + 2 * s * blick, h - 3 * s);
+    // Schatten am Boden
+    ctx.fillStyle = 'rgba(10, 5, 30, 0.35)';
+    ctx.beginPath(); ctx.ellipse(-2 * blick, 0.6, 11, 2, 0, 0, Math.PI * 2); ctx.fill();
+    const P = Spiel.farbwahl.palette(id);
+    Spiel.mal.figurMitSchein(ctx, { pose: 'stehen', blick: blick, vy: 0, phase: 0, zeit: t, farben: P, haut: P.haut, bauch: P.bauch });
+  }
+
   function regler(name, text, wert) {
     return '<label class="regler">' + text + ' <span>' + Math.round(wert * 100) + ' %</span>' +
       '<input type="range" min="0" max="100" step="5" value="' + Math.round(wert * 100) + '" data-einstellung="' + name + '">' +
@@ -255,7 +368,30 @@
       zeigeIntro();
     },
     zuZweit: function () { vollbild(); zeige('koop'); },
-    koopStarten: function () { vollbild(); introModus = 'koop'; zeigeIntro(); },
+    // "Auf diesem Gerät" -> erst die Farbwahl, dann das Intro
+    koopStarten: function () {
+      vollbild();
+      koopWahl = Spiel.speicher.koopFarben();
+      lokaleSpieler = [0, 1];
+      farbMeldung = '';
+      zeige('koopFarben');
+      fokussiere('.farb-knopf[data-nr="0"].gewaehlt');
+    },
+    koopFarbe: function (k) {
+      const nr = Number(k.dataset.nr), id = k.dataset.farbe;
+      koopFarbeSetzen(nr, id);
+      zeigeFarbwahl('koopFarben', nr, id);
+    },
+    koopFarbenWeiter: function () {
+      Spiel.speicher.setzeKoopFarben(koopWahl);
+      introModus = 'koop';
+      zeigeIntro();
+    },
+    aussehen: function () { zeige('aussehen'); fokussiere('.farb-knopf.gewaehlt'); },
+    farbeWaehlen: function (k) {
+      Spiel.speicher.setzeFarbe(k.dataset.farbe);
+      zeigeFarbwahl('aussehen', -1, k.dataset.farbe);
+    },
     anleitung: function () { introModus = null; zeigeIntro(); },
     introWeiter: function () { weiterNachIntro(); },
     zurueckStart: function () { loeschFrage = null; zeige('start'); },
@@ -340,6 +476,8 @@
         if (r.dataset.einstellung === 'effektLautstaerke' && Spiel.sound) Spiel.sound.eis(); // Hörprobe
       });
     });
+
+    if (ebene.querySelector('canvas[data-vorschau]')) starteVorschau();
 
     // Fokus auf den ersten (oder gewünschten) Eintrag -> Tastatur-Bedienung
     const ziel = (fokusAktion && ebene.querySelector('[data-aktion="' + fokusAktion + '"]')) || fokusierbare()[0];
@@ -435,10 +573,24 @@
       else if (aktuell === 'einstellungen') AKTIONEN.zurueck();
       else if (aktuell === 'tasten') AKTIONEN.zurueckEinstellungen();
       else if (aktuell === 'laden') { if (loeschFrage) AKTIONEN.loeschenNein(); else AKTIONEN.zurueckStart(); }
-      else if (aktuell === 'modus' || aktuell === 'koop') AKTIONEN.zurueckStart();
+      else if (aktuell === 'modus' || aktuell === 'koop' || aktuell === 'aussehen') AKTIONEN.zurueckStart();
+      else if (aktuell === 'koopFarben') AKTIONEN.zuZweit();
       return;
     }
     if (aktuell === null) return;
+
+    // Koop-Farbwahl: jeder schaltet mit SEINEN Links/Rechts-Tasten durch die freien Farben
+    // (Lilu z. B. A/D, Blubb L/Ä). Belegte Farben werden übersprungen.
+    if (aktuell === 'koopFarben' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const t = Spiel.tasten.finde(e);
+      if (t && (t.aktion === 'links' || t.aktion === 'rechts') && lokaleSpieler.indexOf(t.spieler) >= 0) {
+        e.preventDefault();
+        const id = Spiel.farbwahl.naechste(koopWahl, t.spieler, t.aktion === 'rechts' ? 1 : -1);
+        koopFarbeSetzen(t.spieler, id);
+        zeigeFarbwahl('koopFarben', t.spieler, id);
+        return;
+      }
+    }
 
     const liste = fokusierbare();
     const i = liste.indexOf(document.activeElement);

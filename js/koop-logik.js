@@ -2,7 +2,7 @@
    koop-logik.js – Die REINE Spiellogik für "Zu zweit".
 
    Kein Zeichnen, kein Sound, keine Tasten, kein Speichern:
-     Spiel.Koop.neu(stufe, punkte, leben)   -> neuer Zustand
+     Spiel.Koop.neu(stufe, punkte, leben, farben) -> neuer Zustand
      Spiel.Koop.schritt(zustand, [eingabe1, eingabe2], dt)
    Der Zustand besteht nur aus Zahlen, Texten, true/false und
    Arrays/Objekten davon. Man kann ihn also jederzeit mit
@@ -62,7 +62,8 @@
 
   Spiel.Koop = {};
 
-  Spiel.Koop.neu = function (stufeIndex, punkte, leben) {
+  // farben = Farb-Namen der Figuren, z. B. ['rosa', 'blau'] (fehlt -> Standard)
+  Spiel.Koop.neu = function (stufeIndex, punkte, leben, farben) {
     const stufe = K.stufen[stufeIndex];
     const z = {
       stufeIndex: stufeIndex,
@@ -83,6 +84,7 @@
       topf: null,                  // Stufe 3: {x, y, traeger, nudeln, stab, fortschritt, ruehrer, begonnen, fertig, blubbern}
       blasen: [],                  // Stufe 3: Seifenblasen {x, y, vx, vy, alter}
       spieler: [],
+      farben: Spiel.farbwahl.bereinige(farben, K.spieler.length),   // gehört zum Zustand -> online später für alle gleich
       wolken: [],
       naechsteId: 1,               // eindeutige Nummern für Wolken und Gegenstände
       boss: null,
@@ -148,7 +150,7 @@
       z.zeitUmTimer -= dt;
       if (z.zeitUmTimer <= 0) {
         if (z.leben <= 0) gameOver(z);
-        else Object.assign(z, Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben));
+        else Object.assign(z, Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben));
       }
       return;
     }
@@ -335,7 +337,7 @@
     sp.benommen = T.benommen;
     sp.schutz = T.benommen + 0.6;            // nicht gleich noch einmal getroffen werden
     if (wolke) { wolke.zustand = 'weg'; z.effekte.push({ x: wolke.x, y: wolke.y, t: 0 }); }
-    zeigeText(z, '-' + Math.round(T.rueckfall * 100) + ' %', sp.x, sp.y - 34);
+    zeigeText(z, '-' + Math.round(T.rueckfall * 100) + ' %', sp.x, sp.y - 34, sp.nr);
     melde(z, 'ruehrerGetroffen', sp.nr);
   }
 
@@ -349,6 +351,7 @@
       vx: hoch ? sp.blick * 25 : sp.blick * B.tempo,
       vy: hoch ? -B.hochTempo : -B.steigen,
       alter: 0,
+      nr: sp.nr,                 // wer geschossen hat (für die Farbe der Punkte)
     });
     sp.blasterPause = B.pause;
     melde(z, 'blase', sp.nr);
@@ -370,7 +373,7 @@
           w.zustand = 'weg';
           b.alter = 99;
           z.effekte.push({ x: w.x, y: w.y, t: 0 });
-          gibPunkte(z, K.topf.punkteBlase, w.x, w.y - 12);
+          gibPunkte(z, K.topf.punkteBlase, w.x, w.y - 12, null, b.nr);
           melde(z, 'blasePlatzt');
           break;
         }
@@ -516,7 +519,7 @@
     if (!g || g.art !== 'eiswaffel') return false;
     z.gegenstaende = z.gegenstaende.filter(function (x) { return x !== g; });
     sp.traegt = -1;
-    z.wuerfe.push({ x: sp.x + sp.blick * 4, y: sp.y - 22, vy: -K.boss.wurfTempo, alter: 0 });
+    z.wuerfe.push({ x: sp.x + sp.blick * 4, y: sp.y - 22, vy: -K.boss.wurfTempo, alter: 0, nr: sp.nr });
     melde(z, 'eisWurf', sp.nr);
     return true;
   }
@@ -542,7 +545,7 @@
     b.ausholen = 0;
     b.timer = Math.max(b.timer, 0.8);            // kurz aus dem Takt gebracht
     z.effekte.push({ x: w.x, y: w.y, t: 0, gross: true });
-    gibPunkte(z, B.punkteTreffer, b.x, b.y - 50);
+    gibPunkte(z, B.punkteTreffer, b.x, b.y - 50, null, w.nr);
     melde(z, 'bossTreffer');
     if (b.treffer >= B.treffer) {
       // Sieg: er zerplatzt, alle Wolken und Blitze verschwinden
@@ -696,7 +699,7 @@
     });
     if (!wer) return;
     z.eisZahl += 1;
-    gibPunkte(z, C.punkte.eisWaffel, e.x, e.y - 12);
+    gibPunkte(z, C.punkte.eisWaffel, e.x, e.y - 12, null, wer.nr);
     melde(z, 'eis', wer.nr);
     if (z.eisZahl >= C.eis.anzahl) {
       z.eis = null;
@@ -725,7 +728,7 @@
         const darunter = w.y - w.r >= sp.y - 6 && w.y - sp.y < 45;
         if (darunter && Math.abs(w.x - sp.x) < 8) {
           sp.sprungPunkte.push(w.id);
-          gibPunkte(z, C.punkte.wolkeUebersprungen, sp.x, sp.y - 26);
+          gibPunkte(z, C.punkte.wolkeUebersprungen, sp.x, sp.y - 26, null, sp.nr);
           melde(z, 'wolkeUebersprungen', sp.nr);
         }
       }
@@ -804,7 +807,7 @@
         const hinweis = z.ziel === 'hebel' ? 'Erst beide Hebel umlegen!'
           : z.ziel === 'topf' ? 'Erst die Sternensuppe kochen!'
           : 'Noch ' + (C.eis.anzahl - z.eisZahl) + ' Eis sammeln!';
-        zeigeText(z, hinweis, ziel.x, wer.y - 34);
+        zeigeText(z, hinweis, ziel.x, wer.y - 34, wer.nr);
         z.hinweisZeit = 2;
       }
       return;
@@ -812,19 +815,20 @@
     const p = C.punkte;
     z.letzteRestzeit = Math.floor(z.zeitRest);
     z.letzterBonus = z.letzteRestzeit * p.restSekunde;
-    gibPunkte(z, p.stufeGeschafft + z.letzterBonus, wer.x, wer.y - 30);
+    gibPunkte(z, p.stufeGeschafft + z.letzterBonus, wer.x, wer.y - 30, null, wer.nr);
     z.zustand = z.stufeIndex === K.stufen.length - 1 ? 'gewonnen' : 'geschafft';
     melde(z, z.zustand, wer.nr);
   }
 
   /* ---------- Texte und Effekte ---------- */
-  function gibPunkte(z, anzahl, x, y, text) {
+  // nr (wahlweise) = Spieler, zu dem der Text gehört -> wird in seiner Farbe gezeichnet
+  function gibPunkte(z, anzahl, x, y, text, nr) {
     z.punkte += anzahl;
-    zeigeText(z, text || '+' + anzahl, x, y);
+    zeigeText(z, text || '+' + anzahl, x, y, nr);
   }
 
-  function zeigeText(z, text, x, y) {
-    z.texte.push({ text: text, x: Spiel.begrenze(x, 60, C.breite - 60), y: y, t: 0 });
+  function zeigeText(z, text, x, y, nr) {
+    z.texte.push({ text: text, x: Spiel.begrenze(x, 60, C.breite - 60), y: y, t: 0, nr: typeof nr === 'number' ? nr : -1 });
   }
 
   function aktualisiereTexte(z, dt) {

@@ -181,13 +181,13 @@ Spiel.CONFIG.koop = {
   einblendSperre: 0.5,       // so lange nach dem Einblenden zählt Springen noch nicht als "Überspringen"
   startAbstand: 30,          // Blubb startet so weit neben Lilu
 
-  // Die zwei Figuren: Name, Farbpalette und STANDARD-Tasten (e.code = Position auf der Tastatur).
+  // Die zwei Figuren: Name, Standardfarbe und STANDARD-Tasten (e.code = Position auf der Tastatur).
   // Eine Taste pro Aktion; keine darf doppelt vorkommen (wird beim Start geprüft, siehe tastenbelegung.js).
   // Im Spiel kann man die Tasten unter Einstellungen -> Tastenbelegung selbst ändern.
   spieler: [
-    { name: 'Lilu',  farben: { haut: '#ffb3cd', bauch: '#ffdce8', rand: '#e2729f', kiemen: '#ff6f9f', kiemenSpitze: '#ffc0d6', auge: '#2b2040' },
+    { name: 'Lilu',  farbe: 'rosa',   // Standardfarbe (änderbar vor dem Start, siehe farbwahl.js)
       tasten: { hoch: 'KeyW', links: 'KeyA', runter: 'KeyS', rechts: 'KeyD', springen: 'Space', aktion: 'KeyE' } },
-    { name: 'Blubb', farben: { haut: '#a6d8ff', bauch: '#ddf1ff', rand: '#5b95d6', kiemen: '#4f8fe8', kiemenSpitze: '#c4e4ff', auge: '#1d2a4a' },
+    { name: 'Blubb', farbe: 'blau',
       // Für kleine Tastaturen ohne Pfeiltasten: P L Ö Ä wie W A S D, nur rechts.
       // Springen = # (kleiner Finger, direkt rechts neben Ä), Aktion = O (über L, wie E bei Lilu).
       // Die Namen sind POSITIONEN auf der Tastatur (wie bei einer US-Tastatur benannt):
@@ -325,6 +325,25 @@ Spiel.CONFIG.koop = {
       gegenstaende: [] },
   ],
 };
+
+// Farben der Axolotl (Auswahl unter "Aussehen" bzw. vor dem Koop-Spiel, siehe farbwahl.js)
+//   haut/bauch/rand: Körper, kiemen/kiemenSpitze: Kiemen-Büschel, auge: Augen und Mund,
+//   wange: Bäckchen, ui: kräftige Farbe für Herzen, Namen, Pfeil und Auswahlknöpfe.
+//   leuchten: heller Schein um die Figur, damit sie auch auf rotem Lava-Hintergrund
+//   gut zu sehen ist (stark = immer, sonst nur im Lava-Look).
+Spiel.CONFIG.farben = [
+  { id: 'rosa', name: 'Rosa', haut: '#ffb3cd', bauch: '#ffdce8', rand: '#e2729f', kiemen: '#ff6f9f', kiemenSpitze: '#ffc0d6',
+    auge: '#2b2040', wange: 'rgba(255, 105, 150, 0.45)', ui: '#ff6fa3', leuchten: 'rgba(255, 235, 245, 0.85)' },
+  { id: 'blau', name: 'Blau', haut: '#a6d8ff', bauch: '#ddf1ff', rand: '#5b95d6', kiemen: '#4f8fe8', kiemenSpitze: '#c4e4ff',
+    auge: '#1d2a4a', wange: 'rgba(90, 140, 240, 0.45)', ui: '#5fb0ff', leuchten: 'rgba(225, 240, 255, 0.85)' },
+  { id: 'lila', name: 'Lila', haut: '#d6bcff', bauch: '#f0e6ff', rand: '#9a6fd8', kiemen: '#a671f2', kiemenSpitze: '#e2d0ff',
+    auge: '#2a1f48', wange: 'rgba(185, 100, 230, 0.45)', ui: '#bb8cff', leuchten: 'rgba(240, 230, 255, 0.85)' },
+  // Rot: etwas ins Korallenrote, damit es sich von Lava und roten Wolken abhebt – und immer mit hellem Schein
+  { id: 'rot', name: 'Rot', haut: '#ff9488', bauch: '#ffd9d2', rand: '#cc4a3e', kiemen: '#ee3b30', kiemenSpitze: '#ffc6bd',
+    auge: '#3a1616', wange: 'rgba(225, 45, 45, 0.45)', ui: '#ff5b4d', leuchten: 'rgba(255, 245, 225, 0.95)', stark: true },
+  { id: 'gruen', name: 'Grün', haut: '#b0ebab', bauch: '#e2f8de', rand: '#57a865', kiemen: '#3fbf63', kiemenSpitze: '#cdf4c8',
+    auge: '#1d3324', wange: 'rgba(60, 170, 80, 0.4)', ui: '#4fd46e', leuchten: 'rgba(235, 255, 235, 0.85)' },
+];
 
 // Die Namen der Einzelspieler-Modi in fester Reihenfolge (für Menüs)
 Spiel.MODI = ['mittel', 'schwer'];

@@ -146,12 +146,24 @@
     setzeHud('hud-eis-name', aufgabe.name);
     setzeHud('hud-eis', aufgabe.wert);
     el('hud-eis').classList.toggle('komplett', aufgabe.komplett);
-    // Volle Herzen = übrige Leben, leere Herzen = verlorene Leben
-    const voll = '♥'.repeat(g.leben);
-    const leer = '♡'.repeat(Math.max(0, (g.maxLeben || C.spieler.startLeben) - g.leben));
+    // Volle Herzen = übrige Leben, leere Herzen = verlorene Leben.
+    // Jedes Herz in der Farbe der Figur (Koop: abwechselnd die Farben beider Figuren).
+    const farben = g.hudFarben ? g.hudFarben() : [Spiel.farbwahl.palette(Spiel.speicher.farbe()).ui];
+    const max = Math.max(g.leben, g.maxLeben || C.spieler.startLeben);
     const vorher = hudWerte.lebenZahl;
     hudWerte.lebenZahl = g.leben;
-    setzeHud('hud-leben', voll + leer);
+    const schluessel = g.leben + '/' + max + '/' + farben.join(',');
+    if (hudWerte['hud-leben'] !== schluessel) {
+      hudWerte['hud-leben'] = schluessel;
+      const anzeige = el('hud-leben');
+      anzeige.textContent = '';
+      for (let i = 0; i < max; i++) {
+        const herz = document.createElement('span');
+        herz.textContent = i < g.leben ? '♥' : '♡';
+        herz.style.color = farben[i % farben.length];
+        anzeige.appendChild(herz);
+      }
+    }
     // Leben verloren (weniger als im letzten Bild) -> Anzeige blinkt kurz rot auf
     if (vorher !== undefined && g.leben < vorher && g.aktiv) {
       const anzeige = el('hud-leben');

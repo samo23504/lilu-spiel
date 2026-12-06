@@ -11,6 +11,13 @@
   const K = C.koop;
   const PI2 = Math.PI * 2;
 
+  /** Farbpalette von Spieler nr (aus dem Zustand -> online später auf allen Geräten gleich). */
+  function paletteVon(z, nr) {
+    const id = z.farben ? z.farben[nr] : K.spieler[nr].farbe;
+    return Spiel.farbwahl.palette(id);
+  }
+  Spiel.koopPalette = paletteVon;
+
   Spiel.koopZeichne = function (ctx, z) {
     const M = Spiel.mal;
     const level = Spiel.Koop.level(z);
@@ -36,7 +43,7 @@
 
     // Figuren: getroffene drehen sich, die anderen ganz normal
     z.spieler.forEach(function (sp, nr) {
-      const farben = K.spieler[nr].farben;
+      const farben = paletteVon(z, nr);
       if (z.zustand === 'getroffen') {
         const p = 1 - z.zeitUmTimer / K.zeitUmAnim;
         M.trefferFigur(ctx, sp, p, z.animZeit, nr === 0 ? 'Zeit um!' : '', farben);
@@ -77,11 +84,12 @@
       const alpha = Math.min(1, (4 - z.zeit) * 1.5);
       z.spieler.forEach(function (sp, nr) {
         if (sp.getroffen > 0) return;
-        M.text(ctx, K.spieler[nr].name, sp.x, sp.y - 30, 'bold 10px sans-serif', alpha);
+        M.text(ctx, K.spieler[nr].name, sp.x, sp.y - 30, 'bold 10px sans-serif', alpha, paletteVon(z, nr).ui);
       });
     }
 
-    M.texte(ctx, z.texte);
+    // Punkte und Hinweise eines Spielers erscheinen in seiner Farbe
+    M.texte(ctx, z.texte, function (t) { return t.nr >= 0 ? paletteVon(z, t.nr).ui : null; });
     M.trefferzonen(ctx, { spielerListe: z.spieler, boss: z.boss, stern: null, wolken: z.wolken });
     if (z.einblendung) zeichneEinblendung(ctx, z.einblendung);
   };
@@ -424,7 +432,7 @@
   // Graf Gewitter: Phase 2 = rot und wütend (wie im Schwer-Modus), getroffen = blinkt
   function zeichneGraf(ctx, z) {
     const b = z.boss;
-    if (b.platzt > 0) { zeichneZerplatzen(ctx, b); return; }
+    if (b.platzt > 0) { zeichneZerplatzen(ctx, b, z); return; }
     ctx.save();
     if (b.blinken > 0 && Math.floor(b.blinken * 20) % 2 === 0) ctx.globalAlpha = 0.35;
     Spiel.mal.boss(ctx, b, b.phase === 2);
@@ -432,7 +440,7 @@
   }
 
   // Sieg: er bläht sich auf, dann ein goldener Ring und Sterne fliegen in alle Richtungen
-  function zeichneZerplatzen(ctx, b) {
+  function zeichneZerplatzen(ctx, b, z) {
     const p = 1 - b.platzt / K.boss.platzDauer;
     const mx = b.x, my = b.y - 19;
     if (p < 0.25) {
@@ -453,7 +461,7 @@
     ctx.beginPath(); ctx.arc(mx, my, r, 0, PI2); ctx.fill();
     ctx.strokeStyle = 'rgba(255, 255, 255, ' + (1 - q) + ')'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(mx, my, q * 95, 0, PI2); ctx.stroke();
-    const farben = ['#ffe766', '#ffb3d1', '#a6d8ff'];
+    const farben = ['#ffe766', paletteVon(z, 0).haut, paletteVon(z, 1).haut];   // gelb + die Farben der beiden
     for (let i = 0; i < 14; i++) {
       const w = i * PI2 / 14;
       const weite = q * (90 + (i % 3) * 20);

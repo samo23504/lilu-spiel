@@ -47,17 +47,17 @@
       this.aktiv = true;
       this.geschummelt = false;
       this.rekordVorher = Spiel.speicher.highscore('koop');
-      z = Spiel.Koop.neu(stufe, punkte, leben);
+      z = Spiel.Koop.neu(stufe, punkte, leben, Spiel.speicher.koopFarben());
       verarbeiteEreignisse();
     },
 
     starteStufe: function (index) {
-      z = Spiel.Koop.neu(index, z.punkte, z.leben);
+      z = Spiel.Koop.neu(index, z.punkte, z.leben, z.farben);
       verarbeiteEreignisse();
     },
 
     stufeNeuStarten: function () {
-      z = Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben);
+      z = Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben);
       verarbeiteEreignisse();
     },
 
@@ -69,6 +69,12 @@
     },
 
     zeichne: function (ctx) { Spiel.koopZeichne(ctx, z); },
+
+    /** Farben für die Herzen oben: je eine pro Figur (gemeinsame Leben = beide Farben). */
+    hudFarben: function () {
+      const ids = z ? z.farben : Spiel.speicher.koopFarben();
+      return ids.map(function (id) { return Spiel.farbwahl.palette(id).ui; });
+    },
 
     /** Anzeige-Feld für die Aufgabe der Stufe (Hebel oder Eiswaffeln). */
     hudAufgabe: function () {

@@ -18,11 +18,13 @@
   const C = Spiel.CONFIG;
   const PI2 = Math.PI * 2;
 
-  // Farben von Lilu (rosa Axolotl)
-  const LILU = {
-    haut: '#ffb3cd', bauch: '#ffdce8', rand: '#e2729f',
-    kiemen: '#ff6f9f', kiemenSpitze: '#ffc0d6', auge: '#2b2040',
-  };
+  // Standard-Farben (rosa Axolotl) – alle Farben stehen in config.js (Spiel.CONFIG.farben)
+  const LILU = Spiel.farbwahl.palette('rosa');
+  // Wird gerade der Lava-Look gemalt? (setzt zeichneHintergrund; dann bekommen alle Figuren einen hellen Schein)
+  let lavaLook = false;
+
+  /** Palette der Figur im Einzelspiel (gewählte Farbe aus "Aussehen"). */
+  function einzelFarben() { return Spiel.farbwahl.palette(Spiel.speicher.farbe()); }
 
   Spiel.zeichne = function (ctx, g) {
     // Koop-Spiel? Das zeichnet koop-draw.js (mit denselben Mal-Helfern, siehe Spiel.mal unten)
@@ -39,7 +41,7 @@
     for (const w of g.wolken) zeichneWolke(ctx, w, g.animZeit, lava);
     zeichneEffekte(ctx, g.effekte);
     if (g.zustand === 'getroffen') zeichneTreffer(ctx, g);
-    else zeichneSpieler(ctx, g.spieler, g.animZeit);
+    else zeichneSpieler(ctx, g.spieler, g.animZeit, einzelFarben());
     zeichneTexte(ctx, g.texte);
     zeichneEisPfeil(ctx, g);
     if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g);
@@ -49,6 +51,7 @@
 
   /** Himmel, Deko, (Lava) und Plattformen mit Leitern – füllt das ganze Fenster. */
   function zeichneHintergrund(ctx, level, lava, deko) {
+    lavaLook = lava;
     const B = kulisse();                              // ganzes Fenster, auch neben dem Spielfeld
     kopiereZwischenbild(ctx, himmelBild(ctx, lava, B), B);
     zeichneMond(ctx, level, lava);
@@ -777,7 +780,7 @@
         ctx.fillStyle = P.auge;
       }
     }
-    ctx.fillStyle = 'rgba(255, 105, 150, 0.45)';
+    ctx.fillStyle = P.wange || LILU.wange;   // Bäckchen
     ctx.beginPath(); ctx.ellipse(8.6, -12.4, 1.8, 1.1, 0, 0, PI2); ctx.ellipse(-1.8, -12.4, 1.5, 1, 0, 0, PI2); ctx.fill();
     ctx.strokeStyle = P.auge; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.arc(3.8, -12.6, 1.6, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
@@ -786,6 +789,30 @@
 
   Spiel.maleLilu = maleLilu;   // auch von außen nutzbar (z. B. zum Testen)
   Spiel.LILU = LILU;
+
+  /* Malt die Figur mit hellem Umriss, wenn nötig: Rot immer (sonst geht es vor
+     Lava und roten Wolken unter), alle anderen nur im Lava-Look und etwas schwächer.
+     Trick: Die Figur wird viermal leicht versetzt ganz in der hellen Farbe gestempelt,
+     darüber kommt die echte Figur -> rundherum bleibt ein feiner, heller Rand. */
+  function maleMitSchein(ctx, o) {
+    const P = o.farben || LILU;
+    const L = P.leuchten;
+    if (L && (P.stark || lavaLook)) {
+      const stempel = { haut: L, bauch: L, rand: L, kiemen: L, kiemenSpitze: L, auge: L, wange: L };
+      const alpha = ctx.globalAlpha;
+      ctx.globalAlpha = alpha * (P.stark ? 0.9 : 0.6);
+      const d = P.stark ? 1 : 0.8;
+      for (const v of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
+        ctx.save();
+        ctx.translate(v[0], v[1]);
+        maleLilu(ctx, Object.assign({}, o, { farben: stempel, haut: L, bauch: L }));
+        ctx.restore();
+      }
+      ctx.globalAlpha = alpha;
+    }
+    maleLilu(ctx, o);
+  }
+  Spiel.maleMitSchein = maleMitSchein;
 
   // Ein Satz Kiemen: dicke rosa Äste mit hellen Spitzen
   function maleKiemen(ctx, mx, my, winkel, laenge, t, P) {
@@ -870,7 +897,7 @@
     }
 
     ctx.translate(sp.x, sp.y);
-    maleLilu(ctx, {
+    maleMitSchein(ctx, {
       pose: pose,
       blick: sp.blick,
       vy: sp.vy,
@@ -899,7 +926,7 @@
      und kleine Sternchen kreisen um sie herum. */
   function zeichneTreffer(ctx, g) {
     const p = 1 - g.trefferTimer / C.treffer.animDauer;   // Fortschritt 0 → 1
-    zeichneTrefferFigur(ctx, g.spieler, p, g.animZeit, g.trefferGrund === 'zeit' ? 'Zeit um!' : 'Autsch!');
+    zeichneTrefferFigur(ctx, g.spieler, p, g.animZeit, g.trefferGrund === 'zeit' ? 'Zeit um!' : 'Autsch!', einzelFarben());
   }
 
   /** Treffer-Animation einer Figur. p = Fortschritt 0 → 1, farben = Palette. */
@@ -913,7 +940,7 @@
     ctx.translate(mx, my);
     ctx.rotate(p * Math.PI * 4);
     ctx.translate(0, c.hoehe / 2);
-    maleLilu(ctx, {
+    maleMitSchein(ctx, {
       pose: 'luft', blick: sp.blick, vy: 0, phase: 0, zeit: zeit, farben: P,
       haut: weiss ? '#ffffff' : P.haut, bauch: weiss ? '#ffffff' : P.bauch,
     });
@@ -933,20 +960,26 @@
 
   /* ================= Texte ================= */
 
-  // Weißer Text mit dunklem Rand -> auf jedem Hintergrund lesbar
-  function umrandeterText(ctx, text, x, y, schrift, alpha) {
+  // Weißer (oder farbiger) Text mit dunklem Rand -> auf jedem Hintergrund lesbar
+  function umrandeterText(ctx, text, x, y, schrift, alpha, farbe) {
     ctx.font = schrift;
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(60, 30, 85, ' + (alpha * 0.8) + ')';
     ctx.strokeText(text, x, y);
-    ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha + ')';
+    const vorher = ctx.globalAlpha;
+    ctx.globalAlpha = vorher * alpha;
+    ctx.fillStyle = farbe || '#ffffff';
     ctx.fillText(text, x, y);
+    ctx.globalAlpha = vorher;
   }
 
-  function zeichneTexte(ctx, texte) {
-    for (const t of texte) umrandeterText(ctx, t.text, t.x, t.y, 'bold 11px sans-serif', 1 - t.t / 1.2);
+  /** Aufsteigende Texte (+100 usw.). farbeVon(t) kann eine Farbe liefern (z. B. die des Spielers). */
+  function zeichneTexte(ctx, texte, farbeVon) {
+    for (const t of texte) {
+      umrandeterText(ctx, t.text, t.x, t.y, 'bold 11px sans-serif', 1 - t.t / 1.2, farbeVon ? farbeVon(t) : null);
+    }
   }
 
   // "Stufe 3" groß einblenden, wenn eine Stufe beginnt (wächst kurz auf)
@@ -974,8 +1007,9 @@
     effekte: zeichneEffekte,           // (ctx, effekte)
     figur: zeichneSpieler,             // (ctx, spieler, zeit, farben)
     trefferFigur: zeichneTrefferFigur, // (ctx, spieler, fortschritt, zeit, text, farben)
-    texte: zeichneTexte,               // (ctx, texte)
-    text: umrandeterText,              // (ctx, text, x, y, schrift, alpha)
+    texte: zeichneTexte,               // (ctx, texte, farbeVon)
+    text: umrandeterText,              // (ctx, text, x, y, schrift, alpha, farbe)
+    figurMitSchein: maleMitSchein,     // (ctx, {pose, blick, zeit, farben, haut, bauch, ...}) – z. B. für Vorschauen
     banner: zeichneBanner,             // (ctx, text, zeit)
     sternPfad: sternPfad,              // (ctx, aussen, innen, zacken)
     trefferzonen: function (ctx, g) { if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g); },
@@ -1017,8 +1051,9 @@
     ctx.translate(mx + Math.cos(pfeil.winkel) * r, my + Math.sin(pfeil.winkel) * r);
     ctx.rotate(pfeil.winkel);
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = '#fff4fa';
-    ctx.strokeStyle = 'rgba(120, 60, 120, 0.8)';
+    const F = einzelFarben();
+    ctx.fillStyle = F.bauch;         // hell in der Farbe der Figur
+    ctx.strokeStyle = F.rand;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(5, 0); ctx.lineTo(-3, -4.5); ctx.lineTo(-1.5, 0); ctx.lineTo(-3, 4.5);

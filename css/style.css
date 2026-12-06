@@ -167,12 +167,14 @@ body {
 /* Lebensanzeige: groß und gut sichtbar */
 .hud-feld #hud-leben {
   display: inline-block;   /* nötig, damit die Blink-Animation vergrößern kann */
+  /* Farbe der Figur; jedes Herz ist ein eigenes <span> mit eigener Farbe (Koop: abwechselnd beide), siehe main.js */
   color: #ff6fa3;
   font-size: 24px;
   line-height: 1;
   letter-spacing: 2px;
-  text-shadow: 0 0 8px rgba(255, 120, 170, 0.8), 0 1px 3px rgba(20, 8, 40, 0.9);
+  text-shadow: 0 0 8px currentColor, 0 1px 3px rgba(20, 8, 40, 0.9);
 }
+#hud-leben span { font-size: inherit; font-weight: inherit; }   /* einzelne Herzen */
 .hud-seite .hud-feld #hud-leben { font-size: 30px; }
 .touch .hud-feld #hud-leben { font-size: 21px; letter-spacing: 1px; }
 /* Eis-Anzeige wird golden, wenn alle Eiswaffeln gesammelt sind */
@@ -187,7 +189,7 @@ body {
 }
 #hud-leben.verloren { animation: leben-weg 0.9s ease-out; }
 @keyframes leben-weg {
-  0%, 40%, 80% { transform: scale(1.35); color: #ff2244; }
+  0%, 40%, 80% { transform: scale(1.35); filter: brightness(1.3) drop-shadow(0 0 5px #ff2244); }
   20%, 60%, 100% { transform: scale(1); }
 }
 
@@ -355,3 +357,88 @@ body:not(.touch) .nur-touch-text { display: none; }
 .frage-knoepfe .menue-knopf { padding: 0.45em 0.4em; }
 .frage-knoepfe .loeschen-ja { background: rgba(255, 80, 100, 0.45); border-color: #ffb8c0; }
 .frage-knoepfe .loeschen-ja:hover, .frage-knoepfe .loeschen-ja:focus { background: rgba(255, 80, 100, 0.75); }
+
+/* =========================================================
+   Farbwahl: "Aussehen" (Einzelspiel) und "Wer hat welche Farbe?" (Zu zweit)
+   --f = kräftige Farbe, --h = Haut, --b = Bauch (setzt ui.js pro Farbe)
+   ========================================================= */
+/* Kleiner Farbpunkt im Hauptmenü-Knopf "Aussehen" */
+.farb-punkt {
+  display: inline-block; width: 0.8em; height: 0.8em; margin-left: 0.3em; vertical-align: -0.05em;
+  border-radius: 50%; border: 2px solid #fff; background: var(--h);
+  box-shadow: 0 0 6px var(--f);
+}
+
+/* Vorschau-Bild der Figur auf einem runden "Scheinwerfer" in der Farbe */
+.vorschau {
+  display: block;
+  width: 7.5em; height: 6em;
+  border-radius: 50% 50% 1em 1em;
+  background: rgba(255, 255, 255, 0.08);   /* für ältere Browser ohne color-mix */
+  background: radial-gradient(ellipse at 50% 85%, color-mix(in srgb, var(--f, #ff6fa3) 35%, transparent), transparent 70%),
+              rgba(255, 255, 255, 0.06);
+}
+.farb-name { font-weight: 700; font-size: 1.1em; color: var(--f); margin-top: -0.4em; }
+
+/* Fünf runde Farbknöpfe */
+.farb-knoepfe { display: flex; justify-content: center; gap: 0.45em; flex-wrap: wrap; }
+.farb-knopf {
+  position: relative;
+  width: 2.4em; height: 2.4em; min-width: 40px; min-height: 40px;   /* groß genug für Finger */
+  padding: 0; border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.55);
+  background: radial-gradient(circle at 50% 62%, var(--b) 0 28%, var(--h) 30% 100%);
+  box-shadow: inset 0 0 0 2px var(--f);
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.farb-knopf:hover, .farb-knopf:focus { outline: none; transform: scale(1.12); border-color: #fff; box-shadow: inset 0 0 0 2px var(--f), 0 0 10px var(--f); }
+/* Gewählt: dicker weißer Ring + Häkchen */
+.farb-knopf.gewaehlt { border-color: #fff; border-width: 4px; box-shadow: inset 0 0 0 2px var(--f), 0 0 0 3px var(--f), 0 0 12px var(--f); }
+.farb-knopf.gewaehlt::after {
+  content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 1.1em; color: #fff; text-shadow: 0 0 2px #000, 0 0 4px rgba(0, 0, 0, 0.8);
+}
+/* Schon vom anderen Spieler gewählt: ausgegraut mit Schloss */
+.farb-knopf.belegt { filter: grayscale(1) brightness(0.55); opacity: 0.55; cursor: not-allowed; }
+.farb-knopf.belegt::after {
+  content: '🔒'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.85em;
+}
+.farb-knopf.belegt:hover, .farb-knopf.belegt:focus { transform: none; box-shadow: inset 0 0 0 2px #888; }
+.farb-knopf:disabled { cursor: default; }
+
+/* Zu zweit: zwei Spalten nebeneinander */
+#menue.menue-koopFarben .karte { width: min(94%, 30em); gap: 0.45em; }
+#menue.menue-koopFarben h2 { font-size: 1.4em; margin-bottom: 0; }
+.farbwahl-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; width: 100%; }
+.farbwahl-spieler {
+  display: flex; flex-direction: column; align-items: center; gap: 0.45em;
+  padding: 0.5em 0.3em; border-radius: 1em;
+  border: 2px solid var(--f); background: rgba(255, 255, 255, 0.08);
+}
+.farbwahl-spieler h3 { color: var(--f); font-size: 1.1em; }
+.farbwahl-spieler .farb-knoepfe { gap: 0.3em; }
+.farbwahl-spieler .farb-knopf { width: 2.1em; height: 2.1em; min-width: 34px; min-height: 34px; }
+.farbwahl-spieler .klein { margin-top: 0; }
+.farb-meldung { min-height: 1.3em; color: #ffe766; font-weight: 700; font-size: 0.9em; }
+.knopf-reihe { display: flex; gap: 0.6em; width: 100%; }
+.touch .nur-pc-text { display: none; }
+
+/* Wenig Höhe (Handy quer): alles etwas kompakter, Vorschau kleiner */
+@media (max-height: 500px) {
+  .vorschau { width: 7em; height: 5.2em; }
+  #menue.menue-koopFarben .karte, #menue.menue-aussehen .karte { gap: 0.3em; }
+  #menue.menue-koopFarben h2, #menue.menue-aussehen h2 { font-size: 1.25em; }
+  .farbwahl-spieler { padding: 0.3em; gap: 0.25em; }
+  #menue.menue-koopFarben .menue-knopf, #menue.menue-aussehen .menue-knopf { padding: 0.45em 0.5em; }
+}
+/* Schmales Handy (hochkant): Farbknöpfe ordentlich 3 + 2 und groß genug für den Finger */
+@media (max-width: 500px) {
+  .farbwahl-spieler .farb-knoepfe { max-width: 134px; gap: 6px; }
+  .farbwahl-spieler .farb-knopf { min-width: 38px; min-height: 38px; }
+}
+/* Handy quer: Platz in der Breite nutzen, damit die 5 Farben in eine Reihe passen */
+@media (max-height: 500px) and (min-width: 560px) {
+  #menue.menue-koopFarben .karte { width: min(94%, 42em); }
+  .farbwahl-spieler .farb-knoepfe { flex-wrap: nowrap; }
+}
