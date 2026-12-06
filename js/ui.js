@@ -1343,23 +1343,8 @@
     }
   });
 
-  /* Intro: Tippen oder Klicken irgendwo geht weiter – beim LOSLASSEN.
-     Wichtig: Handys (vor allem das iPhone) schicken beim Tippen auf eine
-     Fläche ohne Knopf oft KEIN "click". "pointerup" kommt dagegen immer.
-     Der Klick, den der Browser danach evtl. noch schickt, wird kurz
-     abgefangen – sonst würde derselbe Finger einen Knopf im nächsten
-     Menü auslösen (z. B. nach der Anleitung im Hauptmenü). */
-  let klickSperreBis = 0;
-  function tippenImIntro() {
-    return;   // Erklärungen gehen nur noch mit "Weiter" / "Verstanden!" weiter (nicht mehr durch Tippen irgendwo)
-    weiterNachIntro();
-    if (aktuell !== 'intro') klickSperreBis = performance.now() + 500;
-  }
-  window.addEventListener('pointerup', tippenImIntro);
-  window.addEventListener('touchend', tippenImIntro);   // zusätzlich für ältere Handy-Browser
-  window.addEventListener('click', function (e) {
-    if (performance.now() < klickSperreBis) { e.stopPropagation(); e.preventDefault(); }
-  }, true);   // true = vor allen anderen Klick-Behandlungen
+  /* Erklärungen gehen nur mit den Knöpfen "Weiter" / "Verstanden!" (oder den Tasten) weiter –
+     nicht mehr durch Tippen irgendwo aufs Bild. */
 
   // Pause-Knopf (Touch)
   document.querySelectorAll('[data-ui="pause"]').forEach(function (k) {
