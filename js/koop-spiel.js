@@ -26,7 +26,8 @@
     // Werte für Menüs, Anzeige und Musik (direkt aus dem Zustand)
     get zustand() { return z ? z.zustand : 'spielen'; },
     get punkte() { return z ? z.punkte : 0; },
-    get leben() { return z ? z.leben : K.leben; },
+    // Summe der Herzen beider (z. B. für das Aufblinken der Anzeige); einzeln: herzReihen()
+    get leben() { return z ? z.leben[0] + z.leben[1] : K.leben * 2; },
     get stufeIndex() { return z ? z.stufeIndex : 0; },
     get zeitRest() { return z ? z.zeitRest : C.zeitLimit; },
     get zeit() { return z ? z.zeit : 0; },
@@ -124,8 +125,14 @@
       verarbeite(ereignisse);
     },
 
-    /** Farbe der Herzen oben: EINE gemeinsame Farbe – es ist ja ein gemeinsamer Vorrat. */
-    hudFarben: function () { return [K.herzFarbe]; },
+    /** Herzen oben: jeder Spieler hat seine eigene Reihe in seiner Farbe. */
+    herzReihen: function () {
+      const leben = z ? z.leben : [K.leben, K.leben];
+      const farben = z ? z.farben : Spiel.speicher.koopFarben();
+      return [0, 1].map(function (nr) {
+        return { leben: leben[nr], max: K.leben, farbe: Spiel.farbwahl.palette(farben[nr]).ui, name: K.spieler[nr].name };
+      });
+    },
 
     /** Anzeige-Feld für die Aufgabe der Stufe (Hebel oder Eiswaffeln). */
     hudAufgabe: function () {
@@ -150,18 +157,18 @@
     /** Die Kamera (Handy) folgt der Mitte zwischen beiden Figuren. */
     kameraZielY: function () {
       if (!z) return C.hoehe;
-      const aktiv = z.spieler.filter(function (sp) { return sp.getroffen <= 0; });
+      const aktiv = z.spieler.filter(function (sp) { return sp.getroffen <= 0 && !sp.geist; });
       const liste = aktiv.length ? aktiv : z.spieler;
       return liste.reduce(function (s, sp) { return s + sp.y; }, 0) / liste.length;
     },
   };
 
   /* ---------- Speichern (wie im Einzelspiel) ----------
-     Gespeichert wird die Stufe, die aktuellen Leben und die Punkte zu
+     Gespeichert wird die Stufe, die Herzen beider ([Lilu, Blubb]) und die Punkte zu
      Beginn der Stufe. Nicht bei Debug-Sprüngen (geschummelt). */
   function darfSpeichern() { return koop.aktiv && !koop.geschummelt; }
   function speichere(stufe, punkte) {
-    if (darfSpeichern()) Spiel.speicher.setzeSpielstand('koop', { stufe: stufe, leben: z.leben, punkte: punkte });
+    if (darfSpeichern()) Spiel.speicher.setzeSpielstand('koop', { stufe: stufe, leben: z.leben.slice(), punkte: punkte });
   }
   function loesche() { if (darfSpeichern()) Spiel.speicher.loescheSpielstand('koop'); }
 
@@ -233,8 +240,10 @@
       switch (e.typ) {
         case 'stufeBeginnt': speichere(z.stufeIndex, z.punkteBeiStufenstart); break;
         case 'lebenVerloren':
-          if (z.leben > 0) speichere(z.stufeIndex, z.punkteBeiStufenstart); else loesche();
+          if (z.leben[0] + z.leben[1] > 0) speichere(z.stufeIndex, z.punkteBeiStufenstart); else loesche();
           break;
+        case 'geist': s.blase(); break;
+        case 'gerettet': s.uebergabe(); speichere(z.stufeIndex, z.punkteBeiStufenstart); break;
         case 'geschafft': speichere(z.stufeIndex + 1, z.punkte); s.geschafft(); break;
         case 'gewonnen': loesche(); s.gewonnen(); break;
         case 'gameover': loesche(); s.gameOver(); break;

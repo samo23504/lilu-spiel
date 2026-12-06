@@ -173,8 +173,17 @@ Spiel.CONFIG.koop = {
   look: 'abend',
   musik: { grundTempo: 140, proStufe: 4, eilFaktor: 1.15, duester: false },
 
-  leben: 3,                  // gemeinsame Leben für beide
-  herzFarbe: '#ff5c7a',      // Farbe der gemeinsamen Herzen oben (gehört keinem der beiden)
+  leben: 3,                  // Herzen PRO Spieler (jeder hat seine eigenen, Anzeige in seiner Farbe)
+  // Hat ein Spieler 0 Herzen, wird er zur Geister-Blase, die dem anderen langsam hinterherschwebt.
+  // Berührt der andere sie, ist er mit rettLeben Herzen zurück. Game Over erst, wenn beide 0 Herzen haben.
+  // Gilt für die Koop-Stufen UND für Endlos zu zweit (lokal und online).
+  geist: {
+    tempo: 30,               // so schnell schwebt die Blase hinterher (Pixel pro Sekunde)
+    abstand: 42,             // so nah kommt sie von selbst – den Rest muss der andere gehen
+    rettAbstand: 18,         // so nah muss der andere an die Blase kommen
+    rettLeben: 1,            // mit so vielen Herzen kommt der Gerettete zurück
+    sperre: 1.0,             // so viele Sekunden nach dem Entstehen kann die Blase noch nicht gerettet werden
+  },
   schutzNachTreffer: 2.0,    // Sekunden unverwundbar nach dem Neustart (Figur blinkt)
   trefferAnim: 1.2,          // so lange dreht sich die getroffene Figur, bevor sie unten neu startet
   zeitUmAnim: 1.3,           // Zeit abgelaufen: so lange läuft die Animation, dann Stufe von vorn
@@ -384,7 +393,7 @@ Spiel.CONFIG.endlos = {
   ersteWolke: 4,             // Sekunden bis zur ersten Wolke
 
   // Herzen
-  herzen: 3,                 // Start (zu zweit: gemeinsam)
+  herzen: 3,                 // Start (zu zweit: jeder seine eigenen; 0 Herzen = Geister-Blase, siehe koop.geist)
   maxHerzen: 5,              // mehr gehen nicht; ein Herz-Item gibt dann Bonuspunkte
   schutzNachTreffer: 2.0,    // Sekunden unverwundbar (blinken)
   herzAlle: [                // Herz-Items werden mit der Höhe seltener (Abstand in Metern)

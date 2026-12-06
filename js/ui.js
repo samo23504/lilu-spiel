@@ -166,7 +166,7 @@
         return farbSpalte(nr, L.farben, nr === ich, 'lobbyFarbe', nr === ich ? ' (du)' : '', zusatz, acc, 'lobbyAccessoire');
       };
       const standText = function (st) {
-        return 'Weiterspielen: Stufe ' + (st.stufe + 1) + ' · ' + '♥'.repeat(st.leben) + ' · ' + st.punkte.toLocaleString('de-DE') + ' Punkte';
+        return 'Weiterspielen: Stufe ' + (st.stufe + 1) + ' · ' + herzenHtml(st.leben, L.farben) + ' · ' + st.punkte.toLocaleString('de-DE') + ' Punkte';
       };
       let wahl;
       if (o.rolle === 'host') {
@@ -369,7 +369,7 @@
       '<p class="intro-zeile" style="--v:1">Löst die Aufgaben gemeinsam und holt das Sternenlicht zurück – es reicht, wenn <b>einer</b> von euch hinkommt.</p>' +
       '<p class="intro-zeile klein" style="--v:1">' + C.koop.stufen.length + ' Stufen: ' +
         C.koop.stufen.map(function (s) { return s.titel; }).join(', ').replace(/, ([^,]*)$/, ' und zum Schluss: <b>$1</b>') + '!</p>' +
-      '<p class="intro-zeile klein" style="--v:2">Ihr habt ' + C.koop.leben + ' gemeinsame Leben. Wer getroffen wird, fängt unten neu an – der andere spielt weiter.</p>' +
+      '<p class="intro-zeile klein" style="--v:2">Jeder hat ' + C.koop.leben + ' eigene Herzen. Wer getroffen wird, fängt unten neu an. Ohne Herzen wird man zur <b>Geister-Blase</b> – der andere berührt sie, dann geht es weiter!</p>' +
       '<div class="intro-steuerung intro-zeile" style="--v:3">' + spalte(0) + spalte(1) + '</div>' +
       '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen, weitergeben, rühren (halten), Blasen schießen oder Eis werfen · <b>Esc</b> Pause' +
         '<span class="nur-touch-text"><br>Lilu geht auch per Touch: Joystick links, ⇧ springen, ✋ Aktion</span></p>' +
@@ -401,7 +401,8 @@
       '<p class="intro-zeile" style="--v:1">Der Himmel schiebt sich immer schneller nach oben. ' +
         (zuZweit ? 'Wer unten herausfällt, wird zur <b>Blase</b> – berührt sie in ' + E.koop.blaseDauer + ' Sekunden, um zu retten!'
                  : '<b>Fall nicht unten heraus!</b>') + '</p>' +
-      '<p class="intro-zeile klein" style="--v:2">Wolken kosten ein Herz (' + (zuZweit ? 'ihr habt ' : 'du hast ') + E.herzen + '). ' +
+      '<p class="intro-zeile klein" style="--v:2">Wolken kosten ein Herz (' + (zuZweit ? 'jeder hat ' : 'du hast ') + E.herzen + '). ' +
+        (zuZweit ? 'Ohne Herzen wird man zur <b>Geister-Blase</b> – der andere berührt sie, dann geht es weiter. ' : '') +
         '♥ gibt ein Herz zurück, ⭐ macht unbesiegbar, Eis gibt Bonuspunkte.' +
         (zuZweit ? ' Bleibt nah beieinander: <b>doppelte Punkte!</b> Manchmal müsst ihr beide auf Schalter, damit eine Brücke erscheint.' : '') + '</p>' +
       steuerung +
@@ -451,12 +452,12 @@
     const wann = wannGespielt(st.zeit);
     return '<div class="spielstand-karte modus-' + m + '">' +
       '<button class="spielstand-laden" data-aktion="weiterspielen" data-modus="' + m + '" aria-label="Weiterspielen: ' +
-        name + ', Stufe ' + (st.stufe + 1) + ' von ' + gesamt + ', ' + st.leben + ' Leben, ' + st.punkte + ' Punkte">' +
+        name + ', Stufe ' + (st.stufe + 1) + ' von ' + gesamt + ', ' + herzenText(st.leben) + ', ' + st.punkte + ' Punkte">' +
         '<span class="spielstand-symbol" aria-hidden="true">' + MODUS_SYMBOL[m] + '</span>' +
         '<span class="spielstand-info">' +
           '<span class="spielstand-kopf"><b>' + name + '</b><span>Stufe ' + (st.stufe + 1) + ' von ' + gesamt + '</span></span>' +
           '<span class="spielstand-balken"><span style="width:' + anteil + '%"></span></span>' +
-          '<span class="spielstand-details"><span class="herzen">' + '♥'.repeat(st.leben) + '</span> · ' +
+          '<span class="spielstand-details"><span class="herzen">' + herzenHtml(st.leben) + '</span> · ' +
             st.punkte.toLocaleString('de-DE') + ' Punkte' + (wann ? ' · ' + wann : '') + '</span>' +
         '</span>' +
       '</button>' +
@@ -465,6 +466,21 @@
   }
 
   // Text sicher ins HTML einsetzen (eine Taste kann z. B. "<" heißen)
+  /** Herzen eines Spielstands als HTML. Koop: eine Reihe pro Spieler in seiner Farbe. */
+  function herzenHtml(leben, farben) {
+    const reihe = function (n) { return '♥'.repeat(Math.max(0, Math.min(10, Math.floor(Number(n) || 0)))); };
+    if (!Array.isArray(leben)) return reihe(leben);
+    const f = farben || Spiel.speicher.koopFarben();
+    return leben.slice(0, 2).map(function (n, nr) {
+      return '<span style="color:' + Spiel.farbwahl.palette(f[nr]).ui + '">' + (reihe(n) || '👻') + '</span>';
+    }).join(' ');
+  }
+  /** Herzen als Text für Vorlesen (aria-label). */
+  function herzenText(leben) {
+    if (!Array.isArray(leben)) return leben + ' Leben';
+    return C.koop.spieler.map(function (s, nr) { return s.name + ' ' + (leben[nr] || 0); }).join(', ') + ' Herzen';
+  }
+
   function html(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }

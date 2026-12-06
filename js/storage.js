@@ -25,7 +25,7 @@
     return {
       // Laufendes Spiel pro Modus zum Weiterspielen, oder null (kein Spiel / nach Game Over)
       //   stufe  = Stufe, an deren Anfang es weitergeht (0 = Stufe 1)
-      //   leben  = aktuelle Leben
+      //   leben  = aktuelle Leben (Koop: Liste [Lilu, Blubb] – jeder hat eigene Herzen)
       //   punkte = Punkte zu Beginn dieser Stufe
       //   zeit   = wann zuletzt gespeichert (für "zuletzt gespielt")
       spielstaende: proModus(null),
@@ -72,12 +72,21 @@
   function bereinigeSpielstand(st, modus) {
     if (!st || typeof st !== 'object') return null;
     const maxStufe = Spiel.modusDaten(modus).stufen.length - 1;
-    const maxLeben = modus === 'koop' ? Spiel.CONFIG.koop.leben : Spiel.CONFIG.spieler.startLeben;
-    const leben = zahl(st.leben, 0, maxLeben, 0);
-    if (leben < 1) return null;           // ohne Leben gibt es nichts weiterzuspielen
+    let leben;
+    if (modus === 'koop') {
+      // Koop: jeder Spieler hat eigene Herzen [Lilu, Blubb].
+      // Alte Spielstände hatten EINE gemeinsame Zahl -> jeder bekommt so viele.
+      const max = Spiel.CONFIG.koop.leben;
+      const roh = Array.isArray(st.leben) ? st.leben : [st.leben, st.leben];
+      leben = [0, 1].map(function (i) { return Math.floor(zahl(roh[i], 0, max, 0)); });
+      if (leben[0] + leben[1] < 1) return null;   // beide ohne Herzen: nichts weiterzuspielen
+    } else {
+      leben = Math.floor(zahl(st.leben, 0, Spiel.CONFIG.spieler.startLeben, 0));
+      if (leben < 1) return null;           // ohne Leben gibt es nichts weiterzuspielen
+    }
     return {
       stufe: Math.floor(zahl(st.stufe, 0, maxStufe, 0)),
-      leben: Math.floor(leben),
+      leben: leben,
       punkte: Math.floor(zahl(st.punkte, 0, 1e9, 0)),
       zeit: zahl(st.zeit, 0, 1e15, 0),     // wann zuletzt gespeichert (Millisekunden seit 1970; 0 = unbekannt)
     };

@@ -43,8 +43,8 @@
   function links(t) { return Math.min(t.x1, t.x2); }
   function rechts(t) { return Math.max(t.x1, t.x2); }
 
-  /** Figuren, die gerade mitspielen (nicht als Blase am Rand schweben). */
-  function aktive(z) { return z.spieler.filter(function (sp) { return !sp.blase; }); }
+  /** Figuren, die gerade mitspielen (nicht als Blase am Rand oder als Geister-Blase schweben). */
+  function aktive(z) { return z.spieler.filter(function (sp) { return !sp.blase && !sp.geist; }); }
 
   /* =========================================================
      Neues Spiel
@@ -58,7 +58,7 @@
       anzahl: anzahl === 2 ? 2 : 1,
       zustand: 'spielen',            // 'spielen' | 'gameover'
       punkte: 0,
-      leben: E.herzen,
+      leben: [],                     // Herzen PRO Spieler (zu zweit hat jeder eigene)
       zeit: 0,
       animZeit: 0,
       startMeter: start,
@@ -99,8 +99,10 @@
       const sp = F.spielerNeu(z.level, { x: x, traeger: 0 });
       sp.nr = nr;
       sp.blase = null;               // zu zweit: {zeit} = schwebt als Blase am unteren Rand
+      sp.geist = false;              // zu zweit: 0 Herzen -> Geister-Blase, schwebt dem anderen hinterher
       sp.blick = nr === 0 ? 1 : -1;
       z.spieler.push(sp);
+      z.leben.push(E.herzen);
     }
     return z;
   }
@@ -246,6 +248,7 @@
 
     // Figuren bewegen
     z.spieler.forEach(function (sp, nr) {
+      if (sp.geist) { schwebeGeist(z, sp, nr, dt); return; }
       if (sp.blase) return;
       const ein = eingaben[nr] || {};
       if (ein.springen) F.sprungWunsch(sp);
@@ -358,7 +361,7 @@
         if (!Spiel.kreisTrifftRechteck({ x: g.x, y: g.y, r: RADIUS[g.art] }, zone)) return true;
         const P = E.punkte;
         if (g.art === 'herz') {
-          if (z.leben < E.maxHerzen) { z.leben += 1; zeigeText(z, '+1 ♥', g.x, g.y - 12); }
+          if (z.leben[sp.nr] < E.maxHerzen) { z.leben[sp.nr] += 1; zeigeText(z, '+1 ♥', g.x, g.y - 12); }
           else { z.punkte += P.herzVoll; zeigeText(z, 'Herzen voll! +' + P.herzVoll, g.x, g.y - 12); }
           z.effekte.push({ x: g.x, y: g.y, t: 0, glitzer: true });
           melde(z, 'herz', sp.nr);
@@ -428,11 +431,11 @@
         if (sp.schutz > 0) continue;
         w.zustand = 'weg';
         z.effekte.push({ x: w.x, y: w.y, t: 0 });
-        z.leben = Math.max(0, z.leben - 1);
+        z.leben[sp.nr] = Math.max(0, z.leben[sp.nr] - 1);
         sp.schutz = E.schutzNachTreffer;
         zeigeText(z, 'Autsch!', sp.x, sp.y - 30);
         melde(z, 'treffer', sp.nr);
-        if (z.leben <= 0) gameOver(z);
+        if (z.leben[sp.nr] <= 0) keineHerzenMehr(z, sp);
         break;
       }
     });
@@ -463,32 +466,81 @@
     }
   }
 
+  /* ---------- Keine Herzen mehr ----------
+     Allein: Game Over. Zu zweit: zur Geister-Blase werden, die dem anderen
+     hinterherschwebt (Game Over erst, wenn keiner mehr mitspielt). */
+  function keineHerzenMehr(z, sp) {
+    const anderer = z.spieler[1 - sp.nr];
+    if (z.anzahl !== 2 || !anderer || anderer.geist || anderer.blase) { gameOver(z); return; }
+    sp.geist = true;
+    sp.geistZeit = 0;              // erst nach koop.geist.sperre Sekunden rettbar
+    sp.blase = null;
+    sp.zustand = 'luft'; sp.vx = 0; sp.vy = 0; sp.leiter = -1;
+    sp.schutz = 0; sp.sternZeit = 0;
+    zeigeText(z, 'Hilf mir!', sp.x, sp.y - 40);
+    melde(z, 'geist', sp.nr);
+  }
+
+  /* ---------- Geister-Blase (zu zweit, 0 Herzen) ----------
+     Schwebt langsam hinter dem anderen her (bleibt dabei im Bild).
+     Berührt der andere sie, kommt die Figur mit 1 Herz zurück. */
+  function schwebeGeist(z, sp, nr, dt) {
+    const G = C.koop.geist;
+    sp.geistZeit = (sp.geistZeit || 0) + dt;
+    const retter = z.spieler[1 - nr];
+    if (retter && !retter.geist && !retter.blase) {
+      const dx = retter.x - sp.x, dy = (retter.y - 4) - sp.y;
+      const d = Math.hypot(dx, dy);
+      if (d > G.abstand) {
+        const schritt = Math.min(d - G.abstand, G.tempo * dt);
+        sp.x += dx / d * schritt;
+        sp.y += dy / d * schritt;
+      }
+      if (dx !== 0) sp.blick = Math.sign(dx);
+      if (sp.geistZeit >= G.sperre && Math.hypot(retter.x - sp.x, retter.y - sp.y) < G.rettAbstand + 10) {
+        z.leben[nr] = Math.max(z.leben[nr], G.rettLeben);
+        rette(z, sp, retter, nr);
+        sp.geist = false;
+        return;
+      }
+    }
+    // Nie aus dem Bild verschwinden
+    sp.y = Spiel.begrenze(sp.y, z.kameraY + 40, z.kameraY + H - 30);
+  }
+
   /* ---------- Unten rausgefallen ----------
      Allein: sofort Game Over. Zu zweit: Blase am unteren Rand – der
-     andere kann sie in 5 Sekunden berühren und retten. */
+     andere kann sie in 5 Sekunden berühren und retten. Schafft er es
+     nicht, ist es wie "keine Herzen mehr": die Figur wird zur Geister-Blase. */
   function pruefeRausfallen(z, dt) {
     const unten = z.kameraY + H + E.kamera.rausfallen;
     z.spieler.forEach(function (sp, nr) {
+      if (sp.geist) return;
       if (sp.blase) {
         sp.blase.zeit -= dt;
         sp.y = z.kameraY + H - 30;
         const retter = z.spieler[1 - nr];
+        const kannRetten = retter && !retter.blase && !retter.geist;
         // Die Blase schwebt langsam unter den anderen – der muss nur noch hinunterspringen
-        if (retter && !retter.blase) {
+        if (kannRetten) {
           const dx = retter.x - sp.x;
           sp.x += Math.sign(dx) * Math.min(Math.abs(dx), E.koop.blaseTempo * dt);
         }
-        if (retter && !retter.blase &&
+        if (kannRetten &&
             Math.hypot(retter.x - sp.x, (retter.y - 11) - (sp.y - 11)) < E.koop.blaseRettAbstand + 12) {
           rette(z, sp, retter, nr);
         } else if (sp.blase.zeit <= 0) {
-          gameOver(z);
+          // Nicht gerettet: alle Herzen weg -> Geister-Blase (oder Game Over, wenn keiner mehr da ist)
+          z.leben[nr] = 0;
+          sp.blase = null;
+          melde(z, 'lebenVerloren', nr);
+          keineHerzenMehr(z, sp);
         }
         return;
       }
       if (sp.y <= unten) return;
       const anderer = z.spieler[1 - nr];
-      if (z.anzahl === 2 && anderer && !anderer.blase) {
+      if (z.anzahl === 2 && anderer && !anderer.blase && !anderer.geist) {
         sp.blase = { zeit: E.koop.blaseDauer };
         sp.zustand = 'luft'; sp.vx = 0; sp.vy = 0; sp.leiter = -1;
         sp.x = Spiel.begrenze(sp.x, 24, C.breite - 24);
@@ -526,7 +578,7 @@
       if (b.aktiv) return;
       b.gedrueckt = b.schalter.map(function (sx) {
         return z.spieler.some(function (sp) {
-          return !sp.blase && sp.zustand === 'boden' && sp.traeger === b.unten && Math.abs(sp.x - sx) <= S.schalterAbstand;
+          return !sp.blase && !sp.geist && sp.zustand === 'boden' && sp.traeger === b.unten && Math.abs(sp.x - sx) <= S.schalterAbstand;
         });
       });
       if (b.gedrueckt[0] && b.gedrueckt[1]) {

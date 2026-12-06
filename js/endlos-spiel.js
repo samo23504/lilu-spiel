@@ -29,7 +29,8 @@
     get art() { return anzahl === 2 ? 'koop' : 'einzel'; },
     get zustand() { return z ? z.zustand : 'spielen'; },
     get punkte() { return z ? z.punkte : 0; },
-    get leben() { return z ? z.leben : E.herzen; },
+    // Summe der Herzen aller Spieler (fürs Aufblinken der Anzeige); einzeln: herzReihen()
+    get leben() { return z ? z.leben.reduce(function (a, b) { return a + b; }, 0) : E.herzen * anzahl; },
     get hoehe() { return z ? z.hoehe : 0; },
     // Musik: alle 100 m eine "Stufe" schneller, aber nur bis maxStufen (siehe audio.js)
     get stufeIndex() { return z ? Math.min(z.meilenstein, E.musik.maxStufen) : 0; },
@@ -97,13 +98,24 @@
     kameraZielY: function () {
       const d = this.anzeige();
       if (!d) return C.hoehe;
-      const liste = d.spieler.filter(function (sp) { return !sp.blase; });
+      const liste = d.spieler.filter(function (sp) { return !sp.blase && !sp.geist; });
       const l = liste.length ? liste : d.spieler;
       return l.reduce(function (s, sp) { return s + sp.y; }, 0) / l.length;
     },
 
-    hudFarben: function () {
-      return anzahl === 2 ? [C.koop.herzFarbe] : [Spiel.farbwahl.palette(Spiel.speicher.farbe()).ui];
+    /** Herzen oben: eine Reihe pro Spieler in seiner Farbe. */
+    herzReihen: function () {
+      const farben = z ? z.farben : (anzahl === 2 ? Spiel.speicher.koopFarben() : [Spiel.speicher.farbe()]);
+      const reihen = [];
+      for (let nr = 0; nr < anzahl; nr++) {
+        reihen.push({
+          leben: z && typeof z.leben[nr] === 'number' ? z.leben[nr] : E.herzen,
+          max: E.herzen,
+          farbe: Spiel.farbwahl.palette(farben[nr]).ui,
+          name: anzahl === 2 ? C.koop.spieler[nr].name : '',
+        });
+      }
+      return reihen;
     },
     hudAufgabe: function () {
       return { name: 'Höhe', wert: (z ? z.hoehe : 0) + ' m', komplett: false };
@@ -199,6 +211,7 @@
         case 'meilenstein': s.meilenstein(); break;
         case 'blase': s.blase(); break;
         case 'gerettet': s.uebergabe(); break;
+        case 'geist': s.blase(); break;
         case 'bruecke': s.hebelEingerastet(); break;
         case 'gameover': s.gameOver(); break;
       }

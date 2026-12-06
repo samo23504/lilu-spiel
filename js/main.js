@@ -156,22 +156,30 @@
     setzeHud('hud-eis', aufgabe.wert);
     el('hud-eis').classList.toggle('komplett', aufgabe.komplett);
     // Volle Herzen = übrige Leben, leere Herzen = verlorene Leben.
-    // Einzelspiel: Herzen in der Farbe der Figur. Koop: eine gemeinsame Herzfarbe (siehe koop-spiel.js).
-    const farben = g.hudFarben ? g.hudFarben() : [Spiel.farbwahl.palette(Spiel.speicher.farbe()).ui];
-    const max = Math.max(g.leben, g.maxLeben || C.spieler.startLeben);
+    // Eine Reihe pro Spieler in seiner Farbe (zu zweit also zwei Reihen, siehe herzReihen()).
+    const reihen = g.herzReihen ? g.herzReihen()
+      : [{ leben: g.leben, max: g.maxLeben || C.spieler.startLeben, farbe: Spiel.farbwahl.palette(Spiel.speicher.farbe()).ui }];
     const vorher = hudWerte.lebenZahl;
     hudWerte.lebenZahl = g.leben;
-    const schluessel = g.leben + '/' + max + '/' + farben.join(',');
+    const schluessel = reihen.map(function (r) { return r.leben + '/' + r.max + '/' + r.farbe; }).join('|');
     if (hudWerte['hud-leben'] !== schluessel) {
       hudWerte['hud-leben'] = schluessel;
       const anzeige = el('hud-leben');
       anzeige.textContent = '';
-      for (let i = 0; i < max; i++) {
-        const herz = document.createElement('span');
-        herz.textContent = i < g.leben ? '♥' : '♡';
-        herz.style.color = farben[i % farben.length];
-        anzeige.appendChild(herz);
-      }
+      anzeige.classList.toggle('zwei-reihen', reihen.length > 1);
+      reihen.forEach(function (r) {
+        const reihe = document.createElement('span');
+        reihe.className = 'herz-reihe' + (r.leben <= 0 ? ' geist' : '');
+        reihe.style.color = r.farbe;
+        if (r.name) reihe.title = r.name;
+        const max = Math.max(r.leben, r.max);
+        for (let i = 0; i < max; i++) {
+          const herz = document.createElement('span');
+          herz.textContent = i < r.leben ? '♥' : '♡';
+          reihe.appendChild(herz);
+        }
+        anzeige.appendChild(reihe);
+      });
     }
     // Leben verloren (weniger als im letzten Bild) -> Anzeige blinkt kurz rot auf
     if (vorher !== undefined && g.leben < vorher && g.aktiv) {

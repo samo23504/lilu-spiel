@@ -177,6 +177,15 @@ body {
 #hud-leben span { font-size: inherit; font-weight: inherit; }   /* einzelne Herzen */
 .hud-seite .hud-feld #hud-leben { font-size: 30px; }
 .touch .hud-feld #hud-leben { font-size: 21px; letter-spacing: 1px; }
+/* Zu zweit: eine Reihe pro Spieler in seiner Farbe (nebeneinander, in der Seitenspalte untereinander) */
+.herz-reihe { display: inline-block; white-space: nowrap; }
+.herz-reihe + .herz-reihe { margin-left: 0.45em; }
+.hud-seite .herz-reihe { display: block; }
+.hud-seite .herz-reihe + .herz-reihe { margin-left: 0; margin-top: 2px; }
+.hud-feld #hud-leben.zwei-reihen { font-size: 19px; }
+.hud-seite .hud-feld #hud-leben.zwei-reihen { font-size: 24px; }
+.touch .hud-feld #hud-leben.zwei-reihen { font-size: 16px; }
+.herz-reihe.geist { opacity: 0.45; }   /* 0 Herzen: ist gerade Geister-Blase */
 /* Eis-Anzeige wird golden, wenn alle Eiswaffeln gesammelt sind */
 #hud-eis.komplett { color: #ffe766; }
 

@@ -364,8 +364,18 @@
 
   function zeichneFigur(ctx, z, sp, nr, zeit) {
     const P = Spiel.farbwahl.palette(z.farben[nr]);
-    if (sp.blase) { zeichneBlase(ctx, z, sp, nr, P, zeit); return; }
     const acc = z.accessoires ? z.accessoires[nr] : null;
+    if (sp.geist) {
+      // 0 Herzen: Geister-Blase, schwebt dem anderen hinterher
+      M.blasenFigur(ctx, sp.x, sp.y - 11 + Math.sin(zeit * 3 + nr) * 2, zeit, P, acc, { geist: true, text: 'Hilf mir!', blick: sp.blick });
+      return;
+    }
+    if (sp.blase) {
+      // Unten herausgefallen: Blase mit Restzeit-Ring
+      M.blasenFigur(ctx, sp.x, sp.y - 11 + Math.sin(zeit * 3 + nr) * 2, zeit, P, acc,
+        { rest: Spiel.begrenze(sp.blase.zeit / E.koop.blaseDauer, 0, 1), text: 'Hilfe!', blick: sp.blick });
+      return;
+    }
     M.figur(ctx, sp, zeit, P, acc);
     if (z.anzahl === 2) {
       const name = C.koop.spieler[nr].name;
@@ -373,34 +383,4 @@
     }
   }
 
-  // Gefallene Figur schwebt in einer Seifenblase – ein Ring zeigt die Restzeit
-  function zeichneBlase(ctx, z, sp, nr, P, zeit) {
-    const r = 14;
-    const x = sp.x, y = sp.y - 11 + Math.sin(zeit * 3 + nr) * 2;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.save();
-    ctx.scale(0.75, 0.75);
-    ctx.translate(0, 11);
-    M.figurMitSchein(ctx, { pose: 'luft', blick: sp.blick, vy: 0, phase: 0, zeit: zeit, farben: P, haut: P.haut, bauch: P.bauch, accessoire: z.accessoires ? z.accessoires[nr] : null });
-    ctx.restore();
-    const hue = (zeit * 90) % 360;
-    const glanz = ctx.createRadialGradient(-4, -5, 1, 0, 0, r);
-    glanz.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
-    glanz.addColorStop(0.7, 'hsla(' + hue + ', 90%, 85%, 0.15)');
-    glanz.addColorStop(1, 'hsla(' + ((hue + 120) % 360) + ', 90%, 80%, 0.45)');
-    ctx.fillStyle = glanz;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, PI2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'; ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-    ctx.beginPath(); ctx.ellipse(-5, -6, 3, 1.6, -0.6, 0, PI2); ctx.fill();
-    // Restzeit-Ring
-    const rest = Spiel.begrenze(sp.blase.zeit / E.koop.blaseDauer, 0, 1);
-    ctx.strokeStyle = rest < 0.35 && Math.floor(zeit * 8) % 2 === 0 ? '#ff5c7a' : P.ui;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 0, r + 3, -Math.PI / 2, -Math.PI / 2 + rest * PI2); ctx.stroke();
-    ctx.restore();
-    M.text(ctx, 'Hilfe!', Spiel.begrenze(x, 20, C.breite - 20), y - r - 8, 'bold 9px sans-serif', 0.9, P.ui);
-  }
 })();

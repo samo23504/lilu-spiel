@@ -1010,8 +1010,59 @@
     ctx.restore();
   }
 
+  /* ================= Figur in einer Seifenblase ================= */
+  /* Zu zweit: eine Figur schwebt in einer schillernden Blase.
+       (x, y)   Mitte der Blase
+       opt.rest Anteil 0..1 -> Ring zeigt die Restzeit (Endlos: unten herausgefallen)
+       opt.geist true -> Geister-Blase (0 Herzen): Figur blass und durchsichtig,
+                 Blase leuchtet in der Spielerfarbe
+       opt.text Text über der Blase (z. B. "Hilf mir!") */
+  function zeichneBlasenFigur(ctx, x, y, zeit, P, accessoire, opt) {
+    opt = opt || {};
+    const r = 14;
+    ctx.save();
+    ctx.translate(x, y);
+    if (opt.geist) {
+      const schein = ctx.createRadialGradient(0, 0, 4, 0, 0, r + 10);
+      schein.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      schein.addColorStop(0.6, P.ui + '55');
+      schein.addColorStop(1, P.ui + '00');
+      ctx.fillStyle = schein;
+      ctx.beginPath(); ctx.arc(0, 0, r + 10, 0, PI2); ctx.fill();
+    }
+    ctx.save();
+    ctx.scale(0.75, 0.75);
+    ctx.translate(0, 11 + (opt.geist ? Math.sin(zeit * 2) * 1.5 : 0));
+    if (opt.geist) ctx.globalAlpha = 0.55;
+    maleMitSchein(ctx, { pose: 'luft', blick: opt.blick || 1, vy: 0, phase: 0, zeit: zeit, farben: P,
+      haut: opt.geist ? P.bauch : P.haut, bauch: opt.geist ? '#ffffff' : P.bauch, accessoire: accessoire });
+    ctx.restore();
+    const hue = (zeit * 90) % 360;
+    const glanz = ctx.createRadialGradient(-4, -5, 1, 0, 0, r);
+    glanz.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
+    glanz.addColorStop(0.7, 'hsla(' + hue + ', 90%, 85%, 0.15)');
+    glanz.addColorStop(1, 'hsla(' + ((hue + 120) % 360) + ', 90%, 80%, 0.45)');
+    ctx.fillStyle = glanz;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, PI2); ctx.fill();
+    ctx.strokeStyle = opt.geist ? P.ui : 'rgba(255, 255, 255, 0.8)'; ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.beginPath(); ctx.ellipse(-5, -6, 3, 1.6, -0.6, 0, PI2); ctx.fill();
+    if (typeof opt.rest === 'number') {
+      ctx.strokeStyle = opt.rest < 0.35 && Math.floor(zeit * 8) % 2 === 0 ? '#ff5c7a' : P.ui;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, r + 3, -Math.PI / 2, -Math.PI / 2 + opt.rest * PI2); ctx.stroke();
+    }
+    ctx.restore();
+    if (opt.text) {
+      const puls = opt.geist ? 0.65 + 0.35 * Math.sin(zeit * 4) : 0.9;
+      umrandeterText(ctx, opt.text, Spiel.begrenze(x, 24, C.breite - 24), y - r - 8, 'bold 9px sans-serif', puls, P.ui);
+    }
+  }
+
   /* ================= Mal-Helfer für andere Dateien (z. B. koop-draw.js) ================= */
   Spiel.mal = {
+    blasenFigur: zeichneBlasenFigur,   // (ctx, x, y, zeit, farben, accessoire, {rest, geist, text, blick})
     hintergrund: zeichneHintergrund,   // (ctx, level, lava, deko)
     ziel: zeichneZiel,                 // (ctx, {level, zielFrei}, deko)
     eis: zeichneEis,                   // (ctx, {eis, animZeit})

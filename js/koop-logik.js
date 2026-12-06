@@ -18,7 +18,11 @@
      'getroffen' Zeit abgelaufen: Animation, danach Stufe von vorn
      'geschafft' einer hat das Sternenlicht erreicht
      'gewonnen'  letzte Stufe geschafft
-     'gameover'  keine gemeinsamen Leben mehr
+     'gameover'  beide haben keine Herzen mehr
+
+   Herzen: JEDER Spieler hat eigene (z.leben = [Lilu, Blubb]).
+   Bei 0 Herzen wird er zur Geister-Blase (sp.geist), die dem anderen
+   hinterherschwebt – berührt der andere sie, ist er wieder da.
    ========================================================= */
 
 (function () {
@@ -57,7 +61,28 @@
     return sp;
   }
 
-  function istAktiv(sp) { return sp.getroffen <= 0; }
+  function istAktiv(sp) { return sp.getroffen <= 0 && !sp.geist; }
+
+  /** Herzen als Liste [Lilu, Blubb]. Alte Spielstände hatten EINE Zahl -> jeder bekommt so viele. */
+  function lebenListe(leben) {
+    const liste = Array.isArray(leben) ? leben : [leben, leben];
+    return [0, 1].map(function (i) { return Math.max(0, Math.floor(Number(liste[i]) || 0)); });
+  }
+  function alleTot(z) { return z.leben.every(function (l) { return l <= 0; }); }
+
+  /** Macht aus Figur sp eine Geister-Blase (0 Herzen) an ihrer jetzigen Stelle. */
+  function werdeGeist(sp) {
+    sp.geist = true;
+    sp.geistZeit = 0;      // wie lange schon Geister-Blase (erst nach geist.sperre rettbar)
+    sp.getroffen = 0;
+    sp.benommen = 0;
+    sp.zustand = 'luft';
+    sp.vx = 0; sp.vy = 0;
+    sp.leiter = -1;
+    sp.schutz = 0;
+    sp.sternZeit = 0;
+    sp.blaster = false;
+  }
 
   /* ---------- Neuer Zustand ---------- */
 
@@ -72,8 +97,7 @@
       zustand: 'spielen',
       punkte: punkte,
       punkteBeiStufenstart: punkte,
-      leben: leben,                // GEMEINSAME Herzen für beide (ein Vorrat, eine Anzeige)
-      herzWegBei: -1,              // animZeit des letzten Herz-Abzugs (ein Schlag = nur ein Herz)
+      leben: lebenListe(leben),    // Herzen PRO Spieler: [Lilu, Blubb]
       zeit: 0,                     // Spielzeit in dieser Stufe (ohne Einblendtext)
       zeitRest: C.zeitLimit,       // Countdown
       animZeit: 0,                 // läuft immer (Blinken, Wackeln)
@@ -108,7 +132,11 @@
       ereignisse: [{ typ: 'stufeBeginnt' }],
     };
     const level = levelVon(z);
-    for (let nr = 0; nr < K.spieler.length; nr++) z.spieler.push(neueFigur(level, nr));
+    for (let nr = 0; nr < K.spieler.length; nr++) {
+      const sp = neueFigur(level, nr);
+      if (z.leben[nr] <= 0) { werdeGeist(sp); sp.y -= 14; }   // ohne Herzen: startet als Geister-Blase
+      z.spieler.push(sp);
+    }
     if (stufe.ziel === 'boss') {
       z.boss = grafNeu(stufe);
       z.eisUhr = K.boss.eis.ersteNach;
@@ -153,7 +181,7 @@
       // Zeit abgelaufen: Animation, dann Stufe von vorn (oder Game Over)
       z.zeitUmTimer -= dt;
       if (z.zeitUmTimer <= 0) {
-        if (z.leben <= 0) gameOver(z);
+        if (alleTot(z)) gameOver(z);
         else Object.assign(z, Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben, z.accessoires));
       }
       return;
@@ -166,6 +194,7 @@
     // Figuren bewegen
     z.spieler.forEach(function (sp, nr) {
       const ein = eingaben[nr];
+      if (sp.geist) { schwebeGeist(z, sp, nr, dt); return; }
       if (!istAktiv(sp)) {
         sp.getroffen -= dt;
         if (sp.getroffen <= 0) neustartNachTreffer(z, level, nr);
@@ -173,11 +202,17 @@
       }
       sp.blasterPause = Math.max(0, sp.blasterPause - dt);
       // Benommen oder am Rühren: steht still (nur die Schutzzeit läuft weiter)
-      if (sp.benommen > 0 || (z.topf && z.topf.ruehrer === nr)) {
+      if (sp.benommen > 0) {
+        // fällt weiter (z. B. im Sprung getroffen), kann sich aber nicht bewegen
+        sp.benommen = Math.max(0, sp.benommen - dt);
+        sp.puffer = 0;
+        F.spielerSchritt(sp, {}, level, dt);
+        return;
+      }
+      if (z.topf && z.topf.ruehrer === nr) {
         sp.schutz = Math.max(0, sp.schutz - dt);
         sp.vx = 0;
-        if (sp.benommen > 0) sp.benommen = Math.max(0, sp.benommen - dt);
-        else ruehre(z, level, sp, ein, dt);
+        ruehre(z, level, sp, ein, dt);
         return;
       }
       if (ein.springen) F.sprungWunsch(sp);
@@ -766,7 +801,8 @@
   /* ---------- Treffer ----------
      Nur die getroffene Figur dreht sich kurz und startet dann unten neu
      (mit Schutzzeit). Die andere spielt einfach weiter.
-     Gemeinsame Leben: 1 weg pro Treffer, bei 0 -> Game Over. */
+     Eigene Herzen: die getroffene Figur verliert 1; bei 0 wird sie zur
+     Geister-Blase. Game Over erst, wenn beide 0 Herzen haben. */
   function pruefeTreffer(z, level) {
     if (z.boss.platzt > 0) return;      // Graf zerplatzt gerade: nichts kann mehr treffen
     z.spieler.forEach(function (sp) {
@@ -780,14 +816,9 @@
   }
 
   function treffer(z, sp) {
-    // Gemeinsame Herzen: EIN Schlag kostet nur EIN Herz – auch wenn dieselbe Wolke
-    // oder derselbe Blitz im selben Moment beide trifft (herzWegBei = Zeitpunkt des letzten Abzugs).
-    const herzWeg = z.herzWegBei !== z.animZeit;
-    if (herzWeg) {
-      z.leben = Math.max(0, z.leben - 1);
-      z.herzWegBei = z.animZeit;
-      zeigeText(z, '-1 ♥', sp.x, sp.y - 44);
-    }
+    // Jeder hat eigene Herzen: nur die getroffene Figur verliert eins
+    z.leben[sp.nr] = Math.max(0, z.leben[sp.nr] - 1);
+    zeigeText(z, '-1 ♥', sp.x, sp.y - 44, sp.nr);
     sp.getroffen = K.trefferAnim;
     // Getragener Gegenstand: fällt an der Stelle zu Boden – oder ist weg (siehe CONFIG.koop.gegenstaende)
     if (sp.traegt >= 0) {
@@ -804,18 +835,60 @@
       }
     }
     melde(z, 'treffer', sp.nr);
-    if (herzWeg) melde(z, 'lebenVerloren');
+    melde(z, 'lebenVerloren', sp.nr);
   }
 
+  /** Nach der Treffer-Animation: unten neu starten – oder ohne Herzen zur Geister-Blase werden. */
   function neustartNachTreffer(z, level, nr) {
-    if (z.leben <= 0) { gameOver(z); return; }
+    const alt = z.spieler[nr];
+    if (z.leben[nr] <= 0) {
+      if (alleTot(z)) { gameOver(z); return; }
+      werdeGeist(alt);
+      alt.y -= 6;
+      melde(z, 'geist', nr);
+      zeigeText(z, 'Hilf mir!', alt.x, alt.y - 34, nr);
+      return;
+    }
     const sp = neueFigur(level, nr);
     sp.schutz = K.schutzNachTreffer;
     z.spieler[nr] = sp;
   }
 
+  /* ---------- Geister-Blase ----------
+     Schwebt langsam hinter dem anderen her (bis auf geist.abstand heran).
+     Berührt der andere sie, ist die Figur mit geist.rettLeben Herzen zurück. */
+  function schwebeGeist(z, sp, nr, dt) {
+    const G = K.geist;
+    sp.geistZeit = (sp.geistZeit || 0) + dt;
+    const retter = z.spieler[1 - nr];
+    if (!retter || !istAktiv(retter)) return;
+    const dx = retter.x - sp.x, dy = (retter.y - 4) - sp.y;
+    const d = Math.hypot(dx, dy);
+    if (d > G.abstand) {
+      const schritt = Math.min(d - G.abstand, G.tempo * dt);
+      sp.x += dx / d * schritt;
+      sp.y += dy / d * schritt;
+    }
+    if (dx !== 0) sp.blick = Math.sign(dx);
+    if (sp.geistZeit >= G.sperre && Math.hypot(retter.x - sp.x, retter.y - sp.y) < G.rettAbstand + 10) rette(z, sp, retter, nr);
+  }
+
+  function rette(z, sp, retter, nr) {
+    z.leben[nr] = Math.max(z.leben[nr], K.geist.rettLeben);
+    sp.geist = false;
+    sp.x = retter.x; sp.y = retter.y; sp.vx = 0; sp.vy = 0;
+    sp.traeger = retter.traeger;
+    sp.zustand = retter.zustand === 'boden' ? 'boden' : 'luft';
+    sp.leiter = -1;
+    sp.schutz = K.schutzNachTreffer;
+    z.effekte.push({ x: sp.x, y: sp.y - 11, t: 0, glitzer: true });
+    zeigeText(z, 'Gerettet! +' + K.geist.rettLeben + ' ♥', sp.x, sp.y - 34, nr);
+    melde(z, 'gerettet', nr);
+  }
+
+  /** Zeit abgelaufen: jeder, der noch mitspielt, verliert ein Herz – dann Stufe von vorn. */
   function zeitUm(z) {
-    z.leben = Math.max(0, z.leben - 1);
+    z.spieler.forEach(function (sp) { if (!sp.geist) z.leben[sp.nr] = Math.max(0, z.leben[sp.nr] - 1); });
     z.zustand = 'getroffen';
     z.zeitUmTimer = K.zeitUmAnim;
     melde(z, 'treffer');
@@ -830,7 +903,7 @@
 
   /* ---------- Ziel: es reicht, wenn EINER das offene Sternenlicht erreicht ---------- */
   function pruefeZiel(z, level) {
-    if (z.leben <= 0) return;           // letztes Leben weg: gleich kommt Game Over
+    if (alleTot(z)) return;             // alle Herzen weg: gleich kommt Game Over
     if (z.ziel === 'boss') return;      // im Bosskampf gibt es kein Sternenlicht zum Hinlaufen
     const ziel = level.ziel;
     const wer = z.spieler.find(function (sp) {

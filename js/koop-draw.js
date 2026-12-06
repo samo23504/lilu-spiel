@@ -23,6 +23,17 @@
     const M = Spiel.mal;
     const farben = paletteVon(z, nr);
     const acc = z.accessoires ? z.accessoires[nr] : null;
+    if (sp.geist) {
+      // 0 Herzen: Geister-Blase, schwebt dem anderen hinterher – berühren = retten
+      M.blasenFigur(ctx, sp.x, sp.y - 11 + Math.sin(z.animZeit * 3 + nr) * 2, z.animZeit, farben, acc,
+        { geist: true, text: 'Hilf mir!', blick: sp.blick });
+      return;
+    }
+    if (sp.benommen > 0 && sp.schutz > 0) {
+      // Betäubt: nicht blinken (das kommt erst danach), Sternchen malt koopZeichne
+      M.figur(ctx, Object.assign({}, sp, { schutz: 0, vx: 0 }), z.animZeit, farben, acc);
+      return;
+    }
     if (z.zustand === 'getroffen') {
       const p = 1 - z.zeitUmTimer / K.zeitUmAnim;
       M.trefferFigur(ctx, sp, p, z.animZeit, nr === 0 ? 'Zeit um!' : '', farben, acc);
