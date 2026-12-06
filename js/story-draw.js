@@ -307,6 +307,99 @@
     ctx.restore();
   }
 
+  /* ---------- Wolkenschaf Wolle (Boss Welt 1) ----------
+     b = { x, y, phase, aufgeblasen (0..1), treffer, t, zeit }  (y = Mitte des Körpers) */
+  function zeichneWolle(ctx, b, zeit) {
+    const W = C.story.wolle;
+    if (b.phase === 'besiegt') {
+      // zerplatzt in Wollflocken
+      const p = Math.min(1, b.t / W.besiegtZeit);
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + (1 - p) + ')';
+      for (let i = 0; i < 10; i++) {
+        const w = i * PI2 / 10;
+        ctx.beginPath(); ctx.arc(b.x + Math.cos(w) * p * 60, b.y + Math.sin(w) * p * 60 + p * p * 30, 7 * (1 - p * 0.5), 0, PI2); ctx.fill();
+      }
+      return;
+    }
+    const r = W.groesse * (1 + b.aufgeblasen * 0.55);
+    const muede = b.phase === 'erschoepft' || b.phase === 'sinken';
+    const blink = b.phase === 'getroffen' && Math.floor(b.t * 12) % 2 === 0;
+    ctx.save();
+    ctx.translate(b.x, b.y + (muede ? Math.sin(zeit * 2) * 2 : 0));
+    if (blink) ctx.globalAlpha = 0.5;
+    // Beinchen
+    ctx.fillStyle = '#4a3f66';
+    [-0.45, -0.15, 0.15, 0.45].forEach(function (f) { ctx.fillRect(f * r - 1.5, r * 0.7, 3, r * 0.35); });
+    // Wollkörper aus vielen Bällchen (beim Aufblasen dunkler: Gewitterwolle)
+    const dunkel = b.aufgeblasen;
+    const farbe = 'rgb(' + Math.round(240 - dunkel * 110) + ',' + Math.round(238 - dunkel * 115) + ',' + Math.round(250 - dunkel * 70) + ')';
+    ctx.fillStyle = farbe;
+    for (let i = 0; i < 9; i++) {
+      const w = i * PI2 / 9 + Math.sin(zeit * 2 + i) * 0.05;
+      ctx.beginPath(); ctx.arc(Math.cos(w) * r * 0.62, Math.sin(w) * r * 0.5, r * 0.48, 0, PI2); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, PI2); ctx.fill();
+    // kleine Blitze im Fell, wenn sie aufgeblasen ist
+    if (dunkel > 0.4 && Math.floor(zeit * 10) % 3 === 0) {
+      ctx.strokeStyle = '#ffe766'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.3); ctx.lineTo(-r * 0.35, -r * 0.05); ctx.lineTo(-r * 0.5, 0); ctx.lineTo(-r * 0.3, r * 0.25); ctx.stroke();
+    }
+    // Gesicht
+    const blick = b.richtung || 1;
+    ctx.fillStyle = '#5a4a7a';
+    ctx.beginPath(); ctx.ellipse(blick * r * 0.55, -r * 0.1, r * 0.36, r * 0.42, 0, 0, PI2); ctx.fill();
+    // Ohren
+    ctx.beginPath(); ctx.ellipse(blick * r * 0.2, -r * 0.35, r * 0.22, r * 0.1, -0.5 * blick, 0, PI2); ctx.fill();
+    const ax = blick * r * 0.55, ay = -r * 0.18;
+    if (muede) {
+      // Spiral-Augen: erschöpft!
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.1;
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        for (let a = 0; a < 9; a += 0.4) ctx.lineTo(ax + s * r * 0.14 + Math.cos(a + zeit * 4) * a * 0.35, ay + Math.sin(a + zeit * 4) * a * 0.35);
+        ctx.stroke();
+      });
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(ax - r * 0.14, ay, r * 0.1, 0, PI2); ctx.arc(ax + r * 0.14, ay, r * 0.1, 0, PI2); ctx.fill();
+      ctx.fillStyle = '#1e1530';
+      ctx.beginPath(); ctx.arc(ax - r * 0.12 + blick, ay + 0.5, r * 0.05, 0, PI2); ctx.arc(ax + r * 0.16 + blick, ay + 0.5, r * 0.05, 0, PI2); ctx.fill();
+      // böse Augenbrauen
+      ctx.strokeStyle = '#1e1530'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(ax - r * 0.25, ay - r * 0.2); ctx.lineTo(ax - r * 0.05, ay - r * 0.12); ctx.moveTo(ax + r * 0.25, ay - r * 0.2); ctx.lineTo(ax + r * 0.05, ay - r * 0.12); ctx.stroke();
+    }
+    // Mund
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(ax, ay + r * 0.28, r * 0.08, muede ? Math.PI : 0, muede ? PI2 : Math.PI); ctx.stroke();
+    ctx.restore();
+    if (muede) {
+      // kreisende Sternchen über dem Kopf
+      for (let i = 0; i < 3; i++) {
+        const w = zeit * 3 + i * PI2 / 3;
+        ctx.save(); ctx.translate(b.x + Math.cos(w) * r * 0.7, b.y - r - 6 + Math.sin(w) * 3);
+        Spiel.mal.sternPfad(ctx, 3, 1.4, 5); ctx.fillStyle = '#ffe766'; ctx.fill(); ctx.restore();
+      }
+    }
+  }
+  Spiel.storyZeichneWolle = zeichneWolle;
+
+  function zeichneKnaeuel(ctx, k, zeit) {
+    const r = C.story.wolle.knaeuel.radius;
+    ctx.save();
+    ctx.translate(k.x, k.y - r);
+    ctx.rotate(k.zeit * 6);
+    ctx.fillStyle = '#7d7398';
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, PI2); ctx.fill();
+    ctx.strokeStyle = '#a9a0c4'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.6, 0, 4); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 1, 5); ctx.stroke();
+    if (Math.floor(zeit * 12 + k.id) % 4 === 0) {
+      ctx.strokeStyle = '#ffe766';
+      ctx.beginPath(); ctx.moveTo(r, -2); ctx.lineTo(r + 3, 0); ctx.lineTo(r + 1, 1); ctx.lineTo(r + 4, 3); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function zeichneSternentor(ctx, level, beide, zeit) {
     const z = level.ziel;
     const y = Spiel.traegerY(level.traeger[z.traeger], z.x);
@@ -392,7 +485,12 @@
     level.traeger.forEach(function (t) { if (!t.wippe) zeichneWolkenPlattform(ctx, t); });
     level.wippen.forEach(function (w) { zeichneWippe(ctx, w); });
     level.knoepfe.forEach(function (k) { zeichneKnopf(ctx, level, k, zeit); });
-    zeichneSternentor(ctx, level, z.spieler.some(function (sp) { return sp.imZiel; }), zeit);
+    if (z.boss) {
+      // Wolles Wolke oben
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      for (let x = 90; x <= 270; x += 16) { ctx.beginPath(); ctx.arc(x, C.story.wolle.obenY + 26 + Math.sin(x) * 2, 11, 0, PI2); ctx.fill(); }
+    }
+    if (z.zielOffen) zeichneSternentor(ctx, level, z.spieler.some(function (sp) { return sp.imZiel; }), zeit);
     level.splitter.forEach(function (s, i) {
       if (z.splitter[i]) return;
       ctx.save();
@@ -401,6 +499,10 @@
       ctx.restore();
     });
     z.gegner.forEach(function (e) { zeichneGegner(ctx, e); });
+    if (z.boss) {
+      zeichneWolle(ctx, z.boss, zeit);
+      z.knaeuel.forEach(function (k) { zeichneKnaeuel(ctx, k, zeit); });
+    }
     z.spieler.forEach(function (sp, nr) {
       if (sp.geist) {
         M.blasenFigur(ctx, sp.x, sp.y - 11 + Math.sin(z.animZeit * 3 + nr) * 2, z.animZeit, info.farben[nr], info.accessoires[nr],
@@ -419,6 +521,15 @@
     ctx.fillText(z.id + ' · ' + Spiel.STORY.level[z.id].name, 8, a.kameraY + 16);
     ctx.textAlign = 'right';
     ctx.fillText('⏱ ' + Math.floor(z.zeit) + ' s   ✦ ' + z.splitter.map(function (s, i) { return s || z.schonGehabt[i] ? '●' : '○'; }).join(''), C.breite - 8, a.kameraY + 16);
+    // Boss: Treffer-Anzeige oben in der Mitte
+    if (z.boss && z.boss.phase !== 'besiegt') {
+      const W = C.story.wolle;
+      for (let i = 0; i < W.treffer; i++) {
+        const x = C.breite / 2 + (i - (W.treffer - 1) / 2) * 16, y = a.kameraY + 30;
+        ctx.fillStyle = i < W.treffer - z.boss.treffer ? '#ff8fb8' : 'rgba(255, 255, 255, 0.35)';
+        ctx.beginPath(); ctx.arc(x - 3, y, 4, 0, PI2); ctx.arc(x + 3, y, 4, 0, PI2); ctx.arc(x, y - 3, 4.5, 0, PI2); ctx.fill();
+      }
+    }
     // Tipp am Anfang
     if (z.zeit < 5 && z.zustand === 'spielen' && !Spiel.ui.offen()) {
       const alpha = Math.min(1, (5 - z.zeit) * 2);

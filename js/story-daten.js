@@ -115,6 +115,21 @@
       ziel: { x: 225, traeger: 4 },
       zeitZiel: 75,
     },
+    '1-5': {
+      name: 'Wolkenschaf Wolle',
+      tipp: 'Weicht der Gewitterwolle aus! Ist Wolle erschöpft, schleudert euch mit der Wippe zu ihr hoch!',
+      boss: 'wolle',
+      traeger: [T(0, 460, 80, 460), T(140, 460, 220, 460), T(280, 460, 360, 460), T(0, 330, 45, 330), T(315, 330, 360, 330)],
+      leitern: [],
+      zuLeitern: [],
+      wippen: [{ x: 110, y: 460 }, { x: 250, y: 460 }],
+      knoepfe: [],
+      gegner: [],
+      splitter: [{ x: 22, y: 312 }, { x: 338, y: 312 }, { x: 180, y: 330 }],
+      start: [{ x: 165, traeger: 1 }, { x: 195, traeger: 1 }],
+      ziel: { x: 180, traeger: 1 },       // das Sternentor erscheint erst, wenn Wolle besiegt ist
+      zeitZiel: 90,
+    },
   };
 
   Spiel.STORY = {

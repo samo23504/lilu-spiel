@@ -618,6 +618,26 @@ Spiel.CONFIG.story = {
     trefferFaktor: 0.75,
   },
   geist: { tempo: 30, abstand: 42, rettAbstand: 18, rettLeben: 1, sperre: 1.0 },   // wie im Koop
+  // Boss Welt 1: Wolkenschaf Wolle. Läuft oben (unerreichbar), bläst sich auf, verschießt Gewitterwolle,
+  // ist dann erschöpft und sinkt über eine Wippe – nur wer hochgeschleudert wird, kann sie treffen.
+  wolle: {
+    treffer: 3,              // so oft muss man sie treffen
+    obenY: 150,              // hier läuft sie herum (Mitte des Körpers)
+    untenY: 285,             // so tief sinkt sie, wenn sie erschöpft ist (normaler Wippen-Schuss reicht hin)
+    groesse: 20,             // Radius (aufgeblasen größer)
+    laufTempo: 45,
+    laufZeit: [2.5, 4],      // so lange läuft sie, bevor sie sich aufbläst (Sekunden)
+    aufblasZeit: 1.4,
+    schuesse: [3, 4, 6],     // Wollknäuel pro Angriff (nach 0, 1, 2 Treffern)
+    schussAbstand: 0.4,
+    erschoepftZeit: 4.0,     // so lange hängt sie erschöpft unten
+    sinkTempo: 110,          // Pixel pro Sekunde beim Sinken und Steigen
+    pendel: 18,              // so weit schwebt sie erschöpft hin und her
+    getroffenZeit: 1.0,
+    besiegtZeit: 1.6,
+    // Gewitterwolle (Wollknäuel)
+    knaeuel: { radius: 6, flugZeit: 1.1, hoch: 170, schwerkraft: 420, prallen: 0.5, leben: 5 },
+  },
   szene: {
     buchstabenProSekunde: 45,// so schnell erscheint der Text in der Sprechblase
     sperre: 0.35,            // so lange nach einem Bild kann man nicht weiterdrücken (kein Versehen)

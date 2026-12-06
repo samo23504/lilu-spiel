@@ -30,6 +30,18 @@
       { bild: 'insel', figuren: ['lilu', 'blubb'], sprecher: 'lilu',
         text: 'Auf geht\'s! Die Wolkenwiesen sind schon offen. Lauft zusammen hin!' },
     ],
+    welt1Ende: [
+      { bild: 'wiese', figuren: ['lilu', 'blubb', 'wolle'], sprecher: 'wolle',
+        text: 'Mäh … danke! Graf Gewitter hatte mich mit seiner Gewitterwolle verzaubert.' },
+      { bild: 'wiese', figuren: ['lilu', 'blubb', 'splitterEins'], sprecher: null,
+        text: 'Aus Wolles Fell schwebt ein leuchtender Splitter – der erste von fünf!' },
+      { bild: 'wiese', figuren: ['lilu', 'blubb', 'splitterEins'], sprecher: 'lilu',
+        text: 'Juhu! Ein Stück Sternenlicht ist wieder da!' },
+      { bild: 'wiese', figuren: ['lilu', 'blubb', 'wolle'], sprecher: 'wolle',
+        text: 'Der Graf ist in den Flüsterwald geflogen. Dort kommt man nur weiter, wenn man fest zusammenhält!' },
+      { bild: 'wiese', figuren: ['lilu', 'blubb'], sprecher: 'blubb',
+        text: 'Dann nichts wie hin! Die dunklen Wolken über dem Flüsterwald sind schon weg!' },
+    ],
   };
 
   /* ---------- Zeichnen ---------- */
@@ -175,6 +187,12 @@
         }
       }
       if (f.indexOf('splitterEins') >= 0) zeichneSplitter(ctx, mitte, oben + hoehe * 0.3, zeit, 2);
+      if (f.indexOf('wolle') >= 0 && Spiel.storyZeichneWolle) {
+        const wy = oben + hoehe * 0.3;
+        ctx.save(); ctx.translate(mitte, wy); ctx.scale(1.6, 1.6); ctx.translate(-mitte, -wy);
+        Spiel.storyZeichneWolle(ctx, { x: mitte, y: wy, phase: 'laufen', aufgeblasen: 0, richtung: -1, t: 0, zeit: zeit }, zeit);
+        ctx.restore();
+      }
       // Lilu links, Blubb rechts (doppelt so groß), der Sprecher hüpft leicht
       ['lilu', 'blubb'].forEach(function (wer, nr) {
         if (f.indexOf(wer) < 0) return;

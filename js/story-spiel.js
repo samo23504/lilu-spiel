@@ -84,7 +84,15 @@
       bestzeit: alt.bestzeit ? Math.min(alt.bestzeit, z.zeit) : z.zeit,
     };
     stand.splitter += neu;
-    zurKarteVorWelt(Number(id.split('-')[0]));
+    const welt = Number(id.split('-')[0]);
+    zurKarteVorWelt(welt);
+    // Boss besiegt (Level 5): die nächste Welt öffnet sich, vorher kommt eine Szene
+    if (id === welt + '-5' && welt === stand.freiBis) {
+      stand.freiBis = Math.min(5, welt + 1);
+      z = Spiel.StoryKarte.neu(stand.freiBis, stand.pos);
+      const name = 'welt' + welt + 'Ende';
+      if (Spiel.storySzenen.gibt(name)) zeigeSzene(name, zurKarte);
+    }
     speichere();
   }
 
@@ -105,6 +113,12 @@
         case 'imZiel': s.zielFrei(); break;
         case 'geschafft': s.geschafft(); break;
         case 'verloren': s.gameOver(); break;
+        case 'bossAufblasen': s.bossWuetend(); break;
+        case 'knaeuel': s.eisWurf(); break;
+        case 'bossMuede': s.grummeln(); break;
+        case 'bossTreffer': s.bossTreffer(); break;
+        case 'bossBesiegt': s.bossZerplatzt(); break;
+        case 'torOffen': s.zielFrei(); break;
       }
     });
   }

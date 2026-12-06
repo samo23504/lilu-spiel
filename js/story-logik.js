@@ -16,6 +16,8 @@
      Sternentor             BEIDE müssen hinein
      Herzen / Geister-Blase wie im Koop: jeder 3 Herzen, bei 0 Geist, der
                             andere rettet durch Berühren; beide Geist -> Neustart
+     Boss (level.boss)      'wolle' = Wolkenschaf Wolle (Welt 1); das Sternentor
+                            erscheint erst, wenn der Boss besiegt ist
    ========================================================= */
 
 (function () {
@@ -77,6 +79,10 @@
         texte: [],
         effekte: [],
         ereignisse: [],
+        boss: vorlage.boss === 'wolle' ? wolleNeu() : null,
+        knaeuel: [],                                   // Gewitterwolle des Bosses
+        zielOffen: !vorlage.boss,                      // Boss-Level: Tor erst nach dem Sieg
+        naechsteId: 1,
       };
     },
 
@@ -88,6 +94,7 @@
       const level = z.level;
 
       bewegeGegner(z, dt);
+      if (z.boss) { bossSchritt(z, dt); bewegeKnaeuel(z, dt); }
       z.spieler.forEach(function (sp, nr) {
         const ein = eingaben[nr] || {};
         if (sp.geist) { schwebeGeist(z, sp, nr, dt); return; }
@@ -100,7 +107,8 @@
       pruefeKnoepfe(z);
       pruefeSplitter(z);
       pruefeGegner(z);
-      pruefeZiel(z);
+      if (z.boss) pruefeBoss(z);
+      if (z.zielOffen) pruefeZiel(z);
     },
   };
 
@@ -260,6 +268,141 @@
     z.leben[nr] = S.geist.rettLeben;
     melde(z, 'gerettet', { spieler: nr });
     zeigeText(z, 'Gerettet!', sp.x, sp.y - 30);
+  }
+
+  /* ---------- Boss: Wolkenschaf Wolle ----------
+     Phasen: laufen -> aufblasen -> schiessen -> sinken -> erschoepft -> steigen -> laufen ...
+     Treffen kann man sie nur, wenn sie erschöpft unten hängt, und nur von unten
+     (im Flug nach oben) – also nur mit der Wippe, also nur zu zweit. */
+  function wolleNeu() {
+    const W = S.wolle;
+    return { x: C.breite / 2, y: W.obenY, phase: 'laufen', t: 0, dauer: zufall(W.laufZeit), richtung: 1,
+             treffer: 0, schuesse: 0, schussUhr: 0, zielX: C.breite / 2, wippe: 0, zeit: 0, aufgeblasen: 0 };
+  }
+  function zufall(paar) { return paar[0] + Math.random() * (paar[1] - paar[0]); }
+
+  function bossSchritt(z, dt) {
+    const W = S.wolle, b = z.boss;
+    b.t += dt;
+    b.zeit += dt;
+    const ziehe = function (zx, zy) {
+      const dx = zx - b.x, dy = zy - b.y, d = Math.hypot(dx, dy), s = W.sinkTempo * dt;
+      if (d <= s) { b.x = zx; b.y = zy; return true; }
+      b.x += dx / d * s; b.y += dy / d * s;
+      return false;
+    };
+    switch (b.phase) {
+      case 'laufen':
+        b.aufgeblasen = Math.max(0, b.aufgeblasen - dt * 2);
+        b.x += b.richtung * W.laufTempo * dt;
+        if (b.x > 260) { b.x = 260; b.richtung = -1; }
+        if (b.x < 100) { b.x = 100; b.richtung = 1; }
+        if (b.t >= b.dauer) { b.phase = 'aufblasen'; b.t = 0; melde(z, 'bossAufblasen'); }
+        break;
+      case 'aufblasen':
+        b.aufgeblasen = Math.min(1, b.t / W.aufblasZeit);
+        if (b.t >= W.aufblasZeit) {
+          b.phase = 'schiessen'; b.t = 0;
+          b.schuesse = W.schuesse[Math.min(b.treffer, W.schuesse.length - 1)];
+          b.schussUhr = 0;
+        }
+        break;
+      case 'schiessen':
+        b.schussUhr -= dt;
+        if (b.schussUhr <= 0 && b.schuesse > 0) { schiesseKnaeuel(z, b); b.schuesse--; b.schussUhr = W.schussAbstand; }
+        if (b.schuesse <= 0 && b.schussUhr <= 0) {
+          b.phase = 'sinken'; b.t = 0;
+          // abwechselnd über die linke und die rechte Wippe
+          b.wippe = (b.wippe + 1) % z.level.wippen.length;
+          melde(z, 'bossMuede');
+        }
+        break;
+      case 'sinken':
+        b.aufgeblasen = Math.max(0, b.aufgeblasen - dt * 1.5);
+        if (ziehe(z.level.wippen[b.wippe].x, W.untenY)) { b.phase = 'erschoepft'; b.t = 0; }
+        break;
+      case 'erschoepft': {
+        const w = z.level.wippen[b.wippe];
+        b.x = w.x + Math.sin(b.t * 1.6) * W.pendel;
+        if (b.t >= W.erschoepftZeit) { b.phase = 'steigen'; b.t = 0; }
+        break;
+      }
+      case 'getroffen':
+        ziehe(b.x, W.obenY);
+        if (b.t >= W.getroffenZeit) {
+          if (b.treffer >= W.treffer) { b.phase = 'besiegt'; b.t = 0; melde(z, 'bossBesiegt'); zeigeText(z, 'Wolle ist besiegt!', b.x, b.y - 30); }
+          else { b.phase = 'steigen'; b.t = 0; }
+        }
+        break;
+      case 'steigen':
+        if (ziehe(b.x, W.obenY)) { b.phase = 'laufen'; b.t = 0; b.dauer = zufall(W.laufZeit); }
+        break;
+      case 'besiegt':
+        if (b.t >= W.besiegtZeit && !z.zielOffen) {
+          z.zielOffen = true;
+          z.knaeuel = [];
+          melde(z, 'torOffen');
+        }
+        break;
+    }
+  }
+
+  function schiesseKnaeuel(z, b) {
+    const K = S.wolle.knaeuel;
+    // Ziel: meist dorthin, wo ein Spieler steht, sonst irgendwo
+    const lebende = z.spieler.filter(function (sp) { return !sp.geist; });
+    const opfer = lebende.length && Math.random() < 0.7 ? lebende[Math.floor(Math.random() * lebende.length)] : null;
+    const zielX = Spiel.begrenze(opfer ? opfer.x + (Math.random() - 0.5) * 50 : 20 + Math.random() * (C.breite - 40), 10, C.breite - 10);
+    z.knaeuel.push({ id: z.naechsteId++, x: b.x, y: b.y + 8, vx: (zielX - b.x) / K.flugZeit, vy: -K.hoch * 0.5, leben: K.leben, zeit: 0 });
+    melde(z, 'knaeuel');
+  }
+
+  function bewegeKnaeuel(z, dt) {
+    const K = S.wolle.knaeuel;
+    z.knaeuel = z.knaeuel.filter(function (k) {
+      k.leben -= dt; k.zeit += dt;
+      k.vy += K.schwerkraft * dt;
+      const altY = k.y;
+      k.x += k.vx * dt; k.y += k.vy * dt;
+      if (k.x < K.radius || k.x > C.breite - K.radius) { k.vx = -k.vx; k.x = Spiel.begrenze(k.x, K.radius, C.breite - K.radius); }
+      if (k.vy > 0) {
+        const i = Spiel.findeLandung(z.level, k.x, altY, k.y);
+        if (i >= 0) {
+          k.y = Spiel.traegerY(z.level.traeger[i], k.x);
+          k.vy = -k.vy * K.prallen;
+          if (Math.abs(k.vy) < 40) k.vy = 0;
+          k.vx *= 0.8;
+        }
+      }
+      return k.leben > 0 && k.y < C.hoehe + 20;
+    });
+  }
+
+  function pruefeBoss(z) {
+    const W = S.wolle, b = z.boss, K = W.knaeuel;
+    z.spieler.forEach(function (sp, nr) {
+      if (sp.geist) return;
+      const zone = F.spielerTrefferzone(sp);
+      const beruehrt = function (cx, cy, r) {
+        const nx = Spiel.begrenze(cx, zone.x, zone.x + zone.b), ny = Spiel.begrenze(cy, zone.y, zone.y + zone.h);
+        return Math.hypot(cx - nx, cy - ny) < r;
+      };
+      // Treffer auf Wolle: von unten, im Flug nach oben, wenn sie erschöpft ist
+      if (b.phase === 'erschoepft' && sp.zustand === 'luft' && sp.vy < 0 && beruehrt(b.x, b.y, W.groesse)) {
+        b.treffer++;
+        b.phase = 'getroffen'; b.t = 0;
+        sp.vy = 60;                                   // prallt ab und fällt wieder
+        melde(z, 'bossTreffer', { spieler: nr });
+        zeigeText(z, b.treffer >= W.treffer ? 'Volltreffer!' : 'Treffer! ' + b.treffer + '/' + W.treffer, b.x, b.y - 30);
+        z.knaeuel = [];                               // die Wolle zerfällt
+        return;
+      }
+      if (sp.schutz > 0) return;
+      // Gewitterwolle kostet ein Herz
+      for (const k of z.knaeuel) {
+        if (beruehrt(k.x, k.y - K.radius * 0.5, K.radius)) { treffer(z, sp, nr); return; }
+      }
+    });
   }
 
   /* ---------- Sternentor: beide müssen hinein ---------- */
