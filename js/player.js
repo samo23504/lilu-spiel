@@ -192,7 +192,8 @@
         }
       }
       // Sicherheitsnetz: nie unter den Bildschirm fallen
-      if (sp.y > C.hoehe) { sp.y = C.hoehe; sp.vy = 0; }
+      // (nicht im Endlos-Modus: dort ist Rausfallen erlaubt, siehe endlos-logik.js)
+      if (!level.endlos && sp.y > C.hoehe) { sp.y = C.hoehe; sp.vy = 0; }
     }
     return gesprungen;
   };

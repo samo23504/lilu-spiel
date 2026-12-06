@@ -30,6 +30,8 @@
       //   zeit   = wann zuletzt gespeichert (für "zuletzt gespielt")
       spielstaende: proModus(null),
       highscores: proModus(0),
+      // Endlos-Modus: bester Punktestand und größte Höhe (Meter), allein und zu zweit
+      endlos: { einzel: { punkte: 0, hoehe: 0 }, koop: { punkte: 0, hoehe: 0 } },
       einstellungen: {
         musikLautstaerke: 0.6, // 0..1
         effektLautstaerke: 0.8,
@@ -95,6 +97,11 @@
       s.einstellungen.effektLautstaerke = zahl(e.effektLautstaerke, 0, 1, s.einstellungen.effektLautstaerke);
       if (typeof e.musikAn === 'boolean') s.einstellungen.musikAn = e.musikAn;
     }
+    const en = (roh.endlos && typeof roh.endlos === 'object') ? roh.endlos : {};
+    ['einzel', 'koop'].forEach(function (art) {
+      const r = (en[art] && typeof en[art] === 'object') ? en[art] : {};
+      s.endlos[art] = { punkte: Math.floor(zahl(r.punkte, 0, 1e9, 0)), hoehe: Math.floor(zahl(r.hoehe, 0, 1e7, 0)) };
+    });
     s.tasten = bereinigeTasten(roh.tasten);
     const f = (roh.farben && typeof roh.farben === 'object') ? roh.farben : {};
     if (Spiel.farbwahl.gueltig(f.einzel)) s.farben.einzel = f.einzel;
@@ -112,6 +119,22 @@
   }
 
   let daten = laden();
+
+  /* Den Browser bitten, unsere Daten dauerhaft zu behalten (nicht automatisch
+     aufräumen, wenn der Speicher knapp wird). Manche Browser fragen dabei nach –
+     deshalb erst bei der ersten Berührung/Taste, nicht schon beim Laden.
+     Klappt es nicht (alter Browser, Datei-Adresse ...), ist das nicht schlimm. */
+  function bitteUmDauerhaftenSpeicher() {
+    window.removeEventListener('pointerdown', bitteUmDauerhaftenSpeicher);
+    window.removeEventListener('keydown', bitteUmDauerhaftenSpeicher);
+    try {
+      const st = navigator.storage;
+      if (!st || !st.persist || !st.persisted) return;
+      st.persisted().then(function (schon) { return schon || st.persist(); }).catch(function () {});
+    } catch (fehler) { /* egal */ }
+  }
+  window.addEventListener('pointerdown', bitteUmDauerhaftenSpeicher);
+  window.addEventListener('keydown', bitteUmDauerhaftenSpeicher);
 
   function speichern() {
     try {
@@ -153,6 +176,19 @@
       if (!gueltig(modus)) return false;
       if (punkte > daten.highscores[modus]) { daten.highscores[modus] = punkte; speichern(); return true; }
       return false;
+    },
+
+    /** Endlos-Rekord {punkte, hoehe} für 'einzel' oder 'koop'. */
+    endlosRekord: function (art) { return Object.assign({}, daten.endlos[art === 'koop' ? 'koop' : 'einzel']); },
+
+    /** Endlos-Ergebnis melden. Gibt {punkte: neuer Punkte-Rekord?, hoehe: neuer Höhen-Rekord?} zurück. */
+    merkeEndlos: function (art, punkte, hoehe) {
+      const r = daten.endlos[art === 'koop' ? 'koop' : 'einzel'];
+      const neu = { punkte: punkte > r.punkte, hoehe: hoehe > r.hoehe };
+      if (neu.punkte) r.punkte = Math.floor(punkte);
+      if (neu.hoehe) r.hoehe = Math.floor(hoehe);
+      if (neu.punkte || neu.hoehe) speichern();
+      return neu;
     },
 
     /** Eigene Koop-Tastenbelegung oder null (= Standard). */

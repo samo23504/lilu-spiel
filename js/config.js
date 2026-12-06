@@ -335,6 +335,108 @@ Spiel.CONFIG.koop = {
   ],
 };
 
+/* =========================================================
+   Endlos-Modus "Regenbogenhimmel": endlos nach oben klettern.
+   Allein (Rekord 'einzel') oder zu zweit (Rekord 'koop', auch online).
+   Höhen in Metern: 1 m = proMeter Spielfeld-Pixel.
+   Werte mit "ab" sind Listen von Stufen: [{ab: Meter, ...}, ...] –
+   es gilt immer der letzte Eintrag, dessen "ab" schon erreicht ist.
+   ========================================================= */
+Spiel.CONFIG.endlos = {
+  name: 'Endlos',
+  proMeter: 10,              // so viele Pixel sind 1 Meter
+  musik: { grundTempo: 132, proStufe: 3, maxStufen: 8, eilFaktor: 1, duester: false },
+  // musik.proStufe: alle 100 m so viel schneller, höchstens maxStufen-mal
+
+  // Plattformen (zufällig, aber immer erreichbar: jede hat mind. eine Leiter zur nächsten)
+  plattform: {
+    abstand: [58, 72],       // senkrechter Abstand zwischen zwei Plattformen
+    laenge: [170, 290],      // Länge
+    neigung: [4, 12],        // Höhenunterschied der Enden (schräg, Wolken rollen bergab)
+    randAbstand: 8,          // Plattformen beginnen so weit vom Rand entfernt (oder stoßen an)
+    leitern: [1, 2],         // so viele Leitern zur nächsten Plattform
+    leiterRand: 22,          // Leitern nicht näher als das an einem Plattformende
+    leiterAbstand: 50,       // zwei Leitern mindestens so weit auseinander
+    vorrat: 140,             // so weit (px) über dem oberen Bildrand liegen schon fertige Plattformen
+  },
+
+  // Die Kamera schiebt sich automatisch nach oben
+  kamera: {
+    startVerzoegerung: 2.5,  // Sekunden Ruhe am Anfang
+    tempo: 9,                // Pixel pro Sekunde am Anfang ...
+    proMeter: 0.035,         // ... plus so viel pro erreichtem Meter ...
+    maxTempo: 38,            // ... aber höchstens so schnell
+    obenRand: 0.38,          // ist die Figur höher als dieser Anteil des Bildes, zieht die Kamera nach
+    nachziehTempo: 3,        // wie schnell sie dann nachzieht
+    rausfallen: 16,          // so weit unter dem unteren Bildrand = rausgefallen
+  },
+
+  // Wolken fallen von oben herab (rollen dann bergab weiter)
+  wolken: [
+    { ab: 0,    alle: [3.2, 4.6], tempo: 50, leiterChance: 0.2,  sturm: 0 },
+    { ab: 100,  alle: [2.6, 3.8], tempo: 58, leiterChance: 0.3,  sturm: 0 },
+    { ab: 200,  alle: [2.1, 3.2], tempo: 66, leiterChance: 0.35, sturm: 0.15 },
+    { ab: 400,  alle: [1.7, 2.7], tempo: 74, leiterChance: 0.4,  sturm: 0.3 },
+    { ab: 700,  alle: [1.3, 2.2], tempo: 82, leiterChance: 0.45, sturm: 0.4 },
+    { ab: 1000, alle: [1.0, 1.8], tempo: 90, leiterChance: 0.5,  sturm: 0.5 },
+  ],
+  maxWolken: 12,
+  ersteWolke: 4,             // Sekunden bis zur ersten Wolke
+
+  // Herzen
+  herzen: 3,                 // Start (zu zweit: gemeinsam)
+  maxHerzen: 5,              // mehr gehen nicht; ein Herz-Item gibt dann Bonuspunkte
+  schutzNachTreffer: 2.0,    // Sekunden unverwundbar (blinken)
+  herzAlle: [                // Herz-Items werden mit der Höhe seltener (Abstand in Metern)
+    { ab: 0, meter: 150 },
+    { ab: 500, meter: 300 },
+    { ab: 1000, meter: 500 },
+  ],
+
+  // Gegenstände, die zufällig auf Plattformen auftauchen
+  sternAlle: [14, 22],       // Sekunden bis ein Stern erscheint (wie im Einzelspiel: Unverwundbarkeit)
+  eisAlle: [5, 9],           // Sekunden bis eine Eiswaffel erscheint
+  eisLebensdauer: 12,        // so lange liegt sie herum
+
+  // Punkte
+  punkte: {
+    proMeter: 10,            // pro neu erreichtem Meter
+    eis: 150,
+    stern: 200,
+    wolkeUebersprungen: 100,
+    wolkeMitStern: 300,
+    herzVoll: 500,           // Herz-Item, obwohl die Herzen schon voll sind
+  },
+
+  // Alle 100 m: Einblendung, neue Himmelsstimmung, Musik schneller
+  meilenstein: 100,
+  einblendDauer: 2.2,
+  // Himmel: Farben (oben, Mitte, unten) – zwischen zwei Stimmungen wird weich überblendet
+  himmel: [
+    { ab: 0,    name: 'Pastell',   farben: ['#5a4fa0', '#b48ad8', '#ffd1e3'] },
+    { ab: 100,  name: 'Abendrot',  farben: ['#3d2f7a', '#c86a9a', '#ffb27a'] },
+    { ab: 200,  name: 'Nacht',     farben: ['#0e1236', '#24286a', '#4a3f8a'] },
+    { ab: 300,  name: 'Polarlicht', farben: ['#071a2e', '#0f4a5a', '#2a3a7a'], polarlicht: true },
+    { ab: 400,  name: 'Weltraum',  farben: ['#02020a', '#0b0b24', '#1a1238'], weltraum: true },
+  ],
+
+  /* Zu zweit */
+  koop: {
+    nahAbstand: 120,         // so weit (Pixel) darf der untere Spieler unter dem oberen sein,
+                             // ohne dass die Kamera den unteren aus dem Bild schiebt
+    blaseDauer: 5,           // so lange schwebt eine Blase am unteren Rand (Rettung möglich)
+    blaseRettAbstand: 18,    // so nah muss der andere an die Blase kommen
+    teamAbstand: 60,         // näher als das = Team-Bonus (Glitzerband, doppelte Höhenpunkte)
+    teamFaktor: 2,
+    bruecke: {
+      ab: 60,                // erste Brücken-Lücke frühestens ab dieser Höhe (Meter)
+      alle: [90, 150],       // danach alle so viele Meter (zufällig)
+      schalterAbstand: 10,   // so nah (seitlich) muss man am Schalter stehen
+      punkte: 300,           // Bonus, wenn die Brücke erscheint
+    },
+  },
+};
+
 // Farben der Axolotl (Auswahl unter "Aussehen" bzw. vor dem Koop-Spiel, siehe farbwahl.js)
 //   haut/bauch/rand: Körper, kiemen/kiemenSpitze: Kiemen-Büschel, auge: Augen und Mund,
 //   wange: Bäckchen, ui: kräftige Farbe für Herzen, Namen, Pfeil und Auswahlknöpfe.

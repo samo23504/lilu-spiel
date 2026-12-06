@@ -75,8 +75,10 @@
     ansicht.sichtH = Math.min(C.hoehe, platz / s);
     // Passt alles: am Handy hochkant oben anlegen (unten bleibt Platz für die Daumen), sonst mittig
     ansicht.offY = ansicht.kamera || (touch && hoch) ? oben : oben + (platz - weltHoehe) / 2;
-    if (!ansicht.kamera) ansicht.kameraY = 0;
-    else ansicht.kameraY = Spiel.begrenze(ansicht.kameraY, 0, C.hoehe - ansicht.sichtH);
+    if (!ansicht.kamera) ansicht.relY = 0;
+    else ansicht.relY = Spiel.begrenze(ansicht.relY || 0, 0, C.hoehe - ansicht.sichtH);
+    const g = Spiel.spiel;
+    ansicht.kameraY = (g && g.kameraBasis ? g.kameraBasis() : 0) + ansicht.relY;
 
     // Bereich, den der Hintergrund bemalen muss (für jede mögliche Kamera-Stellung)
     const k = ansicht.kulisse;
@@ -116,14 +118,21 @@
 
   /* ---------- Kamera: folgt Lilu sanft nach oben und unten ----------
      Bei einer neuen Stufe springt sie sofort an die richtige Stelle. */
+  /* Endlos-Modus: Das Spiel gibt mit kameraBasis() vor, wo die Oberkante seines
+     480 Pixel hohen "Fensters" in der Welt liegt (wandert nach oben, also ins Negative).
+     Innerhalb dieses Fensters folgt die Kamera am Handy der Figur wie sonst auch.
+     ansicht.relY = Kamera relativ zu dieser Basis. */
   let kameraLevel = null;
+  ansicht.relY = 0;
   function aktualisiereKamera(dt) {
-    if (!ansicht.kamera) { ansicht.kameraY = 0; return; }
     const g = Spiel.spiel;
-    const y = g.kameraZielY ? g.kameraZielY() : g.spieler.y;   // Koop: Mitte zwischen beiden Figuren
+    const basis = g.kameraBasis ? g.kameraBasis() : 0;
+    if (!ansicht.kamera) { ansicht.relY = 0; ansicht.kameraY = basis; return; }
+    const y = (g.kameraZielY ? g.kameraZielY() : g.spieler.y) - basis;   // Koop: Mitte zwischen beiden Figuren
     const ziel = Spiel.begrenze(y - ansicht.sichtH * C.touch.kameraLilu, 0, C.hoehe - ansicht.sichtH);
-    if (g.level !== kameraLevel) { ansicht.kameraY = ziel; kameraLevel = g.level; }
-    else ansicht.kameraY += (ziel - ansicht.kameraY) * (1 - Math.exp(-dt * C.touch.kameraTempo));
+    if (g.level !== kameraLevel) { ansicht.relY = ziel; kameraLevel = g.level; }
+    else ansicht.relY += (ziel - ansicht.relY) * (1 - Math.exp(-dt * C.touch.kameraTempo));
+    ansicht.kameraY = basis + ansicht.relY;
   }
 
   /* ---------- Anzeige (HUD): nur ändern, wenn sich etwas ändert ---------- */

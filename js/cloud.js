@@ -67,8 +67,11 @@
       const ty = Spiel.traegerY(t, w.x);
       if (altY + w.r <= ty + 0.5 && w.y + w.r >= ty) lande(w, level, w.zielTraeger);
     }
-    if (w.y > C.hoehe + 40 || w.x < -40 || w.x > C.breite + 40) w.zustand = 'weg';
+    if (w.y > untenGrenze(level) || w.x < -40 || w.x > C.breite + 40) w.zustand = 'weg';
   }
+
+  // Unterhalb davon ist eine Wolke aus dem Bild. Endlos-Modus: wandert mit der Kamera (level.untenY)
+  function untenGrenze(level) { return level.endlos ? level.untenY : C.hoehe + 40; }
 
   function rolle(w, dt, level) {
     const t = level.traeger[w.traeger];
@@ -121,7 +124,7 @@
     const i = Spiel.findeLandung(level, w.x, altY + w.r, w.y + w.r);
     if (i >= 0) lande(w, level, i);
     // aus dem Bild gerollt -> weg
-    if (w.y > C.hoehe + 40 || w.x < -40 || w.x > C.breite + 40) w.zustand = 'weg';
+    if (w.y > untenGrenze(level) || w.x < -40 || w.x > C.breite + 40) w.zustand = 'weg';
   }
 
   function gleite(w, dt, level) {
