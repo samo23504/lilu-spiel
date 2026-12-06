@@ -51,7 +51,7 @@
 
     if (Spiel.ui.offen()) return;
     if (z.einblendung) M.banner(ctx, z.einblendung.text, z.einblendung.t * 1.6 / E.einblendDauer);
-    else if (z.zeit < 1.6 && z.zustand === 'spielen') M.banner(ctx, 'Klettere hoch!', z.zeit);
+    else if (z.zeit >= 0 && z.zeit < 1.6 && z.zustand === 'spielen') M.banner(ctx, 'Klettere hoch!', z.zeit);
   };
 
   /* ================= Himmel ================= */
@@ -324,7 +324,7 @@
       ctx.restore();
     }
     ctx.restore();
-    M.text(ctx, '×2', (ax + bx) / 2, Math.min(ay, by) - 18, 'bold 9px sans-serif', 0.9, '#fff3a0');
+    M.text(ctx, '×2', (ax + bx) / 2, Math.min(ay, by) - 32, 'bold 9px sans-serif', 0.9, '#fff3a0');
   }
 
   /* ================= Gegenstände ================= */

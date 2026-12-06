@@ -426,6 +426,7 @@ Spiel.CONFIG.endlos = {
                              // ohne dass die Kamera den unteren aus dem Bild schiebt
     blaseDauer: 5,           // so lange schwebt eine Blase am unteren Rand (Rettung möglich)
     blaseRettAbstand: 18,    // so nah muss der andere an die Blase kommen
+    blaseTempo: 40,          // so schnell schwebt die Blase seitlich unter den anderen
     teamAbstand: 60,         // näher als das = Team-Bonus (Glitzerband, doppelte Höhenpunkte)
     teamFaktor: 2,
     bruecke: {

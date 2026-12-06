@@ -472,6 +472,11 @@
         sp.blase.zeit -= dt;
         sp.y = z.kameraY + H - 30;
         const retter = z.spieler[1 - nr];
+        // Die Blase schwebt langsam unter den anderen – der muss nur noch hinunterspringen
+        if (retter && !retter.blase) {
+          const dx = retter.x - sp.x;
+          sp.x += Math.sign(dx) * Math.min(Math.abs(dx), E.koop.blaseTempo * dt);
+        }
         if (retter && !retter.blase &&
             Math.hypot(retter.x - sp.x, (retter.y - 11) - (sp.y - 11)) < E.koop.blaseRettAbstand + 12) {
           rette(z, sp, retter, nr);
