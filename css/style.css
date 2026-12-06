@@ -614,3 +614,63 @@ body.endlos #knopf-aktion { display: none; }
 .level-knopf { display: flex; justify-content: space-between; align-items: center; text-align: left; }
 .level-knopf[disabled] { opacity: 0.45; cursor: default; }
 .level-info { color: #ffe766; letter-spacing: 0.1em; white-space: nowrap; }
+
+/* =========================================================
+   Hauptmenü: kleine runde Symbol-Knöpfe oben rechts
+   (Aussehen = Axolotl-Kopf, Einstellungen = Zahnrad, Anleitung = Buch)
+   ========================================================= */
+.symbol-leiste {
+  position: absolute;
+  top: max(0.6em, env(safe-area-inset-top));
+  right: max(0.6em, env(safe-area-inset-right));
+  display: flex;
+  gap: 0.5em;
+  z-index: 1;
+}
+.symbol-knopf {
+  position: relative;
+  width: 3em; height: 3em;
+  min-width: 46px; min-height: 46px;       /* gut mit dem Daumen zu treffen */
+  padding: 0.35em;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 3px 10px rgba(20, 10, 50, 0.3), inset 0 2px 4px rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.08s, background 0.08s;
+  -webkit-tap-highlight-color: transparent;
+}
+.symbol-knopf svg, .symbol-knopf canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+.symbol-knopf .kopf-bild {
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--f, #ff6fa3) 40%, transparent), transparent 75%);
+}
+.symbol-knopf:hover, .symbol-knopf:focus-visible, .symbol-knopf.tipp-an {
+  outline: none; background: rgba(255, 150, 195, 0.55); border-color: #fff; transform: scale(1.08);
+}
+/* der kleine Text unter dem Knopf */
+.symbol-knopf::after {
+  content: attr(data-tipp);
+  position: absolute;
+  top: calc(100% + 0.45em);
+  right: 0;
+  white-space: nowrap;
+  padding: 0.3em 0.6em;
+  border-radius: 0.7em;
+  background: rgba(45, 30, 75, 0.92);
+  border: 1.5px solid #ffe9a8;
+  color: #fff;
+  font: 700 max(12px, 0.8em) sans-serif;
+  text-shadow: none;
+  opacity: 0;
+  transform: translateY(-3px);
+  transition: opacity 0.12s, transform 0.12s;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .symbol-knopf:hover::after { opacity: 1; transform: none; }
+}
+.symbol-knopf:focus-visible::after, .symbol-knopf.tipp-an::after { opacity: 1; transform: none; }
+/* Im Hauptmenü stört die Anzeige (Zeit, Leben ...) hinter den Symbol-Knöpfen – dort ausblenden */
+body:has(#menue.menue-start:not([hidden])) #hud { visibility: hidden; }

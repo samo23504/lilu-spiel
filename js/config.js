@@ -10,7 +10,7 @@ window.Spiel = window.Spiel || {};
 
 // Versions-Nummer: bei JEDEM Update hier UND in index.html (alle ?v=...) um 1 erhöhen,
 // sonst nimmt der Browser alte Dateien aus seinem Zwischenspeicher (siehe STORY-PLAN.md).
-Spiel.VERSION = 13;
+Spiel.VERSION = 14;
 
 Spiel.CONFIG = {
   // Logische Größe des Spielfelds (wird auf jeden Bildschirm skaliert)

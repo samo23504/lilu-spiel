@@ -68,6 +68,33 @@
       (modus ? ' data-modus="' + modus + '"' : '') + '>' + text + '</button>';
   }
 
+  /* Hauptmenü: kleine runde Symbol-Knöpfe oben rechts (Aussehen, Einstellungen, Anleitung).
+     data-tipp = kleiner Text, der beim Drüberfahren bzw. Antippen erscheint. */
+  const SYMBOLE = {
+    // Zahnrad: 8 Zähne um einen Ring
+    zahnrad: '<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#cdb8ff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round">' +
+      '<path d="M13.6 3h4.8l.7 3.6 2.6 1.1 3-2.1 3.4 3.4-2.1 3 1.1 2.6 3.6.7v4.8l-3.6.7-1.1 2.6 2.1 3-3.4 3.4-3-2.1-2.6 1.1-.7 3.6h-4.8l-.7-3.6-2.6-1.1-3 2.1-3.4-3.4 2.1-3-1.1-2.6L3 18.4v-4.8l3.6-.7 1.1-2.6-2.1-3 3.4-3.4 3 2.1 2.6-1.1z"/></g>' +
+      '<circle cx="16" cy="16" r="4.6" fill="#ffd6e8" stroke="#fff" stroke-width="1.6"/></svg>',
+    // Aufgeschlagenes Buch mit Lesezeichen
+    buch: '<svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="#fff" stroke-width="1.6" stroke-linejoin="round">' +
+      '<path d="M16 8.5C12.5 6 8 5.6 4 6.6v18c4-1 8.5-.6 12 1.9z" fill="#bfe9ff"/>' +
+      '<path d="M16 8.5c3.5-2.5 8-2.9 12-1.9v18c-4-1-8.5-.6-12 1.9z" fill="#ffd6e8"/></g>' +
+      '<path d="M7.5 11.5c2.2-.4 4.3 0 6 .9M7.5 15.5c2.2-.4 4.3 0 6 .9M18.5 12.4c1.7-.9 3.8-1.3 6-.9M18.5 16.4c1.7-.9 3.8-1.3 6-.9" stroke="#8a7ab8" stroke-width="1.2" stroke-linecap="round" fill="none"/>' +
+      '<path d="M22 5.4v6l1.8-1.4 1.8 1.4V5.6" fill="#ffe766" stroke="#fff" stroke-width="1"/></svg>',
+  };
+  function symbolKnopf(aktion, tipp, inhalt) {
+    return '<button class="symbol-knopf" data-aktion="' + aktion + '" data-tipp="' + tipp + '" aria-label="' + tipp + '">' + inhalt + '</button>';
+  }
+  function symbolLeiste() {
+    const id = Spiel.speicher.farbe(), acc = Spiel.speicher.accessoire();
+    return '<div class="symbol-leiste">' +
+      symbolKnopf('aussehen', 'Aussehen ändern',
+        '<canvas class="kopf-bild" data-kopf="' + id + '" data-accessoire="' + (acc || '') + '" style="' + farbStil(id) + '" aria-hidden="true"></canvas>') +
+      symbolKnopf('einstellungen', 'Einstellungen', SYMBOLE.zahnrad) +
+      symbolKnopf('anleitung', 'Anleitung', SYMBOLE.buch) +
+      '</div>';
+  }
+
   function rekordZeile() {
     return '<p class="rekord">' + (neuerRekord ? '★ Neuer Rekord! ★' : 'Rekord (' + game().modusDaten().name + '): ' + Spiel.speicher.highscore(game().modus)) + '</p>';
   }
@@ -80,11 +107,9 @@
         // "Spiel laden" nur, wenn es mindestens einen Spielstand gibt (Auswahl im eigenen Bildschirm)
         (spielstaende().length ? knopf('spielLaden', 'Spiel laden') : '') +
         knopf('neuesSpiel', 'Neues Spiel') +
-        knopf('endlos', 'Endlos <span class="knopf-zusatz">' + endlosRekordText('einzel') + '</span>') +
         knopf('zuZweit', 'Zu zweit') +
-        knopf('aussehen', 'Aussehen <span class="farb-punkt" style="' + farbStil(Spiel.speicher.farbe()) + '"></span>') +
-        knopf('einstellungen', 'Einstellungen') +
-        knopf('anleitung', 'Anleitung') +
+        knopf('endlos', 'Endlos <span class="knopf-zusatz">' + endlosRekordText('einzel') + '</span>') +
+        symbolLeiste() +
         (TEST ? knopf('testStufen', '🧪 Stufe wählen (Test)') : '') +
         '<p class="rekord">Rekord ' + Spiel.SPEICHER_MODI.map(function (m) { return Spiel.modusDaten(m).name + ': ' + sp.highscore(m); }).join(' · ') + '</p>' +
         '<p class="version">Version ' + Spiel.VERSION + '</p>';
@@ -681,9 +706,10 @@
   }
   function vorschauBild(jetzt) {
     const flaechen = ebene.querySelectorAll('canvas[data-vorschau]');
-    if (!flaechen.length) { vorschauLaeuft = false; return; }
+    if (!flaechen.length && !ebene.querySelector('canvas[data-kopf]')) { vorschauLaeuft = false; return; }
     flaechen.forEach(function (c, i) { maleVorschau(c, c.dataset.vorschau, jetzt / 1000 + i * 1.3, c.dataset.accessoire || null); });
     ebene.querySelectorAll('canvas[data-acc-bild]').forEach(function (c) { maleAccBild(c, jetzt / 1000); });
+    ebene.querySelectorAll('canvas[data-kopf]').forEach(function (c) { maleKopf(c, jetzt / 1000); });
     requestAnimationFrame(vorschauBild);
   }
   function maleVorschau(c, id, t, acc) {
@@ -702,6 +728,20 @@
     ctx.beginPath(); ctx.ellipse(-2 * blick, 0.6, 11, 2, 0, 0, Math.PI * 2); ctx.fill();
     const P = Spiel.farbwahl.palette(id);
     Spiel.mal.figurMitSchein(ctx, { pose: 'stehen', blick: blick, vy: 0, phase: 0, zeit: t, farben: P, haut: P.haut, bauch: P.bauch, accessoire: acc });
+  }
+  // Hauptmenü-Knopf "Aussehen": nur der Kopf der Figur (mit Accessoire), groß im runden Knopf
+  function maleKopf(c, t) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const b = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (!b || !h) return;
+    if (c.width !== b || c.height !== h) { c.width = b; c.height = h; }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, b, h);
+    const s = h / 24;
+    ctx.setTransform(s, 0, 0, s, b / 2 - 2.5 * s, h * 0.5 + 15 * s);
+    const P = Spiel.farbwahl.palette(c.dataset.kopf);
+    Spiel.mal.figurMitSchein(ctx, { pose: 'stehen', blick: 1, vy: 0, phase: 0, zeit: t, farben: P, haut: P.haut, bauch: P.bauch, accessoire: c.dataset.accessoire || null });
   }
   // Kleines Bild in einem Accessoire-Knopf (gesperrt = dunkle Silhouette)
   function maleAccBild(c, t) {
@@ -901,6 +941,20 @@
   }
 
   /* ---------- Öffnen / Schließen ---------- */
+  /* Symbol-Knopf: Am PC erscheint der Text beim Drüberfahren (CSS :hover).
+     Am Handy gibt es kein Drüberfahren – dort zeigt kurzes Antippen erst den Text
+     und öffnet den Bildschirm einen Augenblick später. */
+  function symbolKnopfVerbinden(k) {
+    let finger = false;
+    k.addEventListener('pointerdown', function (e) { finger = e.pointerType !== 'mouse'; });
+    k.addEventListener('click', function () {
+      if (!finger) { AKTIONEN[k.dataset.aktion](k); return; }
+      if (k.classList.contains('tipp-an')) return;
+      k.classList.add('tipp-an');
+      setTimeout(function () { if (k.isConnected) AKTIONEN[k.dataset.aktion](k); }, 450);
+    });
+  }
+
   function zeige(name, fokusAktion) {
     aktuell = name;
     ebene.innerHTML = '<div class="karte">' + VORLAGEN[name]() + '</div>';
@@ -908,6 +962,7 @@
     ebene.className = 'menue-' + name;
 
     ebene.querySelectorAll('[data-aktion]').forEach(function (k) {
+      if (k.classList.contains('symbol-knopf')) { symbolKnopfVerbinden(k); return; }
       k.addEventListener('click', function () { AKTIONEN[k.dataset.aktion](k); });
     });
     ebene.querySelectorAll('[data-einstellung]').forEach(function (r) {
@@ -920,7 +975,7 @@
       });
     });
 
-    if (ebene.querySelector('canvas[data-vorschau]')) starteVorschau();
+    if (ebene.querySelector('canvas[data-vorschau], canvas[data-kopf]')) starteVorschau();
 
     // Online: Raum-Code-Feld (Großbuchstaben, Enter = Beitreten)
     const codeFeld = ebene.querySelector('#code-eingabe');
