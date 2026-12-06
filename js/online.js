@@ -7,15 +7,16 @@
                                      und zeigt den Zustand an, den der Host schickt.
 
    Ablauf:  Raum erstellen/beitreten -> Lobby (Farben, Bereit, Spielart) -> Spiel
-   Gespielt wird entweder die Geschichte (Spiel.koop, 4 Stufen) oder der
-   Endlos-Modus zu zweit (Spiel.endlos). Beide haben dieselbe Netz-Schnittstelle
+   Gespielt wird die Geschichte (Spiel.koop, 4 Stufen), der Endlos-Modus
+   zu zweit (Spiel.endlos) oder die Story (Spiel.story). Alle haben dieselbe Netz-Schnittstelle
    (netzRolle, daten, beginneGast, empfange, nimmGastEreignisse, rechenZeit).
    Der Host entscheidet in der Lobby alles: Der Gast schickt nur Wünsche
    ("ich möchte Rot", "ich bin bereit"), der Host prüft sie mit
    Spiel.farbwahl und schickt die neue Lobby an beide.
 
    Nachrichten (alle als Objekt mit "typ"):
-     Gast -> Host:  farbe, bereit, eingabe, pause, weiter, ende
+     Gast -> Host:  farbe, bereit, eingabe, pause, weiter, ende,
+                    accessoire (auch im Story-Laden), ladenZu (Story: Gast hat den Laden verlassen)
      Host -> Gast:  lobby, start, zustand (ca. 20× pro Sekunde), pause, weiter, ende
    Die Verbindung selbst macht netz.js, die Menüs macht ui.js.
    ========================================================= */
@@ -30,9 +31,11 @@
   const RICHTUNGEN = ['links', 'rechts', 'hoch', 'runter'];
 
   function ui() { return Spiel.ui; }
-  // Welches Spiel läuft gerade übers Netz? 'koop' (Geschichte) oder 'endlos'
+  // Welches Spiel läuft gerade übers Netz? 'koop' (Geschichte), 'endlos' oder 'story'
   let netzModus = 'koop';
-  function netzSpiel() { return netzModus === 'endlos' ? Spiel.endlos : Spiel.koop; }
+  function netzSpiel() { return netzModus === 'endlos' ? Spiel.endlos : netzModus === 'story' ? Spiel.story : Spiel.koop; }
+  /** Hat dieser Modus einen Spielstand, der beim Verlassen erhalten bleibt? */
+  function mitSpielstand() { return netzModus === 'koop' || netzModus === 'story'; }
   function name(nr) { return K.spieler[nr].name; }
 
   const online = Spiel.online = {
@@ -44,6 +47,7 @@
     meldung: '',          // kleiner Hinweis in der Lobby (z. B. "Rot hat schon Lilu.")
     lobby: null,          // { farben, bereit: [ja/nein, ja/nein], auswahl, stand }
     pausiertVon: -1,      // wer hat pausiert? (-1 = niemand, -2 = Verbindung war weg)
+    gastImLaden: false,   // Story, Host: ist Blubb noch im Accessoire-Laden?
     test: /[?&]test\b/.test(location.search),
 
     get aktiv() { return this.rolle !== null; },
@@ -63,6 +67,22 @@
     nimmGastEingabe: nimmGastEingabe,
     gastEingabe: gastEingabe,
     sofortSenden: function () { letzteSendung = 0; },
+    get modus() { return netzModus; },
+
+    /** Story: Host hat ein Menü geschlossen – alte "einmal gedrückt" vom Gast vergessen. */
+    leereGastEingabe: function () { gastHalt = leer(); gastEinmal = { springen: false, aktion: false }; },
+    /** Story-Laden: eigene Figur zieht ein Accessoire an (id oder null). */
+    accessoireImSpiel: function (id) {
+      id = Spiel.speicher.istFrei(id) ? id : null;
+      Spiel.speicher.setzeAccessoire(id);
+      const w = (Spiel.accessoires.netzWahl || [null, null]).slice();
+      w[online.meineNr] = id;
+      Spiel.accessoires.netzWahl = w;
+      if (online.rolle === 'host') Spiel.story.ladenZu();
+      else netz.senden({ typ: 'accessoire', id: id });
+    },
+    /** Story, Gast: Laden verlassen. */
+    gastLadenZu: function () { if (online.rolle === 'gast') netz.senden({ typ: 'ladenZu' }); },
   };
 
   /* ---------- Raum erstellen / beitreten / verlassen ---------- */
@@ -71,7 +91,9 @@
     online.meldung = ''; online.pausiertVon = -1;
     Spiel.koop.netzRolle = null;
     Spiel.endlos.netzRolle = null;
+    Spiel.story.netzRolle = null;
     Spiel.accessoires.netzWahl = null;
+    online.gastImLaden = false;
     netzModus = 'koop';
   }
 
@@ -111,6 +133,7 @@
           bereit: [false, false],
           auswahl: stand ? 'stand' : 'neu',
           stand: stand ? { stufe: stand.stufe, leben: stand.leben, punkte: stand.punkte } : null,
+          storyStand: storyInfo(Spiel.speicher.story()),
         };
         online.phase = 'lobby';
         sendeLobby();
@@ -148,12 +171,21 @@
     },
 
     aufgegeben: function () {
-      const imSpiel = online.phase === 'spiel' && netzModus === 'koop';
+      const imSpiel = online.phase === 'spiel' && mitSpielstand();
+      if (online.phase === 'spiel' && netzModus === 'story' && Spiel.story.aktiv) Spiel.story.verlassen();   // Stand sichern
       zuruecksetzen();
       ui().onlineHinweis(imSpiel ? 'Verbindung verloren. Euer Spielstand ist gespeichert – ihr könnt später weiterspielen.'
                                  : 'Verbindung verloren.');
     },
   };
+
+  /** Kurz-Info zum Story-Spielstand für die Lobby (Welt, Level, Splitter) oder null. */
+  function storyInfo(st) {
+    if (!st) return null;
+    let level = 0;
+    Object.keys(st.levels).forEach(function (k) { if (st.levels[k].sterne[0]) level++; });
+    return { welt: Math.min(5, st.freiBis), level: level, splitter: st.splitter };
+  }
 
   /* ---------- Lobby ---------- */
   function sendeLobby() {
@@ -233,8 +265,10 @@
     Spiel.accessoires.netzWahl = (L.accessoires || [null, null]).slice();   // ... und die Accessoires
     Spiel.koop.netzRolle = null;
     Spiel.endlos.netzRolle = null;
-    netzModus = L.auswahl === 'endlos' ? 'endlos' : 'koop';
+    Spiel.story.netzRolle = null;
+    netzModus = L.auswahl === 'endlos' ? 'endlos' : /^story/.test(L.auswahl) ? 'story' : 'koop';
     netzSpiel().netzRolle = 'host';
+    online.gastImLaden = false;
     online.phase = 'spiel';
     online.pausiertVon = -1;
     gastHalt = leer(); gastEinmal = { springen: false, aktion: false };
@@ -242,6 +276,7 @@
     const stand = Spiel.speicher.spielstand('koop');
     let test = false;
     if (netzModus === 'endlos') Spiel.endlos.beginne(2, false);
+    else if (netzModus === 'story') Spiel.story.starte(false, L.auswahl === 'storyNeu' || !Spiel.speicher.story());
     else if (L.auswahl === 'stand' && stand) koop.fortsetzen('koop', stand);
     else if (/^test-\d$/.test(L.auswahl) && online.test) {
       test = true;
@@ -266,6 +301,13 @@
         break;
       }
       case 'accessoire':
+        if (online.phase === 'spiel' && netzModus === 'story') {
+          const w = (Spiel.accessoires.netzWahl || [null, null]).slice();
+          w[1] = Spiel.accessoires.gueltig(m.id) ? m.id : null;
+          Spiel.accessoires.netzWahl = w;
+          Spiel.story.ladenZu();
+          return;
+        }
         if (online.phase !== 'lobby') return;
         online.lobby.accessoires = (online.lobby.accessoires || [null, null]).slice();
         online.lobby.accessoires[1] = Spiel.accessoires.gueltig(m.id) ? m.id : null;
@@ -279,6 +321,10 @@
         ui().onlineAktualisieren();
         break;
       case 'eingabe': if (online.phase === 'spiel') merkeGastEingabe(m.e || {}); break;
+      case 'ladenZu':
+        online.gastImLaden = false;
+        if (online.phase === 'spiel') ui().storyGastLadenZu();
+        break;
       case 'pause': if (online.phase === 'spiel') { online.pausiertVon = 1; ui().zeigeOnline('pause'); } break;
       case 'weiter': if (online.phase === 'spiel') ui().onlineWeiter(); break;
       case 'ende': andererGeht(); break;
@@ -302,7 +348,9 @@
         online.pausiertVon = -1;
         Spiel.koop.netzRolle = null;
         Spiel.endlos.netzRolle = null;
-        netzModus = m.modus === 'endlos' ? 'endlos' : 'koop';
+        Spiel.story.netzRolle = null;
+        netzModus = m.modus === 'endlos' || m.modus === 'story' ? m.modus : 'koop';
+        Spiel.accessoires.netzWahl = ((online.lobby && online.lobby.accessoires) || [null, null]).slice();
         netzSpiel().netzRolle = 'gast';
         netzSpiel().beginneGast(!!m.test);
         letzteEingabe = '';
@@ -319,9 +367,10 @@
   function andererGeht() {
     const wer = online.andererName;
     const imSpiel = online.phase === 'spiel';
+    if (imSpiel && netzModus === 'story' && Spiel.story.aktiv) Spiel.story.verlassen();   // Stand sichern
     netz.beenden();
     zuruecksetzen();
-    const gespeichert = imSpiel && netzModus === 'koop';   // Endlos hat keinen Spielstand
+    const gespeichert = imSpiel && mitSpielstand();   // Endlos hat keinen Spielstand
     ui().onlineHinweis(wer + ' hat das Spiel verlassen.' + (gespeichert ? ' Euer Spielstand ist gespeichert.' : ''));
   }
 
@@ -382,7 +431,7 @@
   let letzteSendung = 0;
   function sendeZustand(immer) {
     const spiel = netzSpiel();
-    const z = spiel.daten;
+    const z = spiel.netzDaten ? spiel.netzDaten() : spiel.daten;
     if (!z || !netz.verbunden) return;
     const jetzt = performance.now();
     // Steht das Spiel (Menü offen), reicht ab und zu ein Update

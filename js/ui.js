@@ -43,6 +43,7 @@
   let endlosNeu = { punkte: false, hoehe: false };   // Endlos: neuer Rekord in diesem Spiel?
   let storyWeltNr = 1;         // Story: Level-Auswahl dieser Welt
   let ladenMeldung = '';       // Story-Laden: "Gekauft!" / "Zu wenig Sternsplitter"
+  let storyHostMenue = null;   // Story online, Gast: welches Story-Menü der Host gerade offen hat
 
   // Online-Gast: Weiter/Nochmal entscheidet der Host (Lilu)
   function istGast() { return Spiel.online.imSpiel && Spiel.online.rolle === 'gast'; }
@@ -208,10 +209,13 @@
         };
         wahl = '<div class="lobby-auswahl">' + opt('neu', 'Neues Spiel') + (L.stand ? opt('stand', standText(L.stand)) : '') +
           opt('endlos', '🌈 Endlos <span class="knopf-zusatz">' + endlosRekordText('koop') + '</span>') +
+          opt('storyNeu', '✦ Story: Neues Spiel' + (L.storyStand ? ' <span class="knopf-zusatz">ersetzt deinen Story-Stand</span>' : '')) +
+          (L.storyStand ? opt('story', storyStandText(L.storyStand)) : '') +
           (o.test ? '<div class="test-stufen">' + C.koop.stufen.map(function (s, i) { return opt('test-' + i, '🧪 ' + (i + 1) + ' · ' + html(s.titel)); }).join('') + '</div>' : '') +
           '</div>';
       } else {
-        const was = L.auswahl === 'stand' && L.stand ? standText(L.stand) : L.auswahl === 'endlos' ? '🌈 Endlos' : /^test-/.test(L.auswahl) ? 'Test: Stufe ' + (Number(L.auswahl.slice(5)) + 1) : 'Neues Spiel';
+        const was = L.auswahl === 'stand' && L.stand ? standText(L.stand) : L.auswahl === 'endlos' ? '🌈 Endlos' :
+          L.auswahl === 'storyNeu' ? '✦ Story: Neues Spiel' : L.auswahl === 'story' && L.storyStand ? storyStandText(L.storyStand) : /^test-/.test(L.auswahl) ? 'Test: Stufe ' + (Number(L.auswahl.slice(5)) + 1) : 'Neues Spiel';
         wahl = '<p class="klein lobby-wahl">Lilu wählt: <b>' + html(was) + '</b></p>';
       }
       const beide = L.bereit[0] && L.bereit[1];
@@ -270,8 +274,12 @@
         const splitter = l.stand.splitter.map(function (s) { return s ? '✦' : '·'; }).join('');
         const text = l.offen ? '<b>' + l.nr + ' · ' + html(l.name) + '</b><span class="level-info">' + sterne + '  ' + splitter + '</span>'
           : '<b>🔒 ' + l.nr + ' · ' + (l.gibt ? html(l.name) : (l.nr === 5 ? 'Boss' : 'kommt bald')) + '</b>';
-        return '<button class="menue-knopf level-knopf"' + (l.offen ? '' : ' disabled') + ' data-aktion="storyLevel" data-wert="' + l.id + '">' + text + '</button>';
+        return '<button class="menue-knopf level-knopf"' + (l.offen && !istGast() ? '' : ' disabled') + ' data-aktion="storyLevel" data-wert="' + l.id + '">' + text + '</button>';
       }).join('');
+      if (istGast()) {
+        return '<h2>' + w.nr + ' · ' + html(w.name) + '</h2>' +
+          '<div class="level-liste">' + level + '</div>' + warteAufHost().replace(' …', ' – sie wählt das Level …');
+      }
       return '<h2>' + w.nr + ' · ' + html(w.name) + '</h2>' +
         '<p class="klein">★ geschafft · ★ ohne Treffer · ★ schnell genug — ✦ Sternsplitter</p>' +
         '<div class="level-liste">' + level + '</div>' +
@@ -279,13 +287,14 @@
     },
     // Story: Accessoire-Laden – mit Sternsplittern kaufen, dann Lilu oder Blubb anziehen
     storyLaden: function () {
-      const st = Spiel.story.stand;
-      const getragen = Spiel.speicher.koopAccessoires();
-      const farben = Spiel.speicher.koopFarben();
+      const st = Spiel.story.kasse;
+      const netz = Spiel.online.imSpiel, ich = Spiel.online.meineNr;
+      const getragen = netz ? (Spiel.accessoires.netzWahl || [null, null]) : Spiel.speicher.koopAccessoires();
+      const farben = Spiel.story.farbIds;
       const waren = Spiel.accessoires.liste.filter(function (a) { return a.frei.laden; }).map(function (a) {
         const frei = Spiel.speicher.istFrei(a.id), preis = a.frei.laden;
         const knoepfe = frei
-          ? [0, 1].map(function (nr) {
+          ? (netz ? [ich] : [0, 1]).map(function (nr) {
               const an = getragen[nr] === a.id;
               return '<button class="menue-knopf klein-knopf' + (an ? ' an' : '') + '" data-aktion="ladenAnziehen" data-acc="' + a.id + '" data-nr="' + nr + '"' +
                 ' style="' + farbStil(farben[nr]) + '" aria-pressed="' + an + '">' + (an ? '✓ ' : '') + C.koop.spieler[nr].name + '</button>';
@@ -298,13 +307,21 @@
           '</div>';
       }).join('');
       return '<h2>Accessoire-Laden</h2>' +
-        '<p class="laden-kasse">Eure Kasse: <b>✦ ' + st.splitter + '</b> Sternsplitter</p>' +
+        '<p class="laden-kasse">' + (netz ? 'Deine Kasse' : 'Eure Kasse') + ': <b>✦ ' + st.splitter + '</b> Sternsplitter</p>' +
+        (netz ? '<p class="klein">Jeder kauft mit den Sternsplittern auf seinem eigenen Gerät.</p>' : '') +
         '<div class="farbwahl-zwei">' + [0, 1].map(function (nr) {
           return '<canvas class="vorschau klein" data-vorschau="' + farben[nr] + '" data-accessoire="' + (getragen[nr] || '') + '" aria-hidden="true"></canvas>';
         }).join('') + '</div>' +
         '<div class="laden-waren">' + waren + '</div>' +
         '<p class="farb-meldung" role="status">' + html(ladenMeldung) + '</p>' +
         knopf('ladenZurueck', 'Zurück zur Insel');
+    },
+    // Story online: einer ist schon aus dem Laden, der andere noch drin
+    storyWarten: function () {
+      const anderer = C.koop.spieler[1 - Spiel.online.meineNr].name;
+      return '<h2>Kurz warten</h2>' +
+        '<p class="online-status warte">' + anderer + ' ist noch im Accessoire-Laden …</p>' +
+        '<p class="klein">Es geht weiter, sobald ' + anderer + ' zurück auf der Insel ist.</p>';
     },
     modus: function () {
       return '<h2>Wie schwer?</h2>' +
@@ -342,7 +359,9 @@
           (wer ? '<p class="pause-wer">' + wer + '</p>' : '') +
           knopf('fortsetzen', 'Weiterspielen') +
           knopf('einstellungen', 'Einstellungen') +
-          (o.rolle === 'host' ? knopf('stufeNeu', game().modus === 'endlos' ? 'Neu starten' : 'Stufe neu starten') : '') +
+          (o.rolle === 'host' && game().modus !== 'story' ? knopf('stufeNeu', game().modus === 'endlos' ? 'Neu starten' : 'Stufe neu starten') : '') +
+          (o.rolle === 'host' && game().modus === 'story' && game().imLevel ? knopf('stufeNeu', 'Level neu starten') + knopf('levelVerlassenOnline', 'Zurück zur Insel') : '') +
+          (game().modus === 'story' && game().inSzene ? '<p class="klein">Szene überspringen: beide drücken ✋ (Aktion).</p>' : '') +
           knopf('hauptmenue', 'Spiel verlassen') +
           '<p class="klein">Weiterspielen geht weiter für euch beide.</p>';
       }
@@ -549,6 +568,12 @@
       '</button>' +
       '<button class="spielstand-loeschen" data-aktion="loeschFrage" data-modus="' + m + '" aria-label="Spielstand ' + name + ' löschen" title="Löschen">🗑</button>' +
       '</div>';
+  }
+
+  /** Online-Lobby: Text für "Story weiterspielen". */
+  function storyStandText(info) {
+    const w = Spiel.STORY.welten[info.welt - 1];
+    return '✦ Story weiterspielen: Welt ' + w.nr + ' · ' + info.level + ' Level · ✦ ' + info.splitter;
   }
 
   /** Spielstand-Karte der Story: Welt, Level, Sternsplitter. */
@@ -787,16 +812,37 @@
     },
     ladenAnziehen: function (k) {
       const nr = Number(k.dataset.nr), id = k.dataset.acc;
+      if (Spiel.online.imSpiel) {
+        if (nr !== Spiel.online.meineNr) return;
+        const w = Spiel.accessoires.netzWahl || [null, null];
+        Spiel.online.accessoireImSpiel(w[nr] === id ? null : id);
+        ladenMeldung = '';
+        zeige('storyLaden');
+        fokussiere('[data-aktion="ladenAnziehen"][data-acc="' + id + '"][data-nr="' + nr + '"]');
+        return;
+      }
       // nochmal tippen = wieder ausziehen
       Spiel.speicher.setzeKoopAccessoire(nr, Spiel.speicher.koopAccessoires()[nr] === id ? null : id);
       ladenMeldung = '';
       zeige('storyLaden');
       fokussiere('[data-aktion="ladenAnziehen"][data-acc="' + id + '"][data-nr="' + nr + '"]');
     },
-    storyLevel: function (k) { Spiel.story.starteLevel(k.dataset.wert); schliessen(); },
-    weltZurueck: function () { schliessen(); },
+    storyLevel: function (k) { Spiel.story.starteLevel(k.dataset.wert); schliessen(); Spiel.online.leereGastEingabe(); },
+    weltZurueck: function () { if (istGast()) return; schliessen(); Spiel.online.leereGastEingabe(); },
+    levelVerlassenOnline: function () { Spiel.story.levelVerlassen(); Spiel.online.weiter(); schliessen(); },
     levelVerlassen: function () { Spiel.story.levelVerlassen(); schliessen(); },
-    ladenZurueck: function () { ladenMeldung = ''; Spiel.story.ladenZu(); schliessen(); },
+    ladenZurueck: function () {
+      ladenMeldung = '';
+      Spiel.story.ladenZu();
+      const o = Spiel.online;
+      if (o.imSpiel && o.rolle === 'gast') {
+        o.gastLadenZu();
+        if (storyHostMenue === 'storyLaden') { zeige('storyWarten'); return; }   // Lilu ist noch im Laden
+      }
+      if (o.imSpiel && o.rolle === 'host' && o.gastImLaden) { zeige('storyWarten'); return; }   // Blubb ist noch im Laden
+      schliessen();
+      o.leereGastEingabe();
+    },
     koopFarbe: function (k) {
       const nr = Number(k.dataset.nr), id = k.dataset.farbe;
       koopFarbeSetzen(nr, id);
@@ -1289,6 +1335,18 @@
     zeigeLaden: function () { ladenMeldung = ''; zeige('storyLaden'); },
     /** Story: Level-Auswahl der Welt nr öffnen. */
     zeigeWelt: function (nr) { storyWeltNr = nr; zeige('storyWelt'); },
+    storyWeltNr: function () { return storyWeltNr; },
+    /** Story online, Gast: der Host hat ein Story-Menü offen (oder nicht mehr). */
+    storyHostMenue: function (m, vorher, welt) {
+      storyHostMenue = m;
+      if (m === 'storyWelt' && aktuell === null) { storyWeltNr = welt; zeige('storyWelt'); }
+      else if (m !== 'storyWelt' && aktuell === 'storyWelt') schliessen();
+      else if (aktuell === 'storyWarten' && m !== 'storyLaden') schliessen();
+    },
+    /** Story online, Host: Blubb hat den Laden verlassen. */
+    storyGastLadenZu: function () {
+      if (aktuell === 'storyWarten') { schliessen(); Spiel.online.leereGastEingabe(); }
+    },
     /** "?test=koop-2" in der Adresse: diese Stufe gleich beim Laden starten (nur zum Testen). */
     testDirekt: function () {
       if (TEST_DIREKT) testStarte(TEST_DIREKT[1], Number(TEST_DIREKT[2]) - 1);
@@ -1317,6 +1375,7 @@
           return;
         }
         if (aktuell === 'einstellungen' || aktuell === 'tasten') return;   // nicht mitten in den Einstellungen stören
+        if (aktuell === 'storyLaden' || aktuell === 'storyWelt' || aktuell === 'storyWarten') return;   // Story: Laden/Level-Auswahl bleiben offen
         zeige('pause');
         return;
       }
