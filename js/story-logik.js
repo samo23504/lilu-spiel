@@ -97,7 +97,7 @@
       if (z.boss) { bossSchritt(z, dt); bewegeKnaeuel(z, dt); }
       z.spieler.forEach(function (sp, nr) {
         const ein = eingaben[nr] || {};
-        if (sp.geist) { schwebeGeist(z, sp, nr, dt); return; }
+        if (sp.geist) { schwebeGeist(z, sp, nr, dt, ein); return; }
         if (ein.springen) F.sprungWunsch(sp);
         const warLuft = sp.zustand === 'luft', vyVorher = sp.vy;
         if (F.spielerSchritt(sp, ein, level, dt)) melde(z, 'sprung');
@@ -242,12 +242,13 @@
     sp.imZiel = false;
   }
 
-  function schwebeGeist(z, sp, nr, dt) {
+  function schwebeGeist(z, sp, nr, dt, ein) {
     const G = S.geist;
     const anderer = z.spieler[1 - nr];
     sp.geistZeit += dt;
+    const selbst = Spiel.steuereGeist(sp, ein, G.steuerTempo, dt);   // mit Joystick/Tasten selbst schweben
     const dx = anderer.x - sp.x, dy = (anderer.y - 14) - sp.y, d = Math.hypot(dx, dy);
-    if (d > G.abstand) {
+    if (d > G.abstand && !selbst) {
       const s = Math.min(d - G.abstand, G.tempo * dt) / d;
       sp.x += dx * s; sp.y += dy * s;
       if (dx) sp.blick = dx > 0 ? 1 : -1;

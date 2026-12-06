@@ -194,7 +194,7 @@
     // Figuren bewegen
     z.spieler.forEach(function (sp, nr) {
       const ein = eingaben[nr];
-      if (sp.geist) { schwebeGeist(z, sp, nr, dt); return; }
+      if (sp.geist) { schwebeGeist(z, sp, nr, dt, ein); return; }
       if (!istAktiv(sp)) {
         sp.getroffen -= dt;
         if (sp.getroffen <= 0) neustartNachTreffer(z, level, nr);
@@ -864,14 +864,15 @@
   /* ---------- Geister-Blase ----------
      Schwebt langsam hinter dem anderen her (bis auf geist.abstand heran).
      Berührt der andere sie, ist die Figur mit geist.rettLeben Herzen zurück. */
-  function schwebeGeist(z, sp, nr, dt) {
+  function schwebeGeist(z, sp, nr, dt, ein) {
     const G = K.geist;
     sp.geistZeit = (sp.geistZeit || 0) + dt;
+    const selbst = Spiel.steuereGeist(sp, ein, G.steuerTempo, dt);   // mit Joystick/Tasten selbst schweben
     const retter = z.spieler[1 - nr];
     if (!retter || !istAktiv(retter)) return;
     const dx = retter.x - sp.x, dy = (retter.y - 4) - sp.y;
     const d = Math.hypot(dx, dy);
-    if (d > G.abstand) {
+    if (d > G.abstand && !selbst) {
       const schritt = Math.min(d - G.abstand, G.tempo * dt);
       sp.x += dx / d * schritt;
       sp.y += dy / d * schritt;

@@ -183,6 +183,7 @@ Spiel.CONFIG.koop = {
   // Gilt für die Koop-Stufen UND für Endlos zu zweit (lokal und online).
   geist: {
     tempo: 30,               // so schnell schwebt die Blase hinterher (Pixel pro Sekunde)
+    steuerTempo: 55,         // so schnell kann man die eigene Blase mit Joystick/Tasten selbst steuern
     abstand: 42,             // so nah kommt sie von selbst – den Rest muss der andere gehen
     rettAbstand: 18,         // so nah muss der andere an die Blase kommen
     rettLeben: 1,            // mit so vielen Herzen kommt der Gerettete zurück
@@ -417,6 +418,7 @@ Spiel.CONFIG.endlos = {
     obenRand: 0.38,          // ist die Figur höher als dieser Anteil des Bildes, zieht die Kamera nach
     nachziehTempo: 3,        // wie schnell sie dann nachzieht
     rausfallen: 16,          // so weit unter dem unteren Bildrand = rausgefallen
+    brueckeFaktor: 0.6,      // zu zweit an einer Brücken-Lücke: Kamera läuft langsamer weiter (hält NICHT an)
   },
 
   // Wolken fallen von oben herab (rollen dann bergab weiter)
@@ -466,7 +468,7 @@ Spiel.CONFIG.endlos = {
     // "Das Licht geht aus!": dunkel, man sieht nur im Lichtkegel der Taschenlampe
     dunkel: {
       ab: 300,               // zufällig erst ab dieser Höhe (Meter); das erste kommt garantiert, siehe erstesDunkel
-      laenge: [150, 200],    // so viele Meter lang bleibt es dunkel
+      laenge: [100, 150],    // so viele Meter lang bleibt es dunkel
       einblenden: 1.0,       // Sekunden für das Dunkelwerden / Hellwerden
       kegelLaenge: 150,      // so weit reicht der Lichtkegel
       kegelWinkel: 0.5,      // halbe Öffnung des Kegels (Bogenmaß; 0.5 ≈ 29°)
@@ -617,7 +619,7 @@ Spiel.CONFIG.story = {
     groesse: 9,              // Grummelwölkchen: Radius (Treffer etwas kleiner)
     trefferFaktor: 0.75,
   },
-  geist: { tempo: 30, abstand: 42, rettAbstand: 18, rettLeben: 1, sperre: 1.0 },   // wie im Koop
+  geist: { tempo: 30, steuerTempo: 55, abstand: 42, rettAbstand: 18, rettLeben: 1, sperre: 1.0 },   // wie im Koop
   // Boss Welt 1: Wolkenschaf Wolle. Läuft oben (unerreichbar), bläst sich auf, verschießt Gewitterwolle,
   // ist dann erschöpft und sinkt über eine Wippe – nur wer hochgeschleudert wird, kann sie treffen.
   wolle: {
@@ -673,3 +675,16 @@ Spiel.DEBUG = /[?&]debug/.test(location.search);
 // Kleine Helfer, die überall gebraucht werden
 Spiel.zufall = function (min, max) { return min + Math.random() * (max - min); };
 Spiel.begrenze = function (wert, min, max) { return Math.max(min, Math.min(max, wert)); };
+
+/** Geister-Blase selbst steuern (Koop, Endlos, Story): bewegt sp nach der Eingabe.
+    Gibt true zurück, wenn gesteuert wurde (dann schwebt sie nicht von selbst hinterher). */
+Spiel.steuereGeist = function (sp, ein, tempo, dt) {
+  if (!ein) return false;
+  const x = (ein.rechts ? 1 : 0) - (ein.links ? 1 : 0), y = (ein.runter ? 1 : 0) - (ein.hoch ? 1 : 0);
+  if (!x && !y) return false;
+  const d = Math.hypot(x, y);
+  sp.x = Math.max(12, Math.min(Spiel.CONFIG.breite - 12, sp.x + x / d * tempo * dt));
+  sp.y = Math.max(30, Math.min(Spiel.CONFIG.hoehe - 6, sp.y + y / d * tempo * dt));
+  if (x) sp.blick = x;
+  return true;
+};

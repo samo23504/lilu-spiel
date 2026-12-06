@@ -66,7 +66,7 @@
       hoehe: start,                  // größte erreichte Höhe (Meter, ganze Zahl)
       meilenstein: Math.floor(start / E.meilenstein),
       kameraY: 0,
-      kameraHalt: false,             // zu zweit: Kamera wartet an einer Brücken-Lücke
+      kameraHalt: false,             // zu zweit: Brücken-Lücke im Bild -> Kamera etwas langsamer (hält aber nicht an)
       level: { endlos: true, traeger: [], leitern: [], untenY: H + 40 },
       gen: {
         seite: Math.random() < 0.5 ? -1 : 1,    // an welchem Rand die nächste Plattform hängt
@@ -391,7 +391,7 @@
 
     // Figuren bewegen
     z.spieler.forEach(function (sp, nr) {
-      if (sp.geist) { schwebeGeist(z, sp, nr, dt); return; }
+      if (sp.geist) { schwebeGeist(z, sp, nr, dt, eingaben[nr]); return; }
       if (sp.blase) return;
       const ein = eingaben[nr] || {};
       if (ein.springen) F.sprungWunsch(sp);
@@ -423,13 +423,14 @@
     const liste = aktive(z);
     if (!liste.length) return;
 
-    // Brücken-Lücke noch zu und schon in der unteren Bildhälfte? Dann wartet die Kamera.
+    // Brücken-Lücke noch zu und schon in der unteren Bildhälfte? Dann läuft die Kamera langsamer – aber weiter, damit Druck bleibt.
     const T = z.level.traeger;
     z.kameraHalt = z.bruecken.some(function (b) {
       return !b.aktiv && T[b.unten] && mitteY(T[b.unten]) > z.kameraY + H * 0.5;
     });
-    if (z.zeit > K.startVerzoegerung && !z.kameraHalt) {
-      const langsamer = istDunkel(z) ? E.ereignisse.dunkel.kameraFaktor : 1;   // im Dunkeln etwas gemütlicher
+    if (z.zeit > K.startVerzoegerung) {
+      const langsamer = (istDunkel(z) ? E.ereignisse.dunkel.kameraFaktor : 1) *   // im Dunkeln etwas gemütlicher
+        (z.kameraHalt ? K.brueckeFaktor : 1);
       z.kameraY -= Math.min(K.maxTempo, K.tempo + K.proMeter * (z.hoehe - z.startMeter * 0.5)) * langsamer * dt;
     }
 
@@ -754,14 +755,18 @@
   /* ---------- Geister-Blase (zu zweit, 0 Herzen) ----------
      Schwebt langsam hinter dem anderen her (bleibt dabei im Bild).
      Berührt der andere sie, kommt die Figur mit 1 Herz zurück. */
-  function schwebeGeist(z, sp, nr, dt) {
+  function schwebeGeist(z, sp, nr, dt, ein) {
     const G = C.koop.geist;
     sp.geistZeit = (sp.geistZeit || 0) + dt;
+    // selbst steuern (y in Welt-Koordinaten: kurz ins Bild umrechnen)
+    sp.y -= z.kameraY;
+    const selbst = Spiel.steuereGeist(sp, ein, G.steuerTempo, dt);
+    sp.y += z.kameraY;
     const retter = z.spieler[1 - nr];
     if (retter && !retter.geist && !retter.blase) {
       const dx = retter.x - sp.x, dy = (retter.y - 4) - sp.y;
       const d = Math.hypot(dx, dy);
-      if (d > G.abstand) {
+      if (d > G.abstand && !selbst) {
         const schritt = Math.min(d - G.abstand, G.tempo * dt);
         sp.x += dx / d * schritt;
         sp.y += dy / d * schritt;
