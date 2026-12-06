@@ -608,3 +608,9 @@ body.endlos #knopf-aktion { display: none; }
 .menue-knopf.klein-knopf { padding: 0.4em 0.3em; font-size: 0.85em; min-height: 36px; }
 .menue-knopf.klein-knopf.an { background: color-mix(in srgb, var(--f, #ffe766) 45%, transparent); border-color: var(--f, #ffe766); }
 .menue-knopf.klein-knopf.zu-teuer { opacity: 0.55; }
+
+/* ---------- Story: Level-Auswahl ---------- */
+.level-liste { display: flex; flex-direction: column; gap: 0.35em; margin: 0.5em 0; }
+.level-knopf { display: flex; justify-content: space-between; align-items: center; text-align: left; }
+.level-knopf[disabled] { opacity: 0.45; cursor: default; }
+.level-info { color: #ffe766; letter-spacing: 0.1em; white-space: nowrap; }

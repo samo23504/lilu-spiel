@@ -41,6 +41,7 @@
   let hinweisText = '';        // Online: warum das Spiel zu Ende ist ("Verbindung verloren …")
   let koopZiel = 'geschichte'; // "Zu zweit" auf diesem Gerät: 'geschichte' (4 Stufen) oder 'endlos'
   let endlosNeu = { punkte: false, hoehe: false };   // Endlos: neuer Rekord in diesem Spiel?
+  let storyWeltNr = 1;         // Story: Level-Auswahl dieser Welt
   let ladenMeldung = '';       // Story-Laden: "Gekauft!" / "Zu wenig Sternsplitter"
 
   // Online-Gast: Weiter/Nochmal entscheidet der Host (Lilu)
@@ -236,6 +237,21 @@
         '<p class="farb-meldung" role="status">' + html(farbMeldung) + '</p>' +
         '<div class="knopf-reihe">' + knopf('zuZweit', 'Zurück') + knopf('koopFarbenWeiter', 'Weiter') + '</div>';
     },
+    // Story: Level-Auswahl einer Welt (5 Level mit Sternen; gesperrte mit Schloss)
+    storyWelt: function () {
+      const w = Spiel.STORY.welten[storyWeltNr - 1];
+      const level = Spiel.story.weltLevel(storyWeltNr).map(function (l) {
+        const sterne = l.stand.sterne.map(function (s) { return s ? '★' : '☆'; }).join('');
+        const splitter = l.stand.splitter.map(function (s) { return s ? '✦' : '·'; }).join('');
+        const text = l.offen ? '<b>' + l.nr + ' · ' + html(l.name) + '</b><span class="level-info">' + sterne + '  ' + splitter + '</span>'
+          : '<b>🔒 ' + l.nr + ' · ' + (l.gibt ? html(l.name) : (l.nr === 5 ? 'Boss' : 'kommt bald')) + '</b>';
+        return '<button class="menue-knopf level-knopf"' + (l.offen ? '' : ' disabled') + ' data-aktion="storyLevel" data-wert="' + l.id + '">' + text + '</button>';
+      }).join('');
+      return '<h2>' + w.nr + ' · ' + html(w.name) + '</h2>' +
+        '<p class="klein">★ geschafft · ★ ohne Treffer · ★ schnell genug — ✦ Sternsplitter</p>' +
+        '<div class="level-liste">' + level + '</div>' +
+        knopf('weltZurueck', 'Zurück zur Insel');
+    },
     // Story: Accessoire-Laden – mit Sternsplittern kaufen, dann Lilu oder Blubb anziehen
     storyLaden: function () {
       const st = Spiel.story.stand;
@@ -309,6 +325,7 @@
         return '<h2>Pause</h2>' +
           knopf('fortsetzen', 'Weiterspielen') +
           (game().inSzene ? knopf('szeneUeberspringen', 'Szene überspringen') : '') +
+          (game().imLevel ? knopf('stufeNeu', 'Level neu starten') + knopf('levelVerlassen', 'Zurück zur Insel') : '') +
           knopf('einstellungen', 'Einstellungen') +
           knopf('hauptmenue', 'Speichern und zum Hauptmenü');
       }
@@ -736,6 +753,9 @@
       zeige('storyLaden');
       fokussiere('[data-aktion="ladenAnziehen"][data-acc="' + id + '"][data-nr="' + nr + '"]');
     },
+    storyLevel: function (k) { Spiel.story.starteLevel(k.dataset.wert); schliessen(); },
+    weltZurueck: function () { schliessen(); },
+    levelVerlassen: function () { Spiel.story.levelVerlassen(); schliessen(); },
     ladenZurueck: function () { ladenMeldung = ''; Spiel.story.ladenZu(); schliessen(); },
     koopFarbe: function (k) {
       const nr = Number(k.dataset.nr), id = k.dataset.farbe;
@@ -1136,6 +1156,7 @@
       else if (aktuell === 'modus' || aktuell === 'koop' || aktuell === 'aussehen' || aktuell === 'testStufen') AKTIONEN.zurueckStart();
       else if (aktuell === 'koopFarben') AKTIONEN.zuZweit();
       else if (aktuell === 'storyLaden') AKTIONEN.ladenZurueck();
+      else if (aktuell === 'storyWelt') AKTIONEN.weltZurueck();
       return;
     }
     if (aktuell === null) return;
@@ -1211,6 +1232,8 @@
     zeigeStart: zeigeStart,
     /** Story: Accessoire-Laden öffnen (das Spiel steht still, solange er offen ist). */
     zeigeLaden: function () { ladenMeldung = ''; zeige('storyLaden'); },
+    /** Story: Level-Auswahl der Welt nr öffnen. */
+    zeigeWelt: function (nr) { storyWeltNr = nr; zeige('storyWelt'); },
     /** "?test=koop-2" in der Adresse: diese Stufe gleich beim Laden starten (nur zum Testen). */
     testDirekt: function () {
       if (TEST_DIREKT) testStarte(TEST_DIREKT[1], Number(TEST_DIREKT[2]) - 1);

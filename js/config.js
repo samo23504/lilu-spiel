@@ -594,6 +594,30 @@ Spiel.CONFIG.story = {
     kameraTempo: 4,          // wie schnell die Kamera der Mitte der beiden folgt
     start: { x: 180, y: 845 },
   },
+  // Level (ein Bildschirm groß). Die Plattform-Physik ist dieselbe wie im Spiel (Spiel.CONFIG.spieler).
+  level: {
+    schutz: 2.0,             // Sekunden unverwundbar nach einem Treffer (Figur blinkt)
+    rueckstoss: 170,         // so stark hüpft man nach einem Treffer hoch
+    zielNah: 14,             // so nah müssen beide am Sternentor stehen
+    splitterNah: 13,         // so nah muss man einem Sternsplitter kommen
+    knopfNah: 9,             // so nah muss man auf einem Bodenknopf stehen
+    geschafftWarten: 0.8,    // kurze Freude, bevor die Bewertung kommt
+    neustartWarten: 1.6,     // beide Geister -> so lange, bis das Level neu beginnt
+  },
+  // Welt 1 Wolkenwiesen: Wolken-Wippe. Landet einer auf einem Ende, fliegt der auf dem anderen Ende hoch.
+  wippe: {
+    breite: 30,              // Länge einer Seite (vom Drehpunkt bis zum Ende)
+    minFall: 180,            // so schnell muss man landen, damit es katapultiert (normaler Sprung landet mit ~235)
+    katapult: 450,           // Abschuss-Tempo nach oben (ergibt ca. 155 px Höhe; normaler Sprung: 42 px)
+    starkAb: 330,            // landet man schneller als das (aus großer Höhe), gibt es den starken Schuss ...
+    katapultStark: 540,      // ... mit diesem Tempo (ca. 225 px Höhe)
+    kippTempo: 8,            // wie schnell die Wippe sichtbar umkippt
+  },
+  gegner: {
+    groesse: 9,              // Grummelwölkchen: Radius (Treffer etwas kleiner)
+    trefferFaktor: 0.75,
+  },
+  geist: { tempo: 30, abstand: 42, rettAbstand: 18, rettLeben: 1, sperre: 1.0 },   // wie im Koop
   szene: {
     buchstabenProSekunde: 45,// so schnell erscheint der Text in der Sprechblase
     sperre: 0.35,            // so lange nach einem Bild kann man nicht weiterdrücken (kein Versehen)

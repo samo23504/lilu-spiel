@@ -5,7 +5,8 @@
    Wechselt zwischen den "Orten":
      szene   Bild-Szene mit Sprechblasen (story-szenen.js)
      karte   Weltkarte zum Herumlaufen (story-karte.js)
-   (Level, Laden und Minispiele kommen in den nächsten Schritten dazu.)
+     level   ein Level einer Welt (story-logik.js)
+   Der Laden ist ein Menü (ui.js: storyLaden), die Level-Auswahl auch (storyWelt).
 
    Gleiche Schnittstelle wie Spiel.koop / Spiel.endlos, damit
    Hauptschleife, Menüs und Anzeige damit umgehen können.
@@ -19,7 +20,7 @@
   const S = C.story;
 
   let stand = null;       // Spielstand (siehe storage.js: bereinigeStory)
-  let ort = 'karte';      // 'szene' | 'karte'
+  let ort = 'karte';      // 'szene' | 'karte' | 'level'
   let z = null;           // Zustand des aktuellen Ortes (Karte, später Level ...)
   let szene = null;       // { name, nr, t, danach }
   let farben = null;      // Paletten [Lilu, Blubb]
@@ -45,6 +46,67 @@
   function zurKarte() {
     ort = 'karte';
     z = Spiel.StoryKarte.neu(stand.freiBis, stand.pos);
+  }
+
+  /** Nach einem Level: vor dem Tor der Welt wieder auf die Karte. */
+  function zurKarteVorWelt(welt) {
+    const w = Spiel.STORY.welten[welt - 1];
+    stand.pos = { x: w.x, y: w.y + 22 };
+    zurKarte();
+  }
+
+  /* ---------- Level ---------- */
+  function levelStand(id) {
+    return stand.levels[id] || { sterne: [false, false, false], splitter: [false, false, false], bestzeit: 0 };
+  }
+
+  /** Darf Level id gespielt werden? (das erste jeder Welt immer, sonst muss das vorige geschafft sein) */
+  function levelOffen(id) {
+    const teile = id.split('-'), welt = Number(teile[0]), nr = Number(teile[1]);
+    if (welt > stand.freiBis || !Spiel.STORY.level[id]) return false;
+    return nr === 1 || levelStand(welt + '-' + (nr - 1)).sterne[0];
+  }
+
+  function starteLevel(id) {
+    ort = 'level';
+    z = Spiel.StoryLevel.neu(id, levelStand(id).splitter);
+  }
+
+  /** Level geschafft: Sterne, Splitter und Bestzeit merken, dann zurück zur Karte. */
+  function beendeLevel() {
+    const id = z.id, alt = levelStand(id);
+    const sterne = Spiel.StoryLevel.sterne(z);
+    let neu = 0;
+    const splitter = alt.splitter.map(function (s, i) { if (z.splitter[i] && !s) neu++; return s || z.splitter[i]; });
+    stand.levels[id] = {
+      sterne: alt.sterne.map(function (s, i) { return s || sterne[i]; }),
+      splitter: splitter,
+      bestzeit: alt.bestzeit ? Math.min(alt.bestzeit, z.zeit) : z.zeit,
+    };
+    stand.splitter += neu;
+    zurKarteVorWelt(Number(id.split('-')[0]));
+    speichere();
+  }
+
+  function levelEreignisse(liste) {
+    const s = Spiel.sound;
+    if (!s) return;
+    liste.forEach(function (e) {
+      switch (e.typ) {
+        case 'sprung': s.sprung(); break;
+        case 'wippe': s.hebelTick(); break;
+        case 'katapult': s.wolkeUebersprungen(); break;
+        case 'katapultStark': s.meilenstein(); break;
+        case 'knopf': s.hebelEingerastet(); break;
+        case 'splitter': if (e.neu) s.stern(); else s.eis(); break;
+        case 'treffer': s.treffer(); break;
+        case 'geist': s.blase(); break;
+        case 'gerettet': s.uebergabe(); break;
+        case 'imZiel': s.zielFrei(); break;
+        case 'geschafft': s.geschafft(); break;
+        case 'verloren': s.gameOver(); break;
+      }
+    });
   }
 
   /** Szene zeigen, danach() wird am Ende (oder beim Überspringen) aufgerufen. */
@@ -84,6 +146,7 @@
       return;
     }
     if (o.art === 'laden') { speichere(); Spiel.ui.zeigeLaden(); return; }
+    if (o.art === 'welt') { speichere(); Spiel.ui.zeigeWelt(o.welt); return; }
     // Welten und Hütten kommen in den nächsten Schritten
     z.hinweis = { text: o.name + ' öffnet bald!', zeit: 2 };
   }
@@ -97,7 +160,7 @@
 
     get zustand() { return 'spielen'; },
     get punkte() { return stand ? stand.splitter : 0; },
-    get leben() { return S.herzen * 2; },
+    get leben() { return ort === 'level' && z ? z.leben[0] + z.leben[1] : S.herzen * 2; },
     get stufeIndex() { return 0; },
     get zeitRest() { return 999; },
     get zeit() { return z ? z.animZeit : 0; },
@@ -109,6 +172,21 @@
     get ort() { return ort; },
     get stand() { return stand; },
     get inSzene() { return ort === 'szene'; },
+    get imLevel() { return ort === 'level'; },
+
+    /** Für die Level-Auswahl (ui.js): Liste der Level einer Welt mit Stand. */
+    weltLevel: function (welt) {
+      const liste = [];
+      for (let nr = 1; nr <= 5; nr++) {
+        const id = welt + '-' + nr, d = Spiel.STORY.level[id];
+        liste.push({ id: id, nr: nr, name: d ? d.name : (nr === 5 ? 'Boss' : '???'), gibt: !!d, offen: !!d && levelOffen(id), stand: levelStand(id) });
+      }
+      return liste;
+    },
+    /** Level starten (aus der Level-Auswahl). */
+    starteLevel: function (id) { if (levelOffen(id)) starteLevel(id); },
+    /** Pausenmenü: Level verlassen, zurück zur Karte (nichts wird gewertet). */
+    levelVerlassen: function () { if (ort === 'level') { const welt = Number(z.id.split('-')[0]); zurKarteVorWelt(welt); speichere(); } },
 
     modusDaten: function () { return S; },
     istLetzteStufe: function () { return false; },
@@ -150,7 +228,7 @@
 
     neuesSpiel: function () { this.starte(this.geschummelt); },
     starteStufe: function () { },
-    stufeNeuStarten: function () { },
+    stufeNeuStarten: function () { if (ort === 'level') starteLevel(z.id); },
 
     update: function (dt) {
       const e0 = Spiel.koopEingabe.hole(0), e1 = Spiel.koopEingabe.hole(1);
@@ -158,6 +236,15 @@
       if (ort === 'szene') {
         szene.t += dt;
         if (tippen || e0.springen || e0.aktion || e1.springen || e1.aktion) szeneWeiter();
+        return;
+      }
+      if (ort === 'level') {
+        Spiel.StoryLevel.schritt(z, [e0, e1], dt);
+        const liste = z.ereignisse;
+        z.ereignisse = [];
+        levelEreignisse(liste);
+        if (z.zustand === 'geschafft' && z.warten > 2 && (tippen || e0.springen || e1.springen || e0.aktion || e1.aktion)) beendeLevel();
+        else if (z.zustand === 'verloren' && z.warten > S.level.neustartWarten) starteLevel(z.id);
         return;
       }
       if (ort === 'karte') {
@@ -173,6 +260,7 @@
 
     zeichne: function (ctx) {
       if (ort === 'szene' && szene) Spiel.storySzenen.zeichne(ctx, szene.name, szene.nr, szene.t, farben, accessoires);
+      else if (ort === 'level' && z) Spiel.storyZeichneLevel(ctx, z, { farben: farben, accessoires: accessoires });
       else if (ort === 'karte' && z) {
         Spiel.storyZeichneKarte(ctx, z, {
           farben: farben, accessoires: accessoires,
@@ -185,14 +273,19 @@
     kameraBasis: function () { return ort === 'karte' && z ? z.kameraY : 0; },
     kameraZielY: function () {
       if (ort === 'karte' && z) return (z.spieler[0].y + z.spieler[1].y) / 2;
+      if (ort === 'level' && z) {
+        const l = z.spieler.filter(function (sp) { return !sp.geist; });
+        const liste = l.length ? l : z.spieler;
+        return liste.reduce(function (s, sp) { return s + sp.y; }, 0) / liste.length;
+      }
       return C.hoehe / 2;
     },
 
-    /** Herzen oben: auf der Karte sind beide immer voll. */
+    /** Herzen oben: im Level die echten, auf der Karte sind beide immer voll. */
     herzReihen: function () {
       const f = Spiel.speicher.koopFarben();
       return [0, 1].map(function (nr) {
-        return { leben: S.herzen, max: S.herzen, farbe: Spiel.farbwahl.palette(f[nr]).ui, name: C.koop.spieler[nr].name };
+        return { leben: ort === 'level' && z ? z.leben[nr] : S.herzen, max: S.herzen, farbe: Spiel.farbwahl.palette(f[nr]).ui, name: C.koop.spieler[nr].name };
       });
     },
     hudAufgabe: function () {

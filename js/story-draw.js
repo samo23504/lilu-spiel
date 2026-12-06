@@ -191,6 +191,253 @@
     }
   }
 
+  /* =========================================================
+     LEVEL (Wolkenwiesen)
+     ========================================================= */
+
+  function zeichneLevelHimmel(ctx, zeit) {
+    const B = Spiel.ansicht.kulisse;
+    const v = ctx.createLinearGradient(0, B.y0, 0, B.y1);
+    v.addColorStop(0, '#8fd0ff'); v.addColorStop(0.65, '#cfeeff'); v.addColorStop(1, '#ffe3ef');
+    ctx.fillStyle = v;
+    ctx.fillRect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0);
+    // ziehende Schäfchenwolken im Hintergrund
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    for (let i = 0; i < 6; i++) {
+      const x = ((i * 97 + zeit * (6 + i * 2)) % (B.x1 - B.x0 + 120)) + B.x0 - 60, y = 40 + i * 70;
+      ctx.beginPath(); ctx.arc(x, y, 14, 0, PI2); ctx.arc(x + 16, y - 6, 18, 0, PI2); ctx.arc(x + 34, y, 13, 0, PI2); ctx.fill();
+    }
+    // sanfte Hügel ganz unten
+    ctx.fillStyle = '#b9ecb0';
+    ctx.beginPath(); ctx.ellipse(80, C.hoehe + 30, 160, 60, 0, 0, PI2); ctx.ellipse(300, C.hoehe + 40, 170, 70, 0, 0, PI2); ctx.fill();
+  }
+
+  // Plattform als flauschiger Wolkenstreifen
+  function zeichneWolkenPlattform(ctx, t) {
+    const x1 = Math.min(t.x1, t.x2), x2 = Math.max(t.x1, t.x2);
+    const y1 = Spiel.traegerY(t, x1), y2 = Spiel.traegerY(t, x2);
+    ctx.fillStyle = '#dfe9ff';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 + 1); ctx.lineTo(x2, y2 + 1); ctx.lineTo(x2, y2 + 9); ctx.lineTo(x1, y1 + 9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    for (let x = x1 + 5; x <= x2 - 3; x += 9) {
+      const y = Spiel.traegerY(t, x);
+      ctx.beginPath(); ctx.arc(x, y + 3, 5.5, 0, PI2); ctx.fill();
+    }
+    ctx.fillRect(x1, Math.min(y1, y2) + 1, x2 - x1, 4);
+  }
+
+  function zeichneLeiterStory(ctx, level, L) {
+    const oben = Spiel.traegerY(level.traeger[L.oben], L.x), unten = Spiel.traegerY(level.traeger[L.unten], L.x);
+    ctx.strokeStyle = '#c99a63'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(L.x - 6, oben); ctx.lineTo(L.x - 6, unten); ctx.moveTo(L.x + 6, oben); ctx.lineTo(L.x + 6, unten); ctx.stroke();
+    ctx.strokeStyle = '#e6bf8a'; ctx.lineWidth = 1.6;
+    for (let y = oben + 6; y < unten; y += 9) { ctx.beginPath(); ctx.moveTo(L.x - 6, y); ctx.lineTo(L.x + 6, y); ctx.stroke(); }
+  }
+
+  // Eingerollte Leiter oben an der Plattform + gestrichelt, wo sie hinkommt
+  function zeichneZuLeiter(ctx, level, L, zeit) {
+    const oben = Spiel.traegerY(level.traeger[L.oben], L.x), unten = Spiel.traegerY(level.traeger[L.unten], L.x);
+    ctx.setLineDash([3, 5]);
+    ctx.strokeStyle = 'rgba(150, 110, 70, 0.35)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(L.x - 6, oben + 12); ctx.lineTo(L.x - 6, unten); ctx.moveTo(L.x + 6, oben + 12); ctx.lineTo(L.x + 6, unten); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#c99a63';
+    ctx.beginPath(); ctx.ellipse(L.x, oben + 8, 9, 5, 0, 0, PI2); ctx.fill();
+    ctx.strokeStyle = '#8a6438'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(L.x, oben + 8, 5, 2.5, 0, 0, PI2); ctx.stroke();
+  }
+
+  function zeichneKnopf(ctx, level, k, zeit) {
+    const y = Spiel.traegerY(level.traeger[k.traeger], k.x);
+    ctx.fillStyle = '#8b7fa8';
+    ctx.fillRect(k.x - 8, y - 2, 16, 3);
+    ctx.fillStyle = k.gedrueckt ? '#6fd08a' : '#ff6f91';
+    ctx.beginPath(); ctx.ellipse(k.x, y - (k.gedrueckt ? 2 : 4), 6, k.gedrueckt ? 1.5 : 3, 0, 0, PI2); ctx.fill();
+    if (!k.gedrueckt && Math.floor(zeit * 2) % 2 === 0) {
+      ctx.fillStyle = 'rgba(255, 111, 145, 0.8)';
+      ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('▼', k.x, y - 10);
+    }
+  }
+
+  function zeichneWippe(ctx, w) {
+    const B = C.story.wippe.breite;
+    // Drehpunkt (Wolken-Sockel)
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(w.x, w.y + 5, 7, 0, PI2); ctx.fill();
+    ctx.fillStyle = '#b48ae8';
+    ctx.beginPath(); ctx.moveTo(w.x - 6, w.y + 8); ctx.lineTo(w.x, w.y - 1); ctx.lineTo(w.x + 6, w.y + 8); ctx.closePath(); ctx.fill();
+    // Brett (kippt nur im Bild – die Physik bleibt waagerecht)
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    ctx.rotate(w.neigung * 0.18);
+    const g = ctx.createLinearGradient(-B, 0, B, 0);
+    g.addColorStop(0, '#ffb3d1'); g.addColorStop(0.5, '#fff1a8'); g.addColorStop(1, '#a8dcff');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-B, -1, 2 * B, 5, 2.5); else ctx.rect(-B, -1, 2 * B, 5);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 80, 160, 0.6)'; ctx.lineWidth = 1; ctx.stroke();
+    // Pfeile an den Enden: "hier springen"
+    ctx.fillStyle = 'rgba(120, 80, 160, 0.5)';
+    [-B + 6, B - 6].forEach(function (x) { ctx.beginPath(); ctx.moveTo(x - 3, -6); ctx.lineTo(x + 3, -6); ctx.lineTo(x, -3); ctx.closePath(); ctx.fill(); });
+    ctx.restore();
+  }
+
+  // Grummelwölkchen: kleine dunkle Wolke mit grimmigem Blick
+  function zeichneGegner(ctx, e) {
+    const r = C.story.gegner.groesse;
+    const y = e.y - r - Math.abs(Math.sin(e.zeit * 6)) * 2;
+    ctx.save();
+    ctx.translate(e.x, y);
+    ctx.fillStyle = '#6e6a8c';
+    ctx.beginPath(); ctx.arc(-5, 2, r * 0.7, 0, PI2); ctx.arc(5, 2, r * 0.7, 0, PI2); ctx.arc(0, -2, r * 0.85, 0, PI2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    const b = e.richtung;
+    ctx.beginPath(); ctx.arc(-2.5 + b * 1.5, -1, 2, 0, PI2); ctx.arc(2.5 + b * 1.5, -1, 2, 0, PI2); ctx.fill();
+    ctx.fillStyle = '#2a2240';
+    ctx.beginPath(); ctx.arc(-2.5 + b * 2.2, -0.6, 1, 0, PI2); ctx.arc(2.5 + b * 2.2, -0.6, 1, 0, PI2); ctx.fill();
+    ctx.strokeStyle = '#2a2240'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-5 + b, -4.5); ctx.lineTo(-1 + b, -3.2); ctx.moveTo(5 + b, -4.5); ctx.lineTo(1 + b, -3.2); ctx.stroke();
+    // Regentröpfchen
+    ctx.fillStyle = 'rgba(120, 170, 255, 0.8)';
+    const t = (e.zeit * 2) % 1;
+    ctx.beginPath(); ctx.arc(-3, 8 + t * 6, 1, 0, PI2); ctx.arc(3, 8 + ((t + 0.5) % 1) * 6, 1, 0, PI2); ctx.fill();
+    ctx.restore();
+  }
+
+  function zeichneSternentor(ctx, level, beide, zeit) {
+    const z = level.ziel;
+    const y = Spiel.traegerY(level.traeger[z.traeger], z.x);
+    const puls = 1 + Math.sin(zeit * 3) * 0.06;
+    const schein = ctx.createRadialGradient(z.x, y - 16, 2, z.x, y - 16, 30 * puls);
+    schein.addColorStop(0, 'rgba(255, 245, 170, ' + (beide ? 0.9 : 0.55) + ')');
+    schein.addColorStop(1, 'rgba(255, 245, 170, 0)');
+    ctx.fillStyle = schein;
+    ctx.beginPath(); ctx.arc(z.x, y - 16, 30 * puls, 0, PI2); ctx.fill();
+    ctx.strokeStyle = '#f2c94c'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(z.x - 12, y); ctx.lineTo(z.x - 12, y - 18); ctx.arc(z.x, y - 18, 12, Math.PI, 0); ctx.lineTo(z.x + 12, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 230, 0.5)';
+    ctx.beginPath(); ctx.moveTo(z.x - 10, y); ctx.lineTo(z.x - 10, y - 18); ctx.arc(z.x, y - 18, 10, Math.PI, 0); ctx.lineTo(z.x + 10, y); ctx.closePath(); ctx.fill();
+    Spiel.mal.sternPfad && (function () {
+      ctx.save(); ctx.translate(z.x, y - 34); ctx.rotate(zeit);
+      Spiel.mal.sternPfad(ctx, 5, 2.2, 5); ctx.fillStyle = '#ffe766'; ctx.fill(); ctx.restore();
+    })();
+  }
+
+  // Text in Zeilen aufteilen, die höchstens "max" breit sind (Schrift vorher setzen)
+  function umbrechen(ctx, text, max) {
+    const zeilen = [];
+    let zeile = '';
+    text.split(' ').forEach(function (w) {
+      const neu = zeile ? zeile + ' ' + w : w;
+      if (ctx.measureText(neu).width > max && zeile) { zeilen.push(zeile); zeile = w; } else zeile = neu;
+    });
+    if (zeile) zeilen.push(zeile);
+    return zeilen;
+  }
+
+  function zeichnePanel(ctx, x, y, b, h) {
+    ctx.fillStyle = 'rgba(45, 30, 75, 0.88)';
+    ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, b, h, 14); else ctx.rect(x, y, b, h);
+    ctx.fill(); ctx.stroke();
+  }
+
+  /** Bewertung nach dem Level: 3 Sterne mit Erklärung. */
+  function zeichneBewertung(ctx, z, info, zeit) {
+    const a = Spiel.ansicht, mitte = a.kameraY + a.sichtH / 2;
+    const sterne = Spiel.StoryLevel.sterne(z);
+    const ziel = Spiel.STORY.level[z.id].zeitZiel;
+    zeichnePanel(ctx, 30, mitte - 105, C.breite - 60, 210);
+    Spiel.mal.text(ctx, 'Geschafft!', C.breite / 2, mitte - 74, 'bold 22px sans-serif', 1, '#ffe766');
+    const texte = ['Geschafft', 'Ohne Treffer', 'Unter ' + ziel + ' s'];
+    sterne.forEach(function (an, i) {
+      const x = C.breite / 2 + (i - 1) * 80, y = mitte - 30;
+      const erscheint = Math.min(1, Math.max(0, (z.warten - 0.9 - i * 0.35) * 4));
+      ctx.save(); ctx.translate(x, y); ctx.scale(0.4 + erscheint * 0.6, 0.4 + erscheint * 0.6);
+      Spiel.mal.sternPfad(ctx, 16, 7, 5);
+      ctx.fillStyle = an && erscheint > 0 ? '#ffe766' : 'rgba(255, 255, 255, 0.15)'; ctx.fill();
+      ctx.strokeStyle = an ? '#e0a73a' : 'rgba(255, 255, 255, 0.4)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = an ? '#ffffff' : 'rgba(255, 255, 255, 0.5)';
+      ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(texte[i], x, y + 30);
+    });
+    const neu = z.splitter.filter(function (s, i) { return s && !z.schonGehabt[i]; }).length;
+    const gesamt = z.splitter.filter(function (s, i) { return s || z.schonGehabt[i]; }).length;
+    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#ffe9a8';
+    ctx.fillText('Sternsplitter: ' + gesamt + ' von 3' + (neu ? '  (+' + neu + ' ✦ neu)' : ''), C.breite / 2, mitte + 30);
+    ctx.font = '12px sans-serif'; ctx.fillStyle = '#ffffff';
+    ctx.fillText('Zeit: ' + Math.ceil(z.zeit) + ' s', C.breite / 2, mitte + 50);
+    if (z.warten > 2) {
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.6 + 0.4 * Math.sin(zeit * 5)) + ')';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('Weiter: Springen oder Tippen', C.breite / 2, mitte + 84);
+    }
+  }
+
+  /**
+   * Level zeichnen. z = Zustand aus story-logik.js, info = { farben, accessoires }
+   */
+  Spiel.storyZeichneLevel = function (ctx, z, info) {
+    const M = Spiel.mal;
+    const zeit = performance.now() / 1000;
+    const level = z.level;
+    zeichneLevelHimmel(ctx, zeit);
+    level.zuLeitern.forEach(function (L) { if (!L.offen) zeichneZuLeiter(ctx, level, L, zeit); });
+    level.leitern.forEach(function (L) { zeichneLeiterStory(ctx, level, L); });
+    level.traeger.forEach(function (t) { if (!t.wippe) zeichneWolkenPlattform(ctx, t); });
+    level.wippen.forEach(function (w) { zeichneWippe(ctx, w); });
+    level.knoepfe.forEach(function (k) { zeichneKnopf(ctx, level, k, zeit); });
+    zeichneSternentor(ctx, level, z.spieler.some(function (sp) { return sp.imZiel; }), zeit);
+    level.splitter.forEach(function (s, i) {
+      if (z.splitter[i]) return;
+      ctx.save();
+      if (z.schonGehabt[i]) ctx.globalAlpha = 0.35;          // schon einmal gesammelt: nur noch blass
+      Spiel.storySzenen.zeichneSplitter(ctx, s.x, s.y + Math.sin(zeit * 2 + i) * 2, zeit, 0.9);
+      ctx.restore();
+    });
+    z.gegner.forEach(function (e) { zeichneGegner(ctx, e); });
+    z.spieler.forEach(function (sp, nr) {
+      if (sp.geist) {
+        M.blasenFigur(ctx, sp.x, sp.y - 11 + Math.sin(z.animZeit * 3 + nr) * 2, z.animZeit, info.farben[nr], info.accessoires[nr],
+          { geist: true, text: 'Hilf mir!', blick: sp.blick });
+      } else M.figur(ctx, sp, z.animZeit, info.farben[nr], info.accessoires[nr]);
+      // Im Tor: kleiner Hinweis, dass der Partner noch fehlt
+      if (sp.imZiel && z.zustand === 'spielen') {
+        M.text(ctx, 'Warte auf ' + C.koop.spieler[1 - nr].name + '!', Spiel.begrenze(sp.x, 70, C.breite - 70), sp.y - 34, 'bold 10px sans-serif', 0.9);
+      }
+    });
+    M.texte(ctx, z.texte);
+
+    const a = Spiel.ansicht;
+    // Oben: Name, Uhr, gesammelte Splitter
+    ctx.textAlign = 'left'; ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = 'rgba(60, 40, 100, 0.85)';
+    ctx.fillText(z.id + ' · ' + Spiel.STORY.level[z.id].name, 8, a.kameraY + 16);
+    ctx.textAlign = 'right';
+    ctx.fillText('⏱ ' + Math.floor(z.zeit) + ' s   ✦ ' + z.splitter.map(function (s, i) { return s || z.schonGehabt[i] ? '●' : '○'; }).join(''), C.breite - 8, a.kameraY + 16);
+    // Tipp am Anfang
+    if (z.zeit < 5 && z.zustand === 'spielen' && !Spiel.ui.offen()) {
+      const alpha = Math.min(1, (5 - z.zeit) * 2);
+      ctx.font = '12px sans-serif';
+      const zeilen = umbrechen(ctx, Spiel.STORY.level[z.id].tipp, C.breite - 60);
+      ctx.save(); ctx.globalAlpha = alpha;
+      zeichnePanel(ctx, 16, a.kameraY + 26, C.breite - 32, 16 + zeilen.length * 16);
+      ctx.restore();
+      zeilen.forEach(function (zeile, i) { M.text(ctx, zeile, C.breite / 2, a.kameraY + 45 + i * 16, '12px sans-serif', alpha); });
+    }
+    if (z.zustand === 'geschafft' && z.warten > C.story.level.geschafftWarten) zeichneBewertung(ctx, z, info, zeit);
+    if (z.zustand === 'verloren') {
+      const mitte = a.kameraY + a.sichtH / 2;
+      zeichnePanel(ctx, 40, mitte - 40, C.breite - 80, 80);
+      M.text(ctx, 'Oh nein – beide sind Geister!', C.breite / 2, mitte - 8, 'bold 15px sans-serif', 1, '#ffe9a8');
+      M.text(ctx, 'Gleich geht es nochmal los …', C.breite / 2, mitte + 16, '12px sans-serif', 1);
+    }
+  };
+
   /**
    * Weltkarte zeichnen. z = Zustand aus story-karte.js,
    * info = { farben: [Palette, Palette], accessoires, levels(welt) -> Anzahl geschaffter Level, fertig(welt) -> bool }
