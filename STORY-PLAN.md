@@ -105,7 +105,7 @@ Man kann sie überspringen.
 - **Minispiel-Belohnung**: 2 Sternsplitter pro Spiel, höchstens 10 pro Hütte. Sonst könnte man den Laden „leerspielen“.
 - **Speichern** passiert automatisch: nach jedem Level, Kauf und Minispiel und beim Verlassen der Karte.
 
-## Stand (Version 13)
+## Stand (Version 15)
 Fertig und getestet: Schritte 1 bis 5. Schritt 6 (Welt 2) ist noch **nicht** begonnen. Die Zeit hat nicht gereicht, und eine halbe Welt wäre nicht „sauber fertig“.
 
 Weitere Entscheidungen beim Bauen:
@@ -117,5 +117,12 @@ Weitere Entscheidungen beim Bauen:
 - **Wolken-Volleyball**: Lilu links, Blubb rechts, das Netz ist zu hoch zum Drüberspringen. Den Ball schlägt man durch Berühren, im Sprung schneller. Bis 5 Punkte.
   Die Belohnung bekommen **beide** zusammen, egal wer gewinnt (gemeinsame Kasse, kein Streit). Danach steht man wieder vor der Hütte.
 - **Regenbogen** auf der Karte startet „Endlos zu zweit“. Danach geht es über das Hauptmenü und „Spiel laden“ zurück auf die Insel (der Stand ist gespeichert).
-- **Online** ist für die Story noch nicht eingebaut. Alle Story-Logik ist aber schon reines JSON mit `schritt(z, [ein0, ein1], dt)`, wie im Koop. Ein Online-Host könnte `z` später einfach an den Gast schicken.
-- **Handy**: Wie im Koop am selben Gerät steuert der Touch Lilu. Blubb braucht eine Tastatur (oder später Online).
+- **Online** (Version 15): In der Online-Lobby gibt es „Story: Neues Spiel“ und „Story weiterspielen“ (Spielstand von Lilu = Host).
+  - Wie Koop/Endlos: Der Host rechnet, der Gast schickt nur Eingaben. Der Host schickt `netzDaten()` (Ort, Zustand, Szene, Spielstand, Farben) 20× pro Sekunde, der Gast glättet alles mit x/y.
+  - **Speichern auf beiden Geräten**: Der Host meldet `standLevel`, `standVolley`, `standFrei`, `standGesehen`. Der Gast trägt das in seinen EIGENEN Spielstand ein. Neue Splitter zählt jedes Gerät selbst.
+  - **Szenen**: beide sehen sie gleichzeitig. ⇧ (Springen/Tippen) = nächstes Bild, ✋ (Aktion) = Szene überspringen – jeweils erst, wenn beide gedrückt haben. Oben steht, wer schon gedrückt hat.
+  - **Laden**: Beide sind gleichzeitig drin, jeder kauft mit den Splittern auf seinem Gerät und zieht nur die eigene Figur an. Wer zuerst fertig ist, wartet („… ist noch im Laden“).
+  - **Level-Auswahl**: Lilu wählt, Blubb sieht die Liste und wartet. Level neu starten / Zurück zur Insel kann im Pausenmenü nur Lilu.
+  - **Regenbogen** (Endlos) geht online nicht von der Karte aus – Endlos startet man online in der Lobby.
+  - „Story: Neues Spiel“ ersetzt den Story-Stand des Hosts (Hinweis steht am Knopf).
+- **Handy**: Wie im Koop am selben Gerät steuert der Touch Lilu. Blubb braucht eine Tastatur – oder online ein eigenes Handy (dann steuert jeder per Touch seine Figur).

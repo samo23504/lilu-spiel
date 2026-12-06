@@ -806,7 +806,7 @@
     szeneUeberspringen: function () { Spiel.story.szeneUeberspringen(); schliessen(); },
     ladenKaufen: function (k) {
       const r = Spiel.story.kaufe(k.dataset.acc);
-      ladenMeldung = r.ok ? '✨ ' + Spiel.accessoires.info(k.dataset.acc).name + ' gekauft! Wer soll es tragen?' : r.grund;
+      ladenMeldung = r.ok ? '✨ ' + Spiel.accessoires.info(k.dataset.acc).name + ' gekauft! ' + (Spiel.online.imSpiel ? 'Zieh es gleich an!' : 'Wer soll es tragen?') : r.grund;
       zeige('storyLaden');
       fokussiere('[data-aktion="ladenAnziehen"][data-acc="' + k.dataset.acc + '"]') ;
     },
