@@ -275,3 +275,83 @@ body:not(.touch) .nur-touch-text { display: none; }
 .menue-offen #knopf-sprung,
 .menue-offen #knopf-aktion,
 .menue-offen #knopf-pause { display: none; }
+
+/* =========================================================
+   Spiel laden: eine Karte pro Spielstand
+   ========================================================= */
+#menue.menue-laden .karte { width: min(92%, 25em); max-height: 100%; overflow-y: auto; padding: 0.4em 0.2em; }
+.spielstaende { width: 100%; display: flex; flex-direction: column; gap: 0.6em; }
+
+.spielstand-karte {
+  --farbe: #c9b2ff;                       /* Rahmen + Symbol-Hintergrund, je nach Modus */
+  --flaeche: rgba(190, 150, 255, 0.2);
+  --balken: linear-gradient(90deg, #b48cff, #ff8fc0);
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-radius: 0.9em;
+  border: 2px solid var(--farbe);
+  background: var(--flaeche);
+  text-align: left;
+}
+.spielstand-karte.modus-schwer { --farbe: #ff9a7a; --flaeche: rgba(255, 95, 70, 0.24); --balken: linear-gradient(90deg, #ff5d4d, #ffb35a); }
+.spielstand-karte.modus-koop   { --farbe: #a6d8ff; --flaeche: rgba(110, 180, 255, 0.22); --balken: linear-gradient(90deg, #6fb6ff, #9ff0d6); }
+
+/* Die ganze Karte (außer dem Mülleimer) ist ein Knopf zum Weiterspielen */
+.spielstand-laden {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.55em 0.4em 0.55em 0.6em;
+  border: none;
+  border-radius: 0.8em 0 0 0.8em;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.08s;
+}
+.spielstand-laden:hover, .spielstand-laden:focus { outline: none; background: rgba(255, 255, 255, 0.18); }
+.spielstand-karte:focus-within { border-color: #fff; }
+
+.spielstand-symbol {
+  flex: none;
+  width: 2.1em; height: 2.1em;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: var(--farbe);
+  font-size: 1.1em;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
+}
+.spielstand-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25em; }
+.spielstand-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5em; }
+.spielstand-kopf b { font-size: 1.05em; }
+.spielstand-kopf span { font-size: 0.8em; opacity: 0.9; white-space: nowrap; }
+.spielstand-balken { height: 0.5em; border-radius: 0.25em; background: rgba(20, 10, 45, 0.55); overflow: hidden; }
+.spielstand-balken span { display: block; height: 100%; border-radius: 0.25em; background: var(--balken); }
+.spielstand-details { font-size: 0.75em; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spielstand-details .herzen { color: #ff8fb8; letter-spacing: 0.05em; }
+
+.spielstand-loeschen {
+  flex: none;
+  width: 2.6em;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 0 0.8em 0.8em 0;
+  background: rgba(20, 10, 45, 0.25);
+  color: #fff;
+  font-size: 1em;
+  cursor: pointer;
+}
+.spielstand-loeschen:hover, .spielstand-loeschen:focus { outline: none; background: rgba(255, 80, 100, 0.55); }
+
+/* "Wirklich löschen?" erscheint direkt in der Karte */
+.spielstand-karte.frage { flex-direction: column; align-items: center; gap: 0.4em; padding: 0.55em 0.6em; text-align: center; }
+.spielstand-karte.frage p { font-size: 0.9em; }
+.frage-knoepfe { display: flex; gap: 0.5em; width: 100%; }
+.frage-knoepfe .menue-knopf { padding: 0.45em 0.4em; }
+.frage-knoepfe .loeschen-ja { background: rgba(255, 80, 100, 0.45); border-color: #ffb8c0; }
+.frage-knoepfe .loeschen-ja:hover, .frage-knoepfe .loeschen-ja:focus { background: rgba(255, 80, 100, 0.75); }

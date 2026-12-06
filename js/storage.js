@@ -27,6 +27,7 @@
       //   stufe  = Stufe, an deren Anfang es weitergeht (0 = Stufe 1)
       //   leben  = aktuelle Leben
       //   punkte = Punkte zu Beginn dieser Stufe
+      //   zeit   = wann zuletzt gespeichert (für "zuletzt gespielt")
       spielstaende: proModus(null),
       highscores: proModus(0),
       einstellungen: {
@@ -68,6 +69,7 @@
       stufe: Math.floor(zahl(st.stufe, 0, maxStufe, 0)),
       leben: Math.floor(leben),
       punkte: Math.floor(zahl(st.punkte, 0, 1e9, 0)),
+      zeit: zahl(st.zeit, 0, 1e15, 0),     // wann zuletzt gespeichert (Millisekunden seit 1970; 0 = unbekannt)
     };
   }
 
@@ -130,7 +132,7 @@
     /** Speichert das laufende Spiel eines Modus. */
     setzeSpielstand: function (modus, stand) {
       if (!gueltig(modus)) return;
-      daten.spielstaende[modus] = bereinigeSpielstand(stand, modus);
+      daten.spielstaende[modus] = bereinigeSpielstand(Object.assign({}, stand, { zeit: Date.now() }), modus);
       speichern();
     },
 

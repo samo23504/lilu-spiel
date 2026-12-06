@@ -4,6 +4,7 @@
      pause        Pausenmenü (Escape oder Pause-Knopf)
      einstellungen Musik-/Effekt-Lautstärke, Musik an/aus
      tasten       Tastenbelegung für "Zu zweit" (Taste anklicken, neue Taste drücken)
+     laden        Spiel laden: eine Karte pro Spielstand, mit Löschen (und Sicherheitsabfrage)
      geschafft    Stufe geschafft
      gameover     Game Over mit Punkten und Highscore
      gewonnen     Gewinn-Bildschirm nach Stufe 5
@@ -24,6 +25,7 @@
   let introBereitAb = 0;       // kurze Sperre, damit der Auswahl-Klick das Intro nicht gleich überspringt
   let warteAufTaste = null;    // Tastenbelegung: {nr, aktion} – der nächste Tastendruck wird die neue Taste
   let tastenMeldung = { text: '', fehler: false };
+  let loeschFrage = null;      // Spiel laden: bei diesem Modus steht gerade "Wirklich löschen?"
 
   const game = function () { return Spiel.spiel; };   // das aktive Spiel (Einzel oder Koop)
   // Am Handy beim Losspielen in den Vollbildmodus wechseln (siehe touch.js)
@@ -44,17 +46,21 @@
       const sp = Spiel.speicher;
       return '<h1>Lilu und das<br>Sternenlicht</h1>' +
         '<p class="untertitel">Hol das Sternenlicht von Graf Gewitter zurück!</p>' +
+        // "Spiel laden" nur, wenn es mindestens einen Spielstand gibt (Auswahl im eigenen Bildschirm)
+        (spielstaende().length ? knopf('spielLaden', 'Spiel laden') : '') +
         knopf('neuesSpiel', 'Neues Spiel') +
         knopf('zuZweit', 'Zu zweit') +
-        // Für jeden Modus mit gespeichertem Spiel ein eigener Weiterspielen-Knopf (auch Koop)
-        Spiel.SPEICHER_MODI.map(function (m) {
-          const st = sp.spielstand(m);
-          return st ? knopf('weiterspielen', 'Weiterspielen: ' + Spiel.modusDaten(m).name + ' (Stufe ' + (st.stufe + 1) + ' · ' +
-                            '♥'.repeat(st.leben) + ')', m) : '';
-        }).join('') +
-        knopf('anleitung', 'Anleitung') +
         knopf('einstellungen', 'Einstellungen') +
+        knopf('anleitung', 'Anleitung') +
         '<p class="rekord">Rekord ' + Spiel.SPEICHER_MODI.map(function (m) { return Spiel.modusDaten(m).name + ': ' + sp.highscore(m); }).join(' · ') + '</p>';
+    },
+    // Spiel laden: eine Karte pro Spielstand (antippen = weiterspielen, Mülleimer = löschen mit Abfrage)
+    laden: function () {
+      const liste = spielstaende();
+      return '<h2>Spiel laden</h2>' +
+        (liste.length ? '<div class="spielstaende">' + liste.map(spielstandKarte).join('') + '</div>'
+                      : '<p>Keine Spielstände mehr.</p>') +
+        knopf('zurueckStart', 'Zurück');
     },
     koop: function () {
       return '<h2>Zu zweit</h2>' +
@@ -172,6 +178,60 @@
       '</div>';
   }
 
+  /* ---------- Spiel laden ---------- */
+  // Symbol und Farbe pro Modus (Farbe über die CSS-Klasse modus-...)
+  const MODUS_SYMBOL = { mittel: '⭐', schwer: '🔥', koop: '🤝' };
+
+  /** Alle vorhandenen Spielstände, der zuletzt gespielte zuerst. */
+  function spielstaende() {
+    return Spiel.SPEICHER_MODI
+      .map(function (m) { return { modus: m, stand: Spiel.speicher.spielstand(m) }; })
+      .filter(function (s) { return s.stand; })
+      .sort(function (a, b) { return (b.stand.zeit || 0) - (a.stand.zeit || 0); });
+  }
+
+  /** "heute, 14:20" / "gestern, 9:05" / "3. Dez., 18:40" (mit Jahr, wenn nicht dieses Jahr). */
+  function wannGespielt(zeit) {
+    if (!zeit) return '';
+    const d = new Date(zeit), jetzt = new Date();
+    const uhr = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+    const tag = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+    const tage = Math.round((tag(jetzt) - tag(d)) / 86400000);
+    if (tage === 0) return 'heute, ' + uhr;
+    if (tage === 1) return 'gestern, ' + uhr;
+    const MONATE = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+    return d.getDate() + '. ' + MONATE[d.getMonth()] + (d.getFullYear() !== jetzt.getFullYear() ? ' ' + d.getFullYear() : '') + ', ' + uhr;
+  }
+
+  function spielstandKarte(s) {
+    const m = s.modus, st = s.stand;
+    const name = Spiel.modusDaten(m).name;
+    if (loeschFrage === m) {
+      return '<div class="spielstand-karte modus-' + m + ' frage">' +
+        '<p>Spielstand <b>' + name + '</b> wirklich löschen?</p>' +
+        '<div class="frage-knoepfe">' +
+          '<button class="menue-knopf" data-aktion="loeschenNein">Nein</button>' +
+          '<button class="menue-knopf loeschen-ja" data-aktion="loeschenJa" data-modus="' + m + '">Ja, löschen</button>' +
+        '</div></div>';
+    }
+    const gesamt = Spiel.modusDaten(m).stufen.length;
+    const anteil = Math.round((st.stufe + 1) / gesamt * 100);
+    const wann = wannGespielt(st.zeit);
+    return '<div class="spielstand-karte modus-' + m + '">' +
+      '<button class="spielstand-laden" data-aktion="weiterspielen" data-modus="' + m + '" aria-label="Weiterspielen: ' +
+        name + ', Stufe ' + (st.stufe + 1) + ' von ' + gesamt + ', ' + st.leben + ' Leben, ' + st.punkte + ' Punkte">' +
+        '<span class="spielstand-symbol" aria-hidden="true">' + MODUS_SYMBOL[m] + '</span>' +
+        '<span class="spielstand-info">' +
+          '<span class="spielstand-kopf"><b>' + name + '</b><span>Stufe ' + (st.stufe + 1) + ' von ' + gesamt + '</span></span>' +
+          '<span class="spielstand-balken"><span style="width:' + anteil + '%"></span></span>' +
+          '<span class="spielstand-details"><span class="herzen">' + '♥'.repeat(st.leben) + '</span> · ' +
+            st.punkte.toLocaleString('de-DE') + ' Punkte' + (wann ? ' · ' + wann : '') + '</span>' +
+        '</span>' +
+      '</button>' +
+      '<button class="spielstand-loeschen" data-aktion="loeschFrage" data-modus="' + m + '" aria-label="Spielstand ' + name + ' löschen" title="Löschen">🗑</button>' +
+      '</div>';
+  }
+
   // Text sicher ins HTML einsetzen (eine Taste kann z. B. "<" heißen)
   function html(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -198,7 +258,21 @@
     koopStarten: function () { vollbild(); introModus = 'koop'; zeigeIntro(); },
     anleitung: function () { introModus = null; zeigeIntro(); },
     introWeiter: function () { weiterNachIntro(); },
-    zurueckStart: function () { zeige('start'); },
+    zurueckStart: function () { loeschFrage = null; zeige('start'); },
+    spielLaden: function () { loeschFrage = null; zeige('laden'); },
+    loeschFrage: function (k) { loeschFrage = k.dataset.modus; zeige('laden', 'loeschenNein'); },
+    loeschenNein: function () {
+      const m = loeschFrage;
+      loeschFrage = null;
+      zeige('laden');
+      fokussiere('[data-aktion="loeschFrage"][data-modus="' + m + '"]');
+    },
+    loeschenJa: function (k) {
+      Spiel.speicher.loescheSpielstand(k.dataset.modus);
+      loeschFrage = null;
+      // Keine Spielstände mehr -> zurück ins Hauptmenü (dort gibt es dann auch kein "Spiel laden" mehr)
+      if (spielstaende().length) zeige('laden'); else zeige('start');
+    },
     weiterspielen: function (k) {
       // Am Anfang der gespeicherten Stufe, mit genau den gespeicherten Leben und Punkten
       const modus = k.dataset.modus;
@@ -270,6 +344,11 @@
     // Fokus auf den ersten (oder gewünschten) Eintrag -> Tastatur-Bedienung
     const ziel = (fokusAktion && ebene.querySelector('[data-aktion="' + fokusAktion + '"]')) || fokusierbare()[0];
     if (ziel) ziel.focus({ preventScroll: true });
+  }
+
+  function fokussiere(auswahl) {
+    const el = ebene.querySelector(auswahl);
+    if (el) el.focus({ preventScroll: true });
   }
 
   function schliessen() {
@@ -355,6 +434,7 @@
       else if (aktuell === 'pause') schliessen();
       else if (aktuell === 'einstellungen') AKTIONEN.zurueck();
       else if (aktuell === 'tasten') AKTIONEN.zurueckEinstellungen();
+      else if (aktuell === 'laden') { if (loeschFrage) AKTIONEN.loeschenNein(); else AKTIONEN.zurueckStart(); }
       else if (aktuell === 'modus' || aktuell === 'koop') AKTIONEN.zurueckStart();
       return;
     }
