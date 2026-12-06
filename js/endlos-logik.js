@@ -72,7 +72,9 @@
         seite: Math.random() < 0.5 ? -1 : 1,    // an welchem Rand die nächste Plattform hängt
         naechstesHerz: start + nachHoehe(E.herzAlle, start).meter,
         naechsteBruecke: Math.max(start, E.koop.bruecke.ab) + (start > 0 ? zufall(E.koop.bruecke.alle) * 0.3 : 0),
-        naechstesEreignis: testEreignis ? start : start + zufall(E.ereignisse.erstesNach),
+        // Die ersten Ereignisse kommen garantiert (fester Plan), danach zufällig ab naechstesEreignis
+        plan: planeErsteEreignisse(start),
+        naechstesEreignis: start + zufall(E.ereignisse.erstesNach),
         testEreignis: testEreignis || null,
       },
       sonder: null,                  // laufendes Ereignis (Gewitter / Dunkel), siehe aktualisiereSonder
@@ -605,7 +607,14 @@
     const S = E.ereignisse;
     let s = z.sonder;
     if (!s) {
-      if (z.hoehe >= z.gen.naechstesEreignis) starteSonder(z);
+      const plan = z.gen.plan;
+      if (z.gen.testEreignis) {
+        starteSonder(z, z.gen.testEreignis);           // Test-Adresse: sofort
+        z.gen.testEreignis = null;
+      } else if (plan.length) {
+        // Erst die garantierten ersten Ereignisse; ist gerade eins im Gange, kommt das nächste direkt danach
+        if (z.hoehe >= plan[0].meter) starteSonder(z, plan.shift().art);
+      } else if (z.hoehe >= z.gen.naechstesEreignis) starteSonder(z);
       return;
     }
     s.zeit += dt;
@@ -618,7 +627,9 @@
     if (s.phase === 'laeuft') {
       if (s.art === 'gewitter') {
         gewitterSchritt(z, s, dt);
-        if (s.zeit >= S.gewitter.dauer) { s.phase = 'ende'; s.zeit = 0; s.blitze = []; melde(z, 'gewitterWeg'); }
+        // Ist schon das nächste garantierte Ereignis dran, zieht der Graf früher ab
+        const planDran = z.gen.plan.length && z.hoehe >= z.gen.plan[0].meter;
+        if (s.zeit >= S.gewitter.dauer || planDran) { s.phase = 'ende'; s.zeit = 0; s.blitze = []; melde(z, 'gewitterWeg'); }
       } else if (z.hoehe >= s.bisMeter) { s.phase = 'ende'; s.zeit = 0; melde(z, 'lichtAn'); }
       return;
     }
@@ -631,12 +642,24 @@
     }
   }
 
-  function starteSonder(z) {
+  /** Die garantierten ersten Ereignisse: [{art, meter}], nach Höhe sortiert.
+      Beim Test-Start in der Höhe fallen die weg, deren Bereich schon vorbei ist. */
+  function planeErsteEreignisse(start) {
     const S = E.ereignisse;
-    let arten = ['gewitter'];
-    if (z.hoehe >= S.dunkel.ab) arten.push('dunkel');
-    if (z.gen.testEreignis) { arten = [z.gen.testEreignis]; z.gen.testEreignis = null; }
-    const art = arten[Math.floor(Math.random() * arten.length)];
+    const plan = [];
+    if (start < S.erstesGewitter[0]) plan.push({ art: 'gewitter', meter: Math.round(zufall(S.erstesGewitter)) });
+    if (start < S.erstesDunkel[0]) plan.push({ art: 'dunkel', meter: Math.round(zufall(S.erstesDunkel)) });
+    return plan.sort(function (a, b) { return a.meter - b.meter; });
+  }
+
+  /** Startet ein Ereignis (art fest vorgegeben oder zufällig passend zur Höhe). */
+  function starteSonder(z, art) {
+    const S = E.ereignisse;
+    if (!art) {
+      const arten = ['gewitter'];
+      if (z.hoehe >= S.dunkel.ab) arten.push('dunkel');
+      art = arten[Math.floor(Math.random() * arten.length)];
+    }
     z.sonder = {
       art: art, phase: 'ankuendigung', zeit: 0,
       text: art === 'gewitter' ? 'Graf Gewitter kommt!' : 'Das Licht geht aus!',

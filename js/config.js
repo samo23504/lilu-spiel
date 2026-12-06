@@ -407,9 +407,9 @@ Spiel.CONFIG.endlos = {
   // Die Kamera schiebt sich automatisch nach oben
   kamera: {
     startVerzoegerung: 2.0,  // Sekunden Ruhe am Anfang
-    tempo: 11,               // Pixel pro Sekunde am Anfang ...
-    proMeter: 0.05,          // ... plus so viel pro erreichtem Meter ...
-    maxTempo: 34,            // ... aber höchstens so schnell (ca. ab 460 m)
+    tempo: 10,               // Pixel pro Sekunde am Anfang ...
+    proMeter: 0.042,         // ... plus so viel pro erreichtem Meter ...
+    maxTempo: 31,            // ... aber höchstens so schnell (ca. ab 500 m)
     obenRand: 0.38,          // ist die Figur höher als dieser Anteil des Bildes, zieht die Kamera nach
     nachziehTempo: 3,        // wie schnell sie dann nachzieht
     rausfallen: 16,          // so weit unter dem unteren Bildrand = rausgefallen
@@ -418,22 +418,27 @@ Spiel.CONFIG.endlos = {
   // Wolken fallen von oben herab (rollen dann bergab weiter)
   //   alle = [min, max] Sekunden bis zur nächsten Wolke (kleiner = mehr Wolken)
   wolken: [
-    { ab: 0,    alle: [1.9, 2.8],  tempo: 55,  leiterChance: 0.25, sturm: 0 },
-    { ab: 100,  alle: [1.5, 2.2],  tempo: 62,  leiterChance: 0.3,  sturm: 0.1 },
-    { ab: 200,  alle: [1.15, 1.7], tempo: 70,  leiterChance: 0.35, sturm: 0.2 },
-    { ab: 300,  alle: [0.9, 1.35], tempo: 78,  leiterChance: 0.4,  sturm: 0.3 },
-    { ab: 500,  alle: [0.7, 1.05], tempo: 86,  leiterChance: 0.45, sturm: 0.4 },
-    { ab: 700,  alle: [0.55, 0.85], tempo: 94, leiterChance: 0.5,  sturm: 0.45 },
-    { ab: 1000, alle: [0.45, 0.7], tempo: 102, leiterChance: 0.55, sturm: 0.5 },
+    { ab: 0,    alle: [2.1, 3.0],  tempo: 52,  leiterChance: 0.25, sturm: 0 },
+    { ab: 100,  alle: [1.7, 2.4],  tempo: 58,  leiterChance: 0.3,  sturm: 0.1 },
+    { ab: 200,  alle: [1.35, 1.9], tempo: 65,  leiterChance: 0.35, sturm: 0.15 },
+    { ab: 300,  alle: [1.1, 1.55], tempo: 72,  leiterChance: 0.4,  sturm: 0.25 },
+    { ab: 500,  alle: [0.9, 1.25], tempo: 80,  leiterChance: 0.45, sturm: 0.35 },
+    { ab: 700,  alle: [0.72, 1.0], tempo: 88,  leiterChance: 0.5,  sturm: 0.4 },
+    { ab: 1000, alle: [0.58, 0.85], tempo: 96, leiterChance: 0.55, sturm: 0.45 },
   ],
-  maxWolken: 18,
-  ersteWolke: 1.5,           // Sekunden bis zur ersten Wolke
+  maxWolken: 16,
+  ersteWolke: 2.0,           // Sekunden bis zur ersten Wolke
 
-  /* Zufällige Ereignisse – immer mit kurzer Ankündigung, nie zwei gleichzeitig,
-     mit der Höhe häufiger. Zum Testen: ?test=endlos-500-gewitter oder ?test=endlos-500-dunkel */
+  /* Ereignisse – immer mit kurzer Ankündigung, nie zwei gleichzeitig.
+     Die ersten beiden kommen garantiert (erstesGewitter, erstesDunkel), danach
+     zufällig und mit der Höhe häufiger (abstand).
+     Zum Testen sofort auslösen: ?test=endlos-graf, ?test=endlos-dunkel
+     (auch mit Höhe, z. B. ?test=endlos-500-graf, oder zu zweit: ?test=endlos-koop-dunkel) */
   ereignisse: {
-    erstesNach: [70, 110],   // so viele Meter nach dem Start kommt das erste Ereignis
-    abstand: [               // so viele Meter liegen zwischen dem Ende eines Ereignisses und dem nächsten
+    erstesGewitter: [150, 250],  // zwischen diesen Höhen (Meter) kommt garantiert das erste "Graf Gewitter kommt!"
+    erstesDunkel: [300, 400],    // ... und das erste "Das Licht geht aus!"
+    erstesNach: [70, 110],   // nur beim Test-Start in der Höhe (?test=endlos-500): Meter bis zum ersten Ereignis
+    abstand: [               // nach den beiden ersten: so viele Meter liegen zwischen dem Ende eines Ereignisses und dem nächsten
       { ab: 0,   meter: [150, 220] },
       { ab: 300, meter: [110, 160] },
       { ab: 600, meter: [80, 120] },
@@ -456,7 +461,7 @@ Spiel.CONFIG.endlos = {
     },
     // "Das Licht geht aus!": dunkel, man sieht nur im Lichtkegel der Taschenlampe
     dunkel: {
-      ab: 500,               // erst ab dieser Höhe (Meter)
+      ab: 300,               // zufällig erst ab dieser Höhe (Meter); das erste kommt garantiert, siehe erstesDunkel
       laenge: [150, 200],    // so viele Meter lang bleibt es dunkel
       einblenden: 1.0,       // Sekunden für das Dunkelwerden / Hellwerden
       kegelLaenge: 150,      // so weit reicht der Lichtkegel
