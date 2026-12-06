@@ -83,7 +83,8 @@
         knopf('einstellungen', 'Einstellungen') +
         knopf('anleitung', 'Anleitung') +
         (TEST ? knopf('testStufen', '🧪 Stufe wählen (Test)') : '') +
-        '<p class="rekord">Rekord ' + Spiel.SPEICHER_MODI.map(function (m) { return Spiel.modusDaten(m).name + ': ' + sp.highscore(m); }).join(' · ') + '</p>';
+        '<p class="rekord">Rekord ' + Spiel.SPEICHER_MODI.map(function (m) { return Spiel.modusDaten(m).name + ': ' + sp.highscore(m); }).join(' · ') + '</p>' +
+        '<p class="version">Version ' + Spiel.VERSION + '</p>';
     },
     // Test-Modus: jede Stufe jedes Modus direkt starten (wird nicht gespeichert)
     testStufen: function () {

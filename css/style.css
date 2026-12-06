@@ -53,6 +53,7 @@ body {
 .karte h1 { font-size: 2.2em; line-height: 1.1; margin-bottom: 0.2em; }
 .karte h2 { font-size: 1.7em; margin-bottom: 0.2em; }
 .karte .untertitel { opacity: 0.85; font-size: 0.95em; }
+.karte .version { opacity: 0.5; font-size: 0.75em; margin-top: 0.3em; }
 .karte .gross { font-size: 1.4em; font-weight: 700; }
 .karte .rekord { color: #ffe766; font-weight: 700; margin-top: 0.3em; }
 .karte .klein { font-size: 0.8em; opacity: 0.75; margin-top: -0.3em; }

@@ -21,5 +21,6 @@ Auswählen unter „Aussehen“, in der Farbwahl für zwei Spieler und in der On
 
 ## Für Entwickler
 - Alle Spielwerte stehen in `js/config.js` (z. B. `Spiel.CONFIG.endlos`, `Spiel.CONFIG.accessoires`).
+- **Bei jedem Update** `Spiel.VERSION` in `js/config.js` und alle `?v=...` in `index.html` um 1 erhöhen, sonst lädt der Browser alte Dateien (siehe `STORY-PLAN.md`). Die Version steht unten im Hauptmenü.
 - Neues Accessoire: Eintrag in `js/config.js` + Zeichenfunktion in `js/accessoires.js` (`ZEICHNER`).
 - Test-Adressen: `?test=endlos`, `?test=endlos-koop`, `?test=endlos-500`, `?test=endlos-graf`, `?test=endlos-dunkel` (Ereignis sofort; auch `?test=endlos-500-graf`, `?test=endlos-koop-dunkel`), `?test=koop-2` (Test-Spiele speichern nichts).
