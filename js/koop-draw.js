@@ -60,6 +60,7 @@
 
     // Stufe 4: geworfene Eiswaffeln, einschlagende Blitze, Lebensbalken
     if (bossKampf) {
+      zeichneZielhilfe(ctx, z);
       (z.wuerfe || []).forEach(function (w) { zeichneWurf(ctx, w, z.animZeit); });
       zeichneBlitze(ctx, z, false);
       zeichneBossBalken(ctx, z);
@@ -501,6 +502,27 @@
       ctx.lineJoin = 'round';
       ctx.strokeStyle = 'rgba(255, 250, 180, 0.55)'; ctx.lineWidth = 8; ctx.stroke();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+    });
+  }
+
+  /* Zielhilfe: Wer eine Eiswaffel trägt, sieht eine gestrichelte Linie nach oben
+     (so fliegt sie). Golden = Graf Gewitter ist genau darüber -> jetzt werfen! */
+  function zeichneZielhilfe(ctx, z) {
+    const b = z.boss;
+    if (b.platzt > 0) return;
+    z.spieler.forEach(function (sp) {
+      if (sp.traegt < 0 || sp.getroffen > 0) return;
+      const g = z.gegenstaende.find(function (x) { return x.id === sp.traegt; });
+      if (!g || g.art !== 'eiswaffel') return;
+      const x = sp.x + sp.blick * 4;
+      const trifft = Math.abs(x - b.x) < K.boss.trefferRadius - 4;
+      ctx.save();
+      ctx.setLineDash([4, 6]);
+      ctx.lineDashOffset = -z.animZeit * 30;              // Striche wandern nach oben
+      ctx.strokeStyle = trifft ? 'rgba(255, 231, 102, 0.9)' : 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = trifft ? 2 : 1.2;
+      ctx.beginPath(); ctx.moveTo(x, sp.y - 26); ctx.lineTo(x, b.y - 4); ctx.stroke();
+      ctx.restore();
     });
   }
 

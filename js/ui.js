@@ -106,10 +106,12 @@
     },
     geschafft: function () {
       const g = game();
+      const naechste = g.modusDaten().stufen[g.stufeIndex + 1];   // im Koop mit Titel
       return '<h2>' + (g.stufeIndex + 1) + '. Stufe geschafft!</h2>' +
         '<p>Restzeit-Bonus: ' + g.letzterBonus + ' (' + g.letzteRestzeit + ' s übrig)</p>' +
         '<p>Punkte: ' + g.punkte + '</p>' +
-        knopf('weiter', 'Weiter zu Stufe ' + (g.stufeIndex + 2));
+        knopf('weiter', 'Weiter zu Stufe ' + (g.stufeIndex + 2)) +
+        (naechste && naechste.titel ? '<p class="klein">Als Nächstes: <b>' + naechste.titel + '</b></p>' : '');
     },
     gameover: function () {
       return '<h1>Game Over</h1>' +
@@ -136,9 +138,11 @@
     return '<div class="intro">' +
       '<p class="intro-zeile" style="--v:0"><b>Lilu</b> und <b>Blubb</b> halten zusammen!</p>' +
       '<p class="intro-zeile" style="--v:1">Löst die Aufgaben gemeinsam und holt das Sternenlicht zurück – es reicht, wenn <b>einer</b> von euch hinkommt.</p>' +
+      '<p class="intro-zeile klein" style="--v:1">' + C.koop.stufen.length + ' Stufen: ' +
+        C.koop.stufen.map(function (s) { return s.titel; }).join(', ').replace(/, ([^,]*)$/, ' und zum Schluss: <b>$1</b>') + '!</p>' +
       '<p class="intro-zeile klein" style="--v:2">Ihr habt ' + C.koop.leben + ' gemeinsame Leben. Wer getroffen wird, fängt unten neu an – der andere spielt weiter.</p>' +
       '<div class="intro-steuerung intro-zeile" style="--v:3">' + spalte(L) + spalte(B) + '</div>' +
-      '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen, weitergeben, rühren (halten), Blasen schießen oder Eis werfen ·<b>Esc</b> Pause' +
+      '<p class="intro-zeile klein" style="--v:4">Aktion = Hebel umlegen, aufheben, ablegen, weitergeben, rühren (halten), Blasen schießen oder Eis werfen · <b>Esc</b> Pause' +
         '<span class="nur-touch-text"><br>Lilu geht auch per Touch: Joystick links, ⇧ springen, ✋ Aktion</span></p>' +
       knopf('introWeiter', 'Los geht\'s!') +
       '<p class="intro-weiter">oder beliebige Taste / irgendwo tippen</p>' +
