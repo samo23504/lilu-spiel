@@ -1,9 +1,10 @@
 /* =========================================================
    cloud.js – Die dunklen Wolken von Graf Gewitter.
+   Eine Wolke ist ein einfaches Daten-Objekt (siehe player.js).
    Position (x, y) = Mittelpunkt der Wolke. Zustände:
      'rollen' rollt einen Träger bergab
      'fallen' fällt vom Trägerende eine Etage tiefer
-     'leiter' gleitet eine Leiter hinunter
+     'leiter' gleitet eine Leiter hinunter (w.leiter = Nummer der Leiter)
      'weg'    ist verschwunden und wird gelöscht
    ========================================================= */
 
@@ -11,105 +12,110 @@
   'use strict';
 
   const C = Spiel.CONFIG;
+  const F = Spiel.physik = Spiel.physik || {};
 
-  Spiel.Wolke = function (level, traeger, x, tempo, leiterChance, sturm) {
-    this.r = C.wolke.radius;
-    this.sturm = !!sturm;          // Sturmwolke: hüpft beim Rollen
-    this.huepfPhase = 0;           // 0..1 innerhalb eines Hüpfers
-    this.huepf = 0;                // aktuelle Hüpfhöhe über dem Träger
-    this.traeger = traeger;
-    this.x = x;
-    this.y = Spiel.traegerY(level.traeger[traeger], x) - this.r;
-    this.tempo = tempo;
-    this.leiterChance = leiterChance;
-    this.zustand = 'rollen';
-    this.richtung = Spiel.gefaelle(level.traeger[traeger]) || 1;
-    this.vx = 0;
-    this.vy = 0;
-    this.leiter = null;
-    this.drehung = 0;              // für die Roll-Animation
-    this.gepruefteLeitern = [];    // an diesen Leitern wurde schon "gewürfelt"
+  /** Neue Wolke. id = eindeutige Nummer (für Sprung-Punkte). */
+  F.wolkeNeu = function (level, traeger, x, tempo, leiterChance, sturm, id) {
+    const r = C.wolke.radius;
+    return {
+      id: id,
+      r: r,
+      sturm: !!sturm,          // Sturmwolke: hüpft beim Rollen
+      huepfPhase: 0,           // 0..1 innerhalb eines Hüpfers
+      huepf: 0,                // aktuelle Hüpfhöhe über dem Träger
+      traeger: traeger,
+      x: x,
+      y: Spiel.traegerY(level.traeger[traeger], x) - r,
+      tempo: tempo,
+      leiterChance: leiterChance,
+      zustand: 'rollen',
+      richtung: Spiel.gefaelle(level.traeger[traeger]) || 1,
+      vx: 0,
+      vy: 0,
+      leiter: -1,
+      drehung: 0,              // für die Roll-Animation
+      gepruefteLeitern: [],    // an diesen Leitern (Nummern) wurde schon "gewürfelt"
+    };
   };
 
-  const W = Spiel.Wolke.prototype;
-
-  W.update = function (dt, level) {
-    if (this.zustand === 'rollen') this.rolle(dt, level);
-    else if (this.zustand === 'fallen') this.falle(dt, level);
-    else if (this.zustand === 'leiter') this.gleite(dt, level);
+  F.wolkeSchritt = function (w, level, dt) {
+    if (w.zustand === 'rollen') rolle(w, dt, level);
+    else if (w.zustand === 'fallen') falle(w, dt, level);
+    else if (w.zustand === 'leiter') gleite(w, dt, level);
   };
 
-  W.rolle = function (dt, level) {
-    const t = level.traeger[this.traeger];
-    this.richtung = Spiel.gefaelle(t) || this.richtung;
-    const altX = this.x;
-    this.x += this.richtung * this.tempo * dt;
-    this.drehung += this.richtung * this.tempo * dt / this.r;
+  function rolle(w, dt, level) {
+    const t = level.traeger[w.traeger];
+    w.richtung = Spiel.gefaelle(t) || w.richtung;
+    const altX = w.x;
+    w.x += w.richtung * w.tempo * dt;
+    w.drehung += w.richtung * w.tempo * dt / w.r;
 
     // Kommt die Wolke an einer Leiter nach unten vorbei? Dann zufällig hinunter.
-    for (const L of level.leitern) {
-      if (L.oben !== this.traeger || this.gepruefteLeitern.indexOf(L) >= 0) continue;
-      const ueberquert = (altX - L.x) * (this.x - L.x) <= 0;
+    for (let i = 0; i < level.leitern.length; i++) {
+      const L = level.leitern[i];
+      if (L.oben !== w.traeger || w.gepruefteLeitern.indexOf(i) >= 0) continue;
+      const ueberquert = (altX - L.x) * (w.x - L.x) <= 0;
       if (!ueberquert) continue;
-      this.gepruefteLeitern.push(L);
-      if (Math.random() < this.leiterChance) {
-        this.zustand = 'leiter';
-        this.leiter = L;
-        this.x = L.x;
-        this.huepf = 0;
-        this.huepfPhase = 0;
-        this.y = Spiel.traegerY(t, L.x) - this.r;
+      w.gepruefteLeitern.push(i);
+      if (Math.random() < w.leiterChance) {
+        w.zustand = 'leiter';
+        w.leiter = i;
+        w.x = L.x;
+        w.huepf = 0;
+        w.huepfPhase = 0;
+        w.y = Spiel.traegerY(t, L.x) - w.r;
         return;
       }
     }
 
-    if (Spiel.aufTraeger(t, this.x)) {
-      if (this.sturm) {
+    if (Spiel.aufTraeger(t, w.x)) {
+      if (w.sturm) {
         // Hüpfen in Bögen: Höhe folgt einer Sinus-Kurve
-        this.huepfPhase = (this.huepfPhase + dt / C.wolke.sturmHuepfDauer) % 1;
-        this.huepf = Math.sin(this.huepfPhase * Math.PI) * C.wolke.sturmHuepfHoehe;
+        w.huepfPhase = (w.huepfPhase + dt / C.wolke.sturmHuepfDauer) % 1;
+        w.huepf = Math.sin(w.huepfPhase * Math.PI) * C.wolke.sturmHuepfHoehe;
       }
-      this.y = Spiel.traegerY(t, this.x) - this.r - this.huepf;
+      w.y = Spiel.traegerY(t, w.x) - w.r - w.huepf;
     } else {
       // Ende des Trägers erreicht -> hinunterfallen
-      this.zustand = 'fallen';
-      this.vx = this.richtung * this.tempo * 0.6;
-      this.vy = 0;
-      this.huepf = 0;
-      this.huepfPhase = 0;
+      w.zustand = 'fallen';
+      w.vx = w.richtung * w.tempo * 0.6;
+      w.vy = 0;
+      w.huepf = 0;
+      w.huepfPhase = 0;
     }
-  };
+  }
 
-  W.falle = function (dt, level) {
-    this.vy += C.wolke.fallSchwerkraft * dt;
-    this.x += this.vx * dt;
-    this.drehung += this.vx * dt / this.r;
-    const altY = this.y;
-    this.y += this.vy * dt;
-    const i = Spiel.findeLandung(level, this.x, altY + this.r, this.y + this.r);
-    if (i >= 0) this.lande(level, i);
+  function falle(w, dt, level) {
+    w.vy += C.wolke.fallSchwerkraft * dt;
+    w.x += w.vx * dt;
+    w.drehung += w.vx * dt / w.r;
+    const altY = w.y;
+    w.y += w.vy * dt;
+    const i = Spiel.findeLandung(level, w.x, altY + w.r, w.y + w.r);
+    if (i >= 0) lande(w, level, i);
     // aus dem Bild gerollt -> weg
-    if (this.y > C.hoehe + 40 || this.x < -40 || this.x > C.breite + 40) this.zustand = 'weg';
-  };
+    if (w.y > C.hoehe + 40 || w.x < -40 || w.x > C.breite + 40) w.zustand = 'weg';
+  }
 
-  W.gleite = function (dt, level) {
-    const L = this.leiter;
-    this.y += this.tempo * C.wolke.leiterTempoFaktor * dt;
+  function gleite(w, dt, level) {
+    const L = level.leitern[w.leiter];
+    w.y += w.tempo * C.wolke.leiterTempoFaktor * dt;
     const boden = Spiel.traegerY(level.traeger[L.unten], L.x);
-    if (this.y + this.r >= boden) this.lande(level, L.unten);
-  };
+    if (w.y + w.r >= boden) lande(w, level, L.unten);
+  }
 
-  W.lande = function (level, i) {
-    this.traeger = i;
-    this.zustand = 'rollen';
-    this.y = Spiel.traegerY(level.traeger[i], this.x) - this.r;
-    this.leiter = null;
-    this.gepruefteLeitern = [];
-    this.vy = 0;
-  };
+  function lande(w, level, i) {
+    w.traeger = i;
+    w.zustand = 'rollen';
+    w.y = Spiel.traegerY(level.traeger[i], w.x) - w.r;
+    w.leiter = -1;
+    w.gepruefteLeitern = [];
+    w.vy = 0;
+  }
 
   /** Mittelpunkt und Radius des (kleineren) Trefferkreises. */
-  W.trefferkreis = function () {
-    return { x: this.x, y: this.y, r: this.r * C.wolke.trefferFaktor };
+  F.wolkeTrefferkreis = function (w) {
+    return { x: w.x, y: w.y, r: w.r * C.wolke.trefferFaktor };
   };
 })();

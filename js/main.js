@@ -119,7 +119,7 @@
   let kameraLevel = null;
   function aktualisiereKamera(dt) {
     if (!ansicht.kamera) { ansicht.kameraY = 0; return; }
-    const g = Spiel.game, sp = g.spieler;
+    const g = Spiel.spiel, sp = g.spieler;
     const ziel = Spiel.begrenze(sp.y - ansicht.sichtH * C.touch.kameraLilu, 0, C.hoehe - ansicht.sichtH);
     if (g.level !== kameraLevel) { ansicht.kameraY = ziel; kameraLevel = g.level; }
     else ansicht.kameraY += (ziel - ansicht.kameraY) * (1 - Math.exp(-dt * C.touch.kameraTempo));
@@ -133,7 +133,7 @@
     el(id).textContent = wert;
   }
   function aktualisiereHud() {
-    const g = Spiel.game;
+    const g = Spiel.spiel;
     // Countdown: ab 10 Sekunden rot und pulsierend
     setzeHud('hud-zeit', String(Math.ceil(g.zeitRest)));
     el('hud-zeit').classList.toggle('knapp', g.zeitRest <= 10);
@@ -178,13 +178,13 @@
     } else {
       rest += dt;
       while (rest >= C.physikSchritt) {
-        Spiel.game.update(C.physikSchritt);
+        Spiel.spiel.update(C.physikSchritt);
         rest -= C.physikSchritt;
       }
     }
     Spiel.ui.pruefeSpielzustand();
     // Schwer-Modus: auch der Seitenhintergrund wird rot (siehe style.css)
-    document.body.classList.toggle('schwer', Spiel.game.modusDaten().look === 'lava');
+    document.body.classList.toggle('schwer', Spiel.spiel.modusDaten().look === 'lava');
 
     aktualisiereKamera(dt);
     // Alles löschen (am Handy liegt neben/unter dem Spielfeld der Seiten-Hintergrund),
@@ -194,7 +194,7 @@
     const dpr = ansicht.k / ansicht.s;
     ctx.setTransform(ansicht.k, 0, 0, ansicht.k, Math.round(ansicht.offX * dpr),
                      Math.round((ansicht.offY - ansicht.kameraY * ansicht.s) * dpr));
-    Spiel.zeichne(ctx, Spiel.game);
+    Spiel.zeichne(ctx, Spiel.spiel);
     aktualisiereHud();
     requestAnimationFrame(bild);
   }
@@ -203,9 +203,9 @@
   if (Spiel.DEBUG) {
     window.addEventListener('keydown', function (e) {
       const n = parseInt(e.key, 10);
-      if (n >= 1 && n <= Spiel.game.modusDaten().stufen.length && !Spiel.ui.offen()) {
-        Spiel.game.geschummelt = true;   // übersprungene Stufen -> dieses Spiel wird nicht gespeichert
-        Spiel.game.starteStufe(n - 1);
+      if (n >= 1 && n <= Spiel.spiel.modusDaten().stufen.length && !Spiel.ui.offen()) {
+        Spiel.spiel.geschummelt = true;   // übersprungene Stufen -> dieses Spiel wird nicht gespeichert
+        Spiel.spiel.starteStufe(n - 1);
       }
     });
   }

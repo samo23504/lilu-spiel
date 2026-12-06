@@ -159,7 +159,7 @@
      - Schwer: düster (Moll, harter Bass)
      Alle Werte stehen in config.js unter modi.*.musik. */
   function stimmung() {
-    const g = Spiel.game;
+    const g = Spiel.spiel;
     const m = g.modusDaten().musik;
     const eilig = g.aktiv && (g.zustand === 'spielen' || g.zustand === 'getroffen') && g.zeitRest <= 10;
     let bpm = m.grundTempo + g.stufeIndex * m.proStufe;

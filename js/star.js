@@ -3,15 +3,17 @@
    Erscheint ab und zu auf einer zufälligen Plattform und
    verschwindet nach einiger Zeit wieder. Wer ihn einsammelt,
    ist ein paar Sekunden unverwundbar (siehe CONFIG.stern).
+   Der Stern ist ein einfaches Daten-Objekt (siehe player.js).
    ========================================================= */
 
 (function () {
   'use strict';
 
   const C = Spiel.CONFIG;
+  const F = Spiel.physik = Spiel.physik || {};
 
   /** Erzeugt einen Stern an einer zufälligen, erreichbaren Stelle. */
-  Spiel.Stern = function (level) {
+  F.sternNeu = function (level) {
     // Nicht auf der Zielplattform und nicht auf der Ebene von Graf Gewitter
     const erlaubt = [];
     level.traeger.forEach(function (t, i) {
@@ -20,28 +22,18 @@
     const nr = erlaubt[Math.floor(Math.random() * erlaubt.length)];
     const t = level.traeger[nr];
     const links = Math.min(t.x1, t.x2) + 30, rechts = Math.max(t.x1, t.x2) - 30;
-
-    this.traeger = nr;
-    this.x = Spiel.zufall(links, rechts);
-    this.y = Spiel.traegerY(t, this.x) - 14;   // schwebt etwas über dem Träger
-    this.r = C.stern.radius;
-    this.alter = 0;
+    const x = Spiel.zufall(links, rechts);
+    return { traeger: nr, x: x, y: Spiel.traegerY(t, x) - 14, r: C.stern.radius, alter: 0 };
   };
 
-  const S = Spiel.Stern.prototype;
-
   /** Gibt false zurück, wenn der Stern verschwunden ist. */
-  S.update = function (dt) {
-    this.alter += dt;
-    return this.alter < C.stern.lebensdauer;
+  F.sternSchritt = function (s, dt) {
+    s.alter += dt;
+    return s.alter < C.stern.lebensdauer;
   };
 
   /** In den letzten 2 Sekunden blinkt der Stern, bevor er verschwindet. */
-  S.blinktGleichWeg = function () {
-    return C.stern.lebensdauer - this.alter < 2;
-  };
+  F.sternBlinkt = function (s) { return C.stern.lebensdauer - s.alter < 2; };
 
-  S.trefferkreis = function () {
-    return { x: this.x, y: this.y, r: this.r };
-  };
+  F.sternTrefferkreis = function (s) { return { x: s.x, y: s.y, r: s.r }; };
 })();

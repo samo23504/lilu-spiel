@@ -25,16 +25,12 @@
   };
 
   Spiel.zeichne = function (ctx, g) {
+    // Koop-Spiel? Das zeichnet koop-draw.js (mit denselben Mal-Helfern, siehe Spiel.mal unten)
+    if (g.zeichne) { g.zeichne(ctx); return; }
     // Deko (funkelnde Sterne, ziehende Wolken) läuft auch im Menü weiter -> echte Uhrzeit
     const deko = performance.now() / 1000;
     const lava = g.modusDaten().look === 'lava';   // Schwer-Modus: bedrohlicher Look
-    const B = kulisse();                              // ganzes Fenster, auch neben dem Spielfeld
-    kopiereZwischenbild(ctx, himmelBild(ctx, lava, B), B);
-    zeichneMond(ctx, g.level, lava);
-    zeichneHimmelsDeko(ctx, deko, lava, B);
-    if (lava) zeichneLava(ctx, deko, B);
-    kopiereZwischenbild(ctx, levelBild(ctx, g.level), SPIELFELD);
-    if (lava) zeichneFunken(ctx, deko, B);
+    zeichneHintergrund(ctx, g.level, lava, deko);
 
     zeichneZiel(ctx, g, deko);
     zeichneEis(ctx, g);
@@ -48,8 +44,19 @@
     zeichneEisPfeil(ctx, g);
     if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g);
     // "Stufe N" am Anfang – nicht, solange ein Menü darüber liegt
-    if (g.zustand === 'spielen' && g.zeit < 1.6 && !Spiel.ui.offen()) zeichneBanner(ctx, g);
+    if (g.zustand === 'spielen' && g.zeit < 1.6 && !Spiel.ui.offen()) zeichneBanner(ctx, g.stufe.name, g.zeit);
   };
+
+  /** Himmel, Deko, (Lava) und Plattformen mit Leitern – füllt das ganze Fenster. */
+  function zeichneHintergrund(ctx, level, lava, deko) {
+    const B = kulisse();                              // ganzes Fenster, auch neben dem Spielfeld
+    kopiereZwischenbild(ctx, himmelBild(ctx, lava, B), B);
+    zeichneMond(ctx, level, lava);
+    zeichneHimmelsDeko(ctx, deko, lava, B);
+    if (lava) zeichneLava(ctx, deko, B);
+    kopiereZwischenbild(ctx, levelBild(ctx, level), SPIELFELD);
+    if (lava) zeichneFunken(ctx, deko, B);
+  }
 
   /* ================= Zwischenbilder (Cache) ================= */
 
@@ -481,7 +488,7 @@
     const wuetend = b.ausholen > 0;
     const zittern = wuetend ? Math.sin(b.zeit * 60) * 1.8 : 0;
     const schweben = wuetend ? 0 : Math.sin(b.zeit * 2) * 1.5;
-    const blick = Math.sign(b.level.wurfX - b.x) || 1;   // schaut dorthin, wo er wirft
+    const blick = Math.sign(b.wurfX - b.x) || 1;   // schaut dorthin, wo er wirft
     const zwischendurch = lava && (b.zeit % 2.3) < 0.18;  // gelegentliche Blitze
 
     ctx.save();
@@ -614,7 +621,7 @@
   // Goldener Stern mit freundlichem Gesicht; wippt und leuchtet.
   // Kurz bevor er verschwindet, blinkt er.
   function zeichneStern(ctx, s, zeit) {
-    if (s.blinktGleichWeg() && Math.floor(zeit * 8) % 2 === 0) return;
+    if (Spiel.physik.sternBlinkt(s) &&Math.floor(zeit * 8) % 2 === 0) return;
     ctx.save();
     ctx.translate(s.x, s.y + Math.sin(zeit * 3) * 2);
     const schein = ctx.createRadialGradient(0, 0, 2, 0, 0, 16);
@@ -697,6 +704,7 @@
      o.haut/o.bauch: Farben (für Regenbogen und Treffer-Flackern) */
   function maleLilu(ctx, o) {
     if (o.pose === 'leiter') { maleLiluRuecken(ctx, o); return; }
+    const P = o.farben || LILU;   // Farbpalette (Lilu rosa, Blubb blau)
     const t = o.zeit;
     const lauf = o.pose === 'laufen';
     const luft = o.pose === 'luft';
@@ -717,7 +725,7 @@
     ctx.lineCap = 'round';
 
     // Schwanz mit heller Flosse
-    ctx.fillStyle = o.haut; ctx.strokeStyle = LILU.rand; ctx.lineWidth = 0.8;
+    ctx.fillStyle = o.haut; ctx.strokeStyle = P.rand; ctx.lineWidth = 0.8;
     ctx.beginPath();
     ctx.moveTo(-5, -10);
     ctx.quadraticCurveTo(-11, -13 + schwanz, -15, -9 + schwanz);
@@ -732,7 +740,7 @@
     const bein = function (x, phase, dunkel) {
       const hub = lauf ? Math.max(0, Math.sin(o.phase + phase)) * 2 : 0;
       const vor = lauf ? Math.cos(o.phase + phase) * 1.5 : 0;
-      ctx.fillStyle = dunkel ? LILU.rand : o.haut;
+      ctx.fillStyle = dunkel ? P.rand : o.haut;
       ctx.beginPath();
       if (luft) ctx.ellipse(x - 1.5, -2.5, 2.4, 1.5, 0.6, 0, PI2);
       else ctx.ellipse(x + vor, -1.4 - hub, 1.8, 1.6, 0, 0, PI2);
@@ -742,7 +750,7 @@
     bein(3, 0, true);
 
     // Körper und Bauch
-    ctx.fillStyle = o.haut; ctx.strokeStyle = LILU.rand; ctx.lineWidth = 0.8;
+    ctx.fillStyle = o.haut; ctx.strokeStyle = P.rand; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.ellipse(-0.5, -6.5, 7, 5, 0, 0, PI2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = o.bauch;
     ctx.beginPath(); ctx.ellipse(0.5, -4.8, 4.5, 2.6, 0, 0, PI2); ctx.fill();
@@ -750,28 +758,28 @@
     bein(5, Math.PI, false);
 
     // Kiemen-Büschel: drei hinten, drei vorne, wackeln sanft
-    maleKiemen(ctx, 2.5, -14.5, [-3.0, -2.55, -2.1], 11, t);
-    maleKiemen(ctx, 3, -14.5, [-1.05, -0.62, -0.2], 11.5, t + 1);
+    maleKiemen(ctx, 2.5, -14.5, [-3.0, -2.55, -2.1], 11, t, P);
+    maleKiemen(ctx, 3, -14.5, [-1.05, -0.62, -0.2], 11.5, t + 1, P);
 
     // Großer runder Kopf
-    ctx.fillStyle = o.haut; ctx.strokeStyle = LILU.rand; ctx.lineWidth = 0.8;
+    ctx.fillStyle = o.haut; ctx.strokeStyle = P.rand; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.ellipse(3, -14, 7.5, 6, 0, 0, PI2); ctx.fill(); ctx.stroke();
 
     // Augen (blinzeln alle paar Sekunden), Bäckchen, Lächeln
     const blinzeln = (t % 3.7) < 0.13;
-    ctx.fillStyle = LILU.auge; ctx.strokeStyle = LILU.auge; ctx.lineWidth = 1;
+    ctx.fillStyle = P.auge; ctx.strokeStyle = P.auge; ctx.lineWidth = 1;
     for (const ax of [0.8, 6.6]) {
       if (blinzeln) { ctx.beginPath(); ctx.moveTo(ax - 1.5, -15); ctx.lineTo(ax + 1.5, -15); ctx.stroke(); }
       else {
         ctx.beginPath(); ctx.arc(ax, -15, 1.7, 0, PI2); ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.arc(ax + 0.6, -15.7, 0.65, 0, PI2); ctx.fill();
-        ctx.fillStyle = LILU.auge;
+        ctx.fillStyle = P.auge;
       }
     }
     ctx.fillStyle = 'rgba(255, 105, 150, 0.45)';
     ctx.beginPath(); ctx.ellipse(8.6, -12.4, 1.8, 1.1, 0, 0, PI2); ctx.ellipse(-1.8, -12.4, 1.5, 1, 0, 0, PI2); ctx.fill();
-    ctx.strokeStyle = LILU.auge; ctx.lineWidth = 0.8;
+    ctx.strokeStyle = P.auge; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.arc(3.8, -12.6, 1.6, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
     ctx.restore();
   }
@@ -780,13 +788,13 @@
   Spiel.LILU = LILU;
 
   // Ein Satz Kiemen: dicke rosa Äste mit hellen Spitzen
-  function maleKiemen(ctx, mx, my, winkel, laenge, t) {
+  function maleKiemen(ctx, mx, my, winkel, laenge, t, P) {
     ctx.lineCap = 'round';
     for (let i = 0; i < winkel.length; i++) {
       const w = winkel[i] + Math.sin(t * 5 + i) * 0.08;
       const x1 = mx + Math.cos(w) * 5, y1 = my + Math.sin(w) * 4.5;
       const x2 = mx + Math.cos(w) * laenge, y2 = my + Math.sin(w) * laenge * 0.9;
-      ctx.strokeStyle = LILU.kiemen; ctx.lineWidth = 2.2;
+      ctx.strokeStyle = P.kiemen; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
       // zwei kleine Seitenfransen -> sieht fedrig aus
       for (const f of [0.55, 0.8]) {
@@ -795,7 +803,7 @@
         ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(w + 0.9) * 2.2, fy + Math.sin(w + 0.9) * 2.2);
       }
       ctx.stroke();
-      ctx.fillStyle = LILU.kiemenSpitze;
+      ctx.fillStyle = P.kiemenSpitze;
       ctx.beginPath(); ctx.arc(x2, y2, 1.3, 0, PI2); ctx.fill();
     }
   }
@@ -804,6 +812,7 @@
   function maleLiluRuecken(ctx, o) {
     const k = Math.sin(o.phase) * 2;   // Kletter-Bewegung hängt von der Höhe ab
     const t = o.zeit;
+    const P = o.farben || LILU;
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
@@ -812,7 +821,7 @@
     ctx.beginPath(); ctx.moveTo(0, -4); ctx.quadraticCurveTo(Math.sin(t * 3) * 3, 0, Math.sin(t * 3 + 1) * 2, 4); ctx.stroke();
 
     // Arme und Beine
-    ctx.strokeStyle = LILU.rand; ctx.lineWidth = 2.6;
+    ctx.strokeStyle = P.rand; ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(-4, -10); ctx.lineTo(-7, -15 + k);
     ctx.moveTo(4, -10); ctx.lineTo(7, -15 - k);
@@ -821,21 +830,23 @@
     ctx.stroke();
 
     // Körper
-    ctx.fillStyle = o.haut; ctx.strokeStyle = LILU.rand; ctx.lineWidth = 0.8;
+    ctx.fillStyle = o.haut; ctx.strokeStyle = P.rand; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.ellipse(0, -7, 5.5, 6, 0, 0, PI2); ctx.fill(); ctx.stroke();
 
     // Kiemen auf beiden Seiten, dann Hinterkopf
-    maleKiemen(ctx, 0, -15, [-2.9, -2.5, -2.1], 10, t);
-    maleKiemen(ctx, 0, -15, [-0.24, -0.64, -1.04], 10, t + 1);
-    ctx.fillStyle = o.haut; ctx.strokeStyle = LILU.rand;
+    maleKiemen(ctx, 0, -15, [-2.9, -2.5, -2.1], 10, t, P);
+    maleKiemen(ctx, 0, -15, [-0.24, -0.64, -1.04], 10, t + 1, P);
+    ctx.fillStyle = o.haut; ctx.strokeStyle = P.rand;
     ctx.beginPath(); ctx.ellipse(0, -15, 7, 5.8, 0, 0, PI2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
     ctx.beginPath(); ctx.ellipse(-2, -17, 3, 1.8, -0.3, 0, PI2); ctx.fill();
     ctx.restore();
   }
 
-  function zeichneSpieler(ctx, sp, zeit) {
+  /** Zeichnet eine Spielfigur. farben = Palette (Standard: Lilu). */
+  function zeichneSpieler(ctx, sp, zeit, farben) {
     const c = C.spieler;
+    const P = farben || LILU;
     // Stern-Kraft: Regenbogen-Farbe; in der letzten Sekunde schnelles Warnblinken
     let regenbogen = sp.sternZeit > 0;
     if (regenbogen && sp.sternZeit < C.stern.warnZeit && Math.floor(zeit * 12) % 2 === 0) regenbogen = false;
@@ -865,8 +876,9 @@
       vy: sp.vy,
       phase: pose === 'leiter' ? sp.y * 0.35 : sp.laufZeit * 14,
       zeit: zeit,
-      haut: regenbogen ? 'hsl(' + farbton + ', 90%, 78%)' : LILU.haut,
-      bauch: regenbogen ? 'hsl(' + ((farbton + 60) % 360) + ', 90%, 88%)' : LILU.bauch,
+      farben: P,
+      haut: regenbogen ? 'hsl(' + farbton + ', 90%, 78%)' : P.haut,
+      bauch: regenbogen ? 'hsl(' + ((farbton + 60) % 360) + ', 90%, 88%)' : P.bauch,
     });
     ctx.restore();
 
@@ -886,8 +898,13 @@
   /* Treffer-Animation: Lilu hüpft hoch, dreht sich, flackert weiß,
      und kleine Sternchen kreisen um sie herum. */
   function zeichneTreffer(ctx, g) {
-    const sp = g.spieler, c = C.spieler;
     const p = 1 - g.trefferTimer / C.treffer.animDauer;   // Fortschritt 0 → 1
+    zeichneTrefferFigur(ctx, g.spieler, p, g.animZeit, g.trefferGrund === 'zeit' ? 'Zeit um!' : 'Autsch!');
+  }
+
+  /** Treffer-Animation einer Figur. p = Fortschritt 0 → 1, farben = Palette. */
+  function zeichneTrefferFigur(ctx, sp, p, zeit, text, farben) {
+    const c = C.spieler, P = farben || LILU;
     const hops = Math.sin(Math.min(p * 2, 1) * Math.PI) * 16;
     const mx = sp.x, my = sp.y - c.hoehe / 2 - hops;
     const weiss = Math.floor(p * 20) % 2 === 0;
@@ -897,8 +914,8 @@
     ctx.rotate(p * Math.PI * 4);
     ctx.translate(0, c.hoehe / 2);
     maleLilu(ctx, {
-      pose: 'luft', blick: sp.blick, vy: 0, phase: 0, zeit: g.animZeit,
-      haut: weiss ? '#ffffff' : LILU.haut, bauch: weiss ? '#ffffff' : LILU.bauch,
+      pose: 'luft', blick: sp.blick, vy: 0, phase: 0, zeit: zeit, farben: P,
+      haut: weiss ? '#ffffff' : P.haut, bauch: weiss ? '#ffffff' : P.bauch,
     });
     ctx.restore();
 
@@ -911,7 +928,7 @@
       sternPfad(ctx, 3, 1.3, 5); ctx.fill();
       ctx.restore();
     }
-    umrandeterText(ctx, g.trefferGrund === 'zeit' ? 'Zeit um!' : 'Autsch!', Spiel.begrenze(mx, 35, C.breite - 35), my - 30, 'bold 14px sans-serif', 1);
+    umrandeterText(ctx, text, Spiel.begrenze(mx, 35, C.breite - 35), my - 30, 'bold 14px sans-serif', 1);
   }
 
   /* ================= Texte ================= */
@@ -933,18 +950,36 @@
   }
 
   // "Stufe 3" groß einblenden, wenn eine Stufe beginnt (wächst kurz auf)
-  function zeichneBanner(ctx, g) {
-    const alpha = Math.min(1, (1.6 - g.zeit) * 2);
-    const s = 0.8 + Math.min(1, g.zeit * 5) * 0.2;
+  function zeichneBanner(ctx, text, zeit) {
+    const alpha = Math.min(1, (1.6 - zeit) * 2);
+    const s = 0.8 + Math.min(1, zeit * 5) * 0.2;
     ctx.save();
     // Mitte des sichtbaren Bereichs (am Handy kann die Kamera nur einen Teil zeigen)
     const a = Spiel.ansicht;
     ctx.translate(C.breite / 2, a ? a.kameraY + a.sichtH / 2 : C.hoehe / 2);
     ctx.scale(s, s);
     ctx.lineWidth = 5;
-    umrandeterText(ctx, g.stufe.name, 0, 0, 'bold 30px sans-serif', alpha);
+    umrandeterText(ctx, text, 0, 0, 'bold 30px sans-serif', alpha);
     ctx.restore();
   }
+
+  /* ================= Mal-Helfer für andere Dateien (z. B. koop-draw.js) ================= */
+  Spiel.mal = {
+    hintergrund: zeichneHintergrund,   // (ctx, level, lava, deko)
+    ziel: zeichneZiel,                 // (ctx, {level, zielFrei}, deko)
+    eis: zeichneEis,                   // (ctx, {eis, animZeit})
+    boss: zeichneBoss,                 // (ctx, boss, lava)
+    wolke: zeichneWolke,               // (ctx, wolke, zeit, lava)
+    stern: zeichneStern,               // (ctx, stern, zeit)
+    effekte: zeichneEffekte,           // (ctx, effekte)
+    figur: zeichneSpieler,             // (ctx, spieler, zeit, farben)
+    trefferFigur: zeichneTrefferFigur, // (ctx, spieler, fortschritt, zeit, text, farben)
+    texte: zeichneTexte,               // (ctx, texte)
+    text: umrandeterText,              // (ctx, text, x, y, schrift, alpha)
+    banner: zeichneBanner,             // (ctx, text, zeit)
+    sternPfad: sternPfad,              // (ctx, aussen, innen, zacken)
+    trefferzonen: function (ctx, g) { if (Spiel.DEBUG) zeichneTrefferzonen(ctx, g); },
+  };
 
   /* ================= Eis-Pfeil ================= */
 
@@ -997,13 +1032,16 @@
   function zeichneTrefferzonen(ctx, g) {
     ctx.strokeStyle = '#00ff88';
     ctx.lineWidth = 1;
-    const z = g.spieler.trefferzone();
-    ctx.strokeRect(z.x, z.y, z.b, z.h);
-    const bz = g.boss.trefferzone();
+    const F = Spiel.physik;
+    (g.spielerListe || [g.spieler]).forEach(function (sp) {
+      const z = F.spielerTrefferzone(sp);
+      ctx.strokeRect(z.x, z.y, z.b, z.h);
+    });
+    const bz = F.bossTrefferzone(g.boss);
     ctx.strokeRect(bz.x, bz.y, bz.b, bz.h);
-    if (g.stern) { const s = g.stern.trefferkreis(); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, PI2); ctx.stroke(); }
+    if (g.stern) { const s = F.sternTrefferkreis(g.stern);ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, PI2); ctx.stroke(); }
     for (const w of g.wolken) {
-      const k = w.trefferkreis();
+      const k = F.wolkeTrefferkreis(w);
       ctx.beginPath(); ctx.arc(k.x, k.y, k.r, 0, PI2); ctx.stroke();
     }
   }

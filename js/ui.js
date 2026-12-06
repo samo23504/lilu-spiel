@@ -22,7 +22,7 @@
   let introModus = null;       // Intro vor einem neuen Spiel: gewählter Modus; null = Anleitung aus dem Hauptmenü
   let introBereitAb = 0;       // kurze Sperre, damit der Auswahl-Klick das Intro nicht gleich überspringt
 
-  const game = function () { return Spiel.game; };
+  const game = function () { return Spiel.spiel; };   // das aktive Spiel (Einzel oder Koop)
   // Am Handy beim Losspielen in den Vollbildmodus wechseln (siehe touch.js)
   const vollbild = function () { if (Spiel.vollbild) Spiel.vollbild(); };
 

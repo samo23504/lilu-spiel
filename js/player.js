@@ -1,194 +1,218 @@
 /* =========================================================
-   player.js – Lilu: Laufen, Springen, Klettern.
+   player.js – Spielfigur: Laufen, Springen, Klettern.
+   Gilt für Lilu im Einzelspiel und für Lilu UND Blubb im Koop.
+
+   Die Figur ist ein einfaches Daten-Objekt (nur Zahlen, Texte,
+   Arrays) – so kann man es später mit JSON.stringify übers
+   Netz schicken. Die Funktionen hier verändern dieses Objekt.
+
    Position (x, y) = Mitte der FÜSSE. Zustände:
      'boden'  steht/läuft auf einem Träger
      'luft'   springt oder fällt
-     'leiter' klettert
+     'leiter' klettert (sp.leiter = Nummer der Leiter im Level)
    ========================================================= */
 
 (function () {
   'use strict';
 
   const C = Spiel.CONFIG;
+  const F = Spiel.physik = Spiel.physik || {};
 
-  Spiel.Spieler = function (level) {
-    const start = level.start;
-    this.x = start.x;
-    this.traeger = start.traeger;
-    this.y = Spiel.traegerY(level.traeger[start.traeger], start.x);
-    this.vx = 0;
-    this.vy = 0;
-    this.zustand = 'boden';
-    this.leiter = null;
-    this.blick = 1;            // 1 = schaut nach rechts, -1 = nach links
-    this.coyote = 0;           // Restzeit, in der ein Sprung noch erlaubt ist
-    this.puffer = 0;           // gemerkter Sprungwunsch
-    this.schutz = 0;           // Restzeit der Unverwundbarkeit nach Treffer
-    this.sternZeit = 0;        // Restzeit der Stern-Kraft
-    this.leiterSperre = 0;     // kurz nach einem Absprung keine Leiter greifen
-    this.sprungPunkte = new Set(); // Wolken, für die es in diesem Sprung schon Punkte gab
-    this.laufZeit = 0;         // für Animationen
+  /** Neue Figur am Start des Levels (oder an einem eigenen Startpunkt {x, traeger}). */
+  F.spielerNeu = function (level, start) {
+    start = start || level.start;
+    return {
+      x: start.x,
+      traeger: start.traeger,
+      y: Spiel.traegerY(level.traeger[start.traeger], start.x),
+      vx: 0,
+      vy: 0,
+      zustand: 'boden',
+      leiter: -1,            // Nummer der Leiter, auf der die Figur klettert (-1 = keine)
+      blick: 1,              // 1 = schaut nach rechts, -1 = nach links
+      coyote: 0,             // Restzeit, in der ein Sprung noch erlaubt ist
+      puffer: 0,             // gemerkter Sprungwunsch
+      schutz: 0,             // Restzeit der Unverwundbarkeit nach Treffer
+      sternZeit: 0,          // Restzeit der Stern-Kraft
+      leiterSperre: 0,       // kurz nach einem Absprung keine Leiter greifen
+      sprungPunkte: [],      // Nummern (id) der Wolken, für die es in diesem Sprung schon Punkte gab
+      laufZeit: 0,           // für Animationen
+    };
   };
 
-  const P = Spiel.Spieler.prototype;
-
-  /** Wird vom Spiel aufgerufen, wenn Springen gedrückt wurde. */
-  P.sprungWunsch = function () { this.puffer = C.spieler.sprungPuffer; };
+  /** Springen wurde gedrückt: kurz merken (Sprung-Puffer). */
+  F.sprungWunsch = function (sp) { sp.puffer = C.spieler.sprungPuffer; };
 
   /** Sucht eine Leiter in Reichweite, deren Träger "seite" ('unten'/'oben') der aktuelle Träger ist. */
-  P.findeLeiter = function (level, seite) {
-    let beste = null, besterAbstand = C.spieler.leiterFang;
-    for (const L of level.leitern) {
-      const abstand = Math.abs(L.x - this.x);
-      if (L[seite] === this.traeger && abstand <= besterAbstand) { beste = L; besterAbstand = abstand; }
-    }
+  function findeLeiter(sp, level, seite) {
+    let beste = -1, besterAbstand = C.spieler.leiterFang;
+    level.leitern.forEach(function (L, i) {
+      const abstand = Math.abs(L.x - sp.x);
+      if (L[seite] === sp.traeger && abstand <= besterAbstand) { beste = i; besterAbstand = abstand; }
+    });
     return beste;
-  };
+  }
 
-  /** Sucht im Sprung eine Leiter, die Lilu gerade berührt (seitlich nah und auf passender Höhe). */
-  P.findeLeiterInDerLuft = function (level) {
-    let beste = null, besterAbstand = C.spieler.leiterFang;
-    for (const L of level.leitern) {
-      const abstand = Math.abs(L.x - this.x);
-      if (abstand > besterAbstand) continue;
+  /** Sucht im Sprung eine Leiter, die die Figur gerade berührt (seitlich nah und auf passender Höhe). */
+  function findeLeiterInDerLuft(sp, level) {
+    let beste = -1, besterAbstand = C.spieler.leiterFang;
+    level.leitern.forEach(function (L, i) {
+      const abstand = Math.abs(L.x - sp.x);
+      if (abstand > besterAbstand) return;
       const oben = Spiel.traegerY(level.traeger[L.oben], L.x);
       const unten = Spiel.traegerY(level.traeger[L.unten], L.x);
-      if (this.y >= oben + 2 && this.y <= unten + 2) { beste = L; besterAbstand = abstand; }
-    }
+      if (sp.y >= oben + 2 && sp.y <= unten + 2) { beste = i; besterAbstand = abstand; }
+    });
     return beste;
-  };
+  }
 
-  P.update = function (dt, ein, level) {
+  function betreteLeiter(sp, i) {
+    sp.zustand = 'leiter';
+    sp.leiter = i;               // x rutscht beim Klettern weich zur Leitermitte
+    sp.vx = 0;
+    sp.vy = 0;
+  }
+
+  /** Absprung von der Leiter. seite: -1 links, 1 rechts, 0 = kleiner Hopser nach oben. */
+  function springeVonLeiter(sp, seite) {
     const c = C.spieler;
-    this.schutz = Math.max(0, this.schutz - dt);
-    this.sternZeit = Math.max(0, this.sternZeit - dt);
-    this.puffer = Math.max(0, this.puffer - dt);
+    sp.zustand = 'luft';
+    sp.leiter = -1;
+    sp.vy = -c.sprungKraft * (seite !== 0 ? c.leiterSprungFaktor : c.leiterHopserFaktor);
+    if (seite !== 0) sp.blick = seite;
+    sp.puffer = 0;
+    sp.coyote = 0;
+    sp.leiterSperre = c.leiterSperre;   // nicht sofort wieder an derselben Leiter festhalten
+    sp.sprungPunkte = [];
+  }
+
+  function steigeAb(sp, traeger, y) {
+    sp.zustand = 'boden';
+    sp.traeger = traeger;
+    sp.y = y;
+    sp.leiter = -1;
+  }
+
+  /** Ein Physik-Schritt. ein = {links, rechts, hoch, runter}.
+      Gibt true zurück, wenn die Figur in diesem Schritt abgesprungen ist (für den Sound). */
+  F.spielerSchritt = function (sp, ein, level, dt) {
+    const c = C.spieler;
+    let gesprungen = false;
+    sp.schutz = Math.max(0, sp.schutz - dt);
+    sp.sternZeit = Math.max(0, sp.sternZeit - dt);
+    sp.puffer = Math.max(0, sp.puffer - dt);
 
     /* ---------- Auf eine Leiter steigen ----------
        Vom Boden: "hoch" an einer Leiter nach oben, "runter" an einer Leiter nach unten.
-       Im Sprung: "hoch" greift eine Leiter, die Lilu gerade berührt.
+       Im Sprung: "hoch" greift eine Leiter, die die Figur gerade berührt.
        Danach wird im selben Schritt schon geklettert -> fühlt sich direkt an. */
-    if (this.zustand === 'boden') {
+    if (sp.zustand === 'boden') {
       if (ein.hoch && !ein.runter) {
-        const L = this.findeLeiter(level, 'unten');
-        if (L) this.betreteLeiter(L);
+        const i = findeLeiter(sp, level, 'unten');
+        if (i >= 0) betreteLeiter(sp, i);
       } else if (ein.runter && !ein.hoch) {
-        const L = this.findeLeiter(level, 'oben');
-        if (L) this.betreteLeiter(L);
+        const i = findeLeiter(sp, level, 'oben');
+        if (i >= 0) betreteLeiter(sp, i);
       }
-    } else if (this.zustand === 'luft' && ein.hoch && !ein.runter && this.leiterSperre <= 0) {
-      const L = this.findeLeiterInDerLuft(level);
-      if (L) this.betreteLeiter(L);
+    } else if (sp.zustand === 'luft' && ein.hoch && !ein.runter && sp.leiterSperre <= 0) {
+      const i = findeLeiterInDerLuft(sp, level);
+      if (i >= 0) betreteLeiter(sp, i);
     }
-    this.leiterSperre = Math.max(0, this.leiterSperre - dt);
+    sp.leiterSperre = Math.max(0, sp.leiterSperre - dt);
 
     /* ---------- Klettern ---------- */
-    if (this.zustand === 'leiter') {
-      const L = this.leiter;
+    if (sp.zustand === 'leiter') {
+      const L = level.leitern[sp.leiter];
       const oben = Spiel.traegerY(level.traeger[L.oben], L.x);
       const unten = Spiel.traegerY(level.traeger[L.unten], L.x);
       const seite = (ein.rechts ? 1 : 0) - (ein.links ? 1 : 0);
 
-      if (this.puffer > 0) {
+      if (sp.puffer > 0) {
         // Sprung von der Leiter: mit Richtung seitlich weg, ohne Richtung kleiner Hopser
-        this.springeVonLeiter(seite);
-      } else if (seite !== 0 && Math.abs(this.y - oben) <= c.leiterAbsteigen) {
-        this.steigeAb(L.oben, oben);           // auf Plattformhöhe: einfach seitlich weglaufen
-      } else if (seite !== 0 && Math.abs(this.y - unten) <= c.leiterAbsteigen) {
-        this.steigeAb(L.unten, unten);
+        springeVonLeiter(sp, seite);
+        gesprungen = true;
+      } else if (seite !== 0 && Math.abs(sp.y - oben) <= c.leiterAbsteigen) {
+        steigeAb(sp, L.oben, oben);           // auf Plattformhöhe: einfach seitlich weglaufen
+      } else if (seite !== 0 && Math.abs(sp.y - unten) <= c.leiterAbsteigen) {
+        steigeAb(sp, L.unten, unten);
       } else {
         // Normales Klettern; dabei weich in die Mitte der Leiter rutschen
-        const dx = L.x - this.x, schritt = c.leiterRutschTempo * dt;
-        this.x = Math.abs(dx) <= schritt ? L.x : this.x + Math.sign(dx) * schritt;
+        const dx = L.x - sp.x, schritt = c.leiterRutschTempo * dt;
+        sp.x = Math.abs(dx) <= schritt ? L.x : sp.x + Math.sign(dx) * schritt;
         const richtung = (ein.runter ? 1 : 0) - (ein.hoch ? 1 : 0);
-        this.y += richtung * c.kletterTempo * dt;
-        if (richtung !== 0) this.laufZeit += dt;
-        if (this.y <= oben) this.steigeAb(L.oben, oben);
-        else if (this.y >= unten) this.steigeAb(L.unten, unten);
-        return;
+        sp.y += richtung * c.kletterTempo * dt;
+        if (richtung !== 0) sp.laufZeit += dt;
+        if (sp.y <= oben) steigeAb(sp, L.oben, oben);
+        else if (sp.y >= unten) steigeAb(sp, L.unten, unten);
+        return false;
       }
       // Abgesprungen oder abgestiegen: im selben Schritt normal weiter (laufen/fliegen) -> keine Verzögerung
     }
 
     /* ---------- Laufen ---------- */
     const richtung = (ein.rechts ? 1 : 0) - (ein.links ? 1 : 0);
-    this.vx = richtung * c.laufTempo;
-    if (richtung !== 0) this.blick = richtung;
+    sp.vx = richtung * c.laufTempo;
+    if (richtung !== 0) sp.blick = richtung;
 
     /* ---------- Springen (mit Puffer und Coyote-Zeit) ---------- */
-    if (this.puffer > 0 && (this.zustand === 'boden' || this.coyote > 0)) {
-      this.vy = -c.sprungKraft;
-      this.zustand = 'luft';
-      this.coyote = 0;
-      this.puffer = 0;
-      this.sprungPunkte.clear();
-      if (Spiel.beiSprung) Spiel.beiSprung();
+    if (sp.puffer > 0 && (sp.zustand === 'boden' || sp.coyote > 0)) {
+      sp.vy = -c.sprungKraft;
+      sp.zustand = 'luft';
+      sp.coyote = 0;
+      sp.puffer = 0;
+      sp.sprungPunkte = [];
+      gesprungen = true;
     }
 
-    this.x = Spiel.begrenze(this.x + this.vx * dt, 9, C.breite - 9);
+    sp.x = Spiel.begrenze(sp.x + sp.vx * dt, 9, C.breite - 9);
 
-    if (this.zustand === 'boden') {
-      const t = level.traeger[this.traeger];
-      if (Spiel.aufTraeger(t, this.x)) {
-        this.y = Spiel.traegerY(t, this.x);   // schräger Träger: Höhe folgt der Linie
-        this.coyote = c.coyoteZeit;
-        if (richtung !== 0) this.laufZeit += dt; else this.laufZeit = 0;
+    if (sp.zustand === 'boden') {
+      const t = level.traeger[sp.traeger];
+      if (Spiel.aufTraeger(t, sp.x)) {
+        sp.y = Spiel.traegerY(t, sp.x);   // schräger Träger: Höhe folgt der Linie
+        sp.coyote = c.coyoteZeit;
+        if (richtung !== 0) sp.laufZeit += dt; else sp.laufZeit = 0;
       } else {
-        this.zustand = 'luft';                // über die Kante gelaufen
-        this.vy = 0;
+        sp.zustand = 'luft';              // über die Kante gelaufen
+        sp.vy = 0;
       }
     } else {
       // In der Luft: Schwerkraft, dann prüfen, ob wir auf einem Träger landen
-      this.coyote = Math.max(0, this.coyote - dt);
-      this.vy += c.schwerkraft * dt;
-      const altY = this.y;
-      this.y += this.vy * dt;
-      if (this.vy >= 0) {
-        const i = Spiel.findeLandung(level, this.x, altY, this.y);
+      sp.coyote = Math.max(0, sp.coyote - dt);
+      sp.vy += c.schwerkraft * dt;
+      const altY = sp.y;
+      sp.y += sp.vy * dt;
+      if (sp.vy >= 0) {
+        const i = Spiel.findeLandung(level, sp.x, altY, sp.y);
         if (i >= 0) {
-          this.traeger = i;
-          this.y = Spiel.traegerY(level.traeger[i], this.x);
-          this.zustand = 'boden';
-          this.vy = 0;
+          sp.traeger = i;
+          sp.y = Spiel.traegerY(level.traeger[i], sp.x);
+          sp.zustand = 'boden';
+          sp.vy = 0;
         }
       }
       // Sicherheitsnetz: nie unter den Bildschirm fallen
-      if (this.y > C.hoehe) { this.y = C.hoehe; this.vy = 0; }
+      if (sp.y > C.hoehe) { sp.y = C.hoehe; sp.vy = 0; }
     }
-  };
-
-  P.betreteLeiter = function (L) {
-    this.zustand = 'leiter';
-    this.leiter = L;            // x rutscht beim Klettern weich zur Leitermitte
-    this.vx = 0;
-    this.vy = 0;
-  };
-
-  /** Absprung von der Leiter. seite: -1 links, 1 rechts, 0 = kleiner Hopser nach oben. */
-  P.springeVonLeiter = function (seite) {
-    const c = C.spieler;
-    this.zustand = 'luft';
-    this.leiter = null;
-    this.vy = -c.sprungKraft * (seite !== 0 ? c.leiterSprungFaktor : c.leiterHopserFaktor);
-    if (seite !== 0) this.blick = seite;
-    this.puffer = 0;
-    this.coyote = 0;
-    this.leiterSperre = c.leiterSperre;   // nicht sofort wieder an derselben Leiter festhalten
-    this.sprungPunkte.clear();
-    if (Spiel.beiSprung) Spiel.beiSprung();
-  };
-
-  P.steigeAb = function (traeger, y) {
-    this.zustand = 'boden';
-    this.traeger = traeger;
-    this.y = y;
-    this.leiter = null;
+    return gesprungen;
   };
 
   /** Rechteck der Trefferzone (kleiner als die Grafik). */
-  P.trefferzone = function () {
+  F.spielerTrefferzone = function (sp) {
     const c = C.spieler;
     // beginnt 4 px über den Füßen, damit Sprünge über Wolken nicht an den Zehen scheitern
-    return { x: this.x - c.trefferBreite / 2, y: this.y - c.trefferHoehe - 4, b: c.trefferBreite, h: c.trefferHoehe };
+    return { x: sp.x - c.trefferBreite / 2, y: sp.y - c.trefferHoehe - 4, b: c.trefferBreite, h: c.trefferHoehe };
+  };
+
+  /** Auf welcher Ebene (Trägernummer) ist die Figur gerade? Auch im Sprung oder auf einer Leiter. */
+  F.ebeneVon = function (sp, level) {
+    if (sp.zustand === 'boden') return sp.traeger;
+    let beste = 0, besterAbstand = Infinity;
+    level.traeger.forEach(function (t, i) {
+      const x = Spiel.begrenze(sp.x, Math.min(t.x1, t.x2), Math.max(t.x1, t.x2));
+      const abstand = Math.abs(Spiel.traegerY(t, x) - sp.y);
+      if (abstand < besterAbstand) { beste = i; besterAbstand = abstand; }
+    });
+    return beste;
   };
 })();

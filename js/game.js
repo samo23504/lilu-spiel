@@ -12,6 +12,7 @@
   'use strict';
 
   const C = Spiel.CONFIG;
+  const F = Spiel.physik;
 
   /* ---------- Kollisions-Helfer ---------- */
 
@@ -27,6 +28,9 @@
     return a.x < b.x + b.b && a.x + a.b > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
+  Spiel.kreisTrifftRechteck = kreisTrifftRechteck;      // auch für den Koop-Modus
+  Spiel.rechteckTrifftRechteck = rechteckTrifftRechteck;
+
   const game = Spiel.game = {
     zustand: 'spielen',
     punkte: 0,
@@ -38,7 +42,8 @@
     spieler: null,
     boss: null,
     wolken: [],
-    texte: [],        // schwebende Punkte-Anzeigen ("+100")
+    naechsteId: 1,    // Nummer für die nächste Wolke
+    texte: [],       // schwebende Punkte-Anzeigen ("+100")
     zeit: 0,          // Zeit in der aktuellen Stufe
     animZeit: 0,      // läuft immer weiter (für Blinken usw.)
     letzterBonus: 0,
@@ -115,9 +120,10 @@
       this.stufeIndex = index;
       this.stufe = this.modusDaten().stufen[index];
       this.level = Spiel.baueLevel(this.stufe.layout);
-      this.spieler = new Spiel.Spieler(this.level);
-      this.boss = new Spiel.Boss(this.level, this.stufe);
+      this.spieler = F.spielerNeu(this.level);
+      this.boss = F.bossNeu(this.level, this.stufe);
       this.wolken = [];
+      this.naechsteId = 1;
       this.texte = [];
       this.effekte = [];
       this.stern = null;
@@ -136,17 +142,7 @@
     eisGesammelt: function () { return this.eisZahl; },
 
     /** Auf welcher Ebene (Trägernummer) ist Lilu gerade? Auch im Sprung oder auf einer Leiter. */
-    ebeneVonLilu: function () {
-      const sp = this.spieler;
-      if (sp.zustand === 'boden') return sp.traeger;
-      let beste = 0, besterAbstand = Infinity;
-      this.level.traeger.forEach(function (t, i) {
-        const x = Spiel.begrenze(sp.x, Math.min(t.x1, t.x2), Math.max(t.x1, t.x2));
-        const abstand = Math.abs(Spiel.traegerY(t, x) - sp.y);
-        if (abstand < besterAbstand) { beste = i; besterAbstand = abstand; }
-      });
-      return beste;
-    },
+    ebeneVonLilu: function () { return F.ebeneVon(this.spieler, this.level); },
 
     /* Sucht einen fairen, zufälligen Platz für die nächste Eiswaffel:
        - mindestens 2 Ebenen von Lilu entfernt (also wirklich hoch UND runter)
@@ -215,14 +211,14 @@
       ein._bestaetigen = false; // Tippen aufs Spielfeld hat während des Spiels keine Bedeutung
 
       this.zeit += dt;
-      if (ein.nimmSprung()) this.spieler.sprungWunsch();
-      this.spieler.update(dt, ein, this.level);
+      if (ein.nimmSprung()) F.sprungWunsch(this.spieler);
+      if (F.spielerSchritt(this.spieler, ein, this.level, dt) && Spiel.beiSprung) Spiel.beiSprung();
 
       this.hinweisZeit = Math.max(0, this.hinweisZeit - dt);
-      const neu = this.boss.update(dt, this.wolken.length);
-      if (neu) this.wolken.push(neu);
+      const neu = F.bossSchritt(this.boss, this.stufe, this.level, dt, this.wolken.length, this.naechsteId);
+      if (neu) { this.wolken.push(neu); this.naechsteId += 1; }
 
-      for (const w of this.wolken) w.update(dt, this.level);
+      for (const w of this.wolken) F.wolkeSchritt(w, this.level, dt);
       this.wolken = this.wolken.filter(function (w) { return w.zustand !== 'weg'; });
 
       this.aktualisiereStern(dt);
@@ -243,10 +239,10 @@
       const sp = this.spieler;
       if (sp.zustand !== 'luft') return;
       for (const w of this.wolken) {
-        if (sp.sprungPunkte.has(w)) continue;
+        if (sp.sprungPunkte.indexOf(w.id) >= 0) continue;
         const darunter = w.y - w.r >= sp.y - 6 && w.y - sp.y < 45;
         if (darunter && Math.abs(w.x - sp.x) < 8) {
-          sp.sprungPunkte.add(w);
+          sp.sprungPunkte.push(w.id);
           this.gibPunkte(C.punkte.wolkeUebersprungen, sp.x, sp.y - 26);
           if (Spiel.beiWolkeUebersprungen) Spiel.beiWolkeUebersprungen();
         }
@@ -258,10 +254,10 @@
     aktualisiereStern: function (dt) {
       const sp = this.spieler;
       if (this.stern) {
-        if (!this.stern.update(dt)) {           // zu lange liegen geblieben
+        if (!F.sternSchritt(this.stern, dt)) {  // zu lange liegen geblieben
           this.stern = null;
           this.sternTimer = this.neueSternZeit();
-        } else if (kreisTrifftRechteck(this.stern.trefferkreis(), sp.trefferzone())) {
+        } else if (kreisTrifftRechteck(F.sternTrefferkreis(this.stern), F.spielerTrefferzone(sp))) {
           sp.sternZeit = C.stern.dauer;
           this.gibPunkte(C.punkte.sternGesammelt, this.stern.x, this.stern.y - 10);
           this.stern = null;
@@ -271,7 +267,7 @@
         return;
       }
       this.sternTimer -= dt;
-      if (this.sternTimer <= 0) this.stern = new Spiel.Stern(this.level);
+      if (this.sternTimer <= 0) this.stern = F.sternNeu(this.level);
     },
 
     /* Eiswaffel einsammeln -> die nächste erscheint woanders.
@@ -281,7 +277,7 @@
       const e = this.eis;
       if (!e) return;
       e.alter += dt;
-      if (!kreisTrifftRechteck({ x: e.x, y: e.y, r: C.eis.radius }, this.spieler.trefferzone())) return;
+      if (!kreisTrifftRechteck({ x: e.x, y: e.y, r: C.eis.radius }, F.spielerTrefferzone(this.spieler))) return;
 
       this.eisZahl += 1;
       this.gibPunkte(C.punkte.eisWaffel, e.x, e.y - 12);
@@ -308,12 +304,12 @@
 
     pruefeTreffer: function () {
       const sp = this.spieler;
-      const zone = sp.trefferzone();
+      const zone = F.spielerTrefferzone(sp);
 
       // Mit Stern-Kraft lösen sich berührte Wolken auf und geben Bonuspunkte
       if (sp.sternZeit > 0) {
         for (const w of this.wolken) {
-          if (kreisTrifftRechteck(w.trefferkreis(), zone)) {
+          if (kreisTrifftRechteck(F.wolkeTrefferkreis(w), zone)) {
             w.zustand = 'weg';
             this.effekte.push({ x: w.x, y: w.y, t: 0 });
             this.gibPunkte(C.punkte.wolkeMitStern, w.x, w.y - 12);
@@ -326,9 +322,9 @@
 
       if (sp.schutz > 0) return;
       for (const w of this.wolken) {
-        if (kreisTrifftRechteck(w.trefferkreis(), zone)) { this.verliereLeben(); return; }
+        if (kreisTrifftRechteck(F.wolkeTrefferkreis(w), zone)) { this.verliereLeben(); return; }
       }
-      if (rechteckTrifftRechteck(this.boss.trefferzone(), zone)) this.verliereLeben();
+      if (rechteckTrifftRechteck(F.bossTrefferzone(this.boss), zone)) this.verliereLeben();
     },
 
     /* Treffer: 1 Leben weg, Spiel friert für die Treffer-Animation ein.
@@ -348,10 +344,10 @@
     /* Lilu beginnt wieder unten am Anfang der aktuellen Stufe.
        Alle Wolken verschwinden, Graf Gewitter macht kurz Pause. */
     neustartNachTreffer: function () {
-      this.spieler = new Spiel.Spieler(this.level);
+      this.spieler = F.spielerNeu(this.level);
       this.spieler.schutz = C.spieler.schutzNachTreffer;
       this.wolken = [];
-      this.boss.pausiere(C.treffer.bossPause);
+      F.bossPausiere(this.boss, C.treffer.bossPause);
       this.zustand = 'spielen';
     },
 
@@ -401,4 +397,8 @@
       this.effekte = this.effekte.filter(function (e) { return e.t < (e.gross || e.glitzer ? 0.9 : 0.5); });
     },
   };
+
+  /* Das "aktive Spiel": Hauptschleife, Menüs, Anzeige und Musik fragen nur
+     Spiel.spiel ab. Das ist dieses Einzelspiel oder das Koop-Spiel (koop-spiel.js). */
+  Spiel.spiel = game;
 })();
