@@ -247,6 +247,10 @@ Spiel.CONFIG.koop = {
     // Wolken sieht man nur im Laternenlicht. Kleine Hilfe: leises Grummeln, wenn eine nah ist
     grummelAbstand: 70,      // so nah muss eine Wolke einer Figur kommen
     grummelPause: 1.2,       // höchstens so oft (Sekunden)
+    // Getroffen im Dunkeln: KEIN Neustart unten (sonst stünde man allein im Dunkeln),
+    // sondern 1 Herz weg und an Ort und Stelle betäubt (Sternchen um den Kopf) ...
+    betaeubt: 1.5,           // Sekunden betäubt (kann sich nicht bewegen)
+    schutzDanach: 2.0,       // ... danach so lange unverwundbar (Figur blinkt)
   },
 
   // Stufe 3 "Der Zaubertopf"

@@ -819,7 +819,14 @@
     // Jeder hat eigene Herzen: nur die getroffene Figur verliert eins
     z.leben[sp.nr] = Math.max(0, z.leben[sp.nr] - 1);
     zeigeText(z, '-1 ♥', sp.x, sp.y - 44, sp.nr);
-    sp.getroffen = K.trefferAnim;
+    // Laternen-Level: nicht unten neu starten, sondern an Ort und Stelle betäubt
+    // (mit 0 Herzen wird man wie sonst nach der Treffer-Animation zur Geister-Blase)
+    const betaeubt = z.dunkel && z.leben[sp.nr] > 0;
+    if (betaeubt) {
+      sp.benommen = K.dunkel.betaeubt;
+      sp.schutz = K.dunkel.betaeubt + K.dunkel.schutzDanach;
+      sp.vx = 0;                          // bleibt stehen (auf einer Leiter: hängt dort fest)
+    } else sp.getroffen = K.trefferAnim;
     // Getragener Gegenstand: fällt an der Stelle zu Boden – oder ist weg (siehe CONFIG.koop.gegenstaende)
     if (sp.traegt >= 0) {
       const g = gegenstand(z, sp.traegt);

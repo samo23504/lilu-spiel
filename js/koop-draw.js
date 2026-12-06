@@ -206,6 +206,7 @@
       if (imLicht) return;
       schein(sp.x, sp.y - 10, D.schimmer, hexZuRgb(paletteVon(z, nr).ui), D.schimmerStaerke);
       ctx.save(); ctx.globalAlpha = D.figurHell; zeichneFigur(ctx, z, sp, nr); ctx.restore();
+      if (sp.benommen > 0) zeichneBenommen(ctx, sp, z.animZeit);   // Betäubt-Sternchen leuchten
     });
   }
 
