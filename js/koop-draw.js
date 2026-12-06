@@ -18,6 +18,20 @@
   }
   Spiel.koopPalette = paletteVon;
 
+  /** Eine Figur: getroffene drehen sich, die anderen ganz normal. */
+  function zeichneFigur(ctx, z, sp, nr) {
+    const M = Spiel.mal;
+    const farben = paletteVon(z, nr);
+    if (z.zustand === 'getroffen') {
+      const p = 1 - z.zeitUmTimer / K.zeitUmAnim;
+      M.trefferFigur(ctx, sp, p, z.animZeit, nr === 0 ? 'Zeit um!' : '', farben);
+    } else if (sp.getroffen > 0) {
+      M.trefferFigur(ctx, sp, 1 - sp.getroffen / K.trefferAnim, z.animZeit, 'Autsch!', farben);
+    } else {
+      M.figur(ctx, sp, z.animZeit, farben);
+    }
+  }
+
   Spiel.koopZeichne = function (ctx, z) {
     const M = Spiel.mal;
     const level = Spiel.Koop.level(z);
@@ -42,17 +56,7 @@
     M.effekte(ctx, z.effekte);
 
     // Figuren: getroffene drehen sich, die anderen ganz normal
-    z.spieler.forEach(function (sp, nr) {
-      const farben = paletteVon(z, nr);
-      if (z.zustand === 'getroffen') {
-        const p = 1 - z.zeitUmTimer / K.zeitUmAnim;
-        M.trefferFigur(ctx, sp, p, z.animZeit, nr === 0 ? 'Zeit um!' : '', farben);
-      } else if (sp.getroffen > 0) {
-        M.trefferFigur(ctx, sp, 1 - sp.getroffen / K.trefferAnim, z.animZeit, 'Autsch!', farben);
-      } else {
-        M.figur(ctx, sp, z.animZeit, farben);
-      }
-    });
+    z.spieler.forEach(function (sp, nr) { zeichneFigur(ctx, z, sp, nr); });
 
     // Getragene Gegenstände vor den Figuren (in der Hand)
     z.gegenstaende.forEach(function (g) { if (g.halter >= 0) zeichneGegenstand(ctx, g, z.animZeit); });
@@ -73,10 +77,10 @@
       zeichneBossBalken(ctx, z);
     }
 
-    // Stufe 2: Dunkelheit mit Lichtkreisen, darüber leuchtende Augen
+    // Stufe 2: alles schwarz bis auf das Laternenlicht; darüber nur, was selbst leuchtet
     if (z.dunkel) {
-      zeichneDunkelheit(ctx, z, level);
-      zeichneLeuchtendes(ctx, z);
+      zeichneDunkelheit(ctx, z);
+      zeichneImDunkeln(ctx, z, level, deko);
     }
 
     // In den ersten Sekunden: Namen über den Figuren, damit jeder sich findet
@@ -95,50 +99,47 @@
   };
 
   /* ---------- Stufe 2: Dunkelheit ----------
-     Auf ein unsichtbares Zweitbild ("Maske") wird die Nacht gemalt.
-     An jeder Lichtquelle wird ein weicher Kreis herausradiert
+     Auf ein unsichtbares Zweitbild ("Maske") wird die Nacht gemalt – ganz schwarz.
+     NUR an jeder Laterne wird ein weicher Kreis herausradiert
      (destination-out). Dann kommt die Maske über das Spielbild:
-     wo radiert wurde, sieht man das Spiel, sonst nur Nacht. */
+     im Laternenlicht sieht man das Spiel, sonst nichts – keine Plattformen,
+     keine Leitern, keine Wolken, kein Graf Gewitter. */
   let maske = null;
 
-  function zeichneDunkelheit(ctx, z, level) {
+  /** Flackernder Laternen-Radius (für Maske und warmen Schimmer gleich). */
+  function laternenRadius(z) {
+    const t = z.animZeit;
+    return K.dunkel.laterneRadius * (1 + (Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3) * 0.4) * K.dunkel.flackern);
+  }
+  function laternen(z) { return z.gegenstaende.filter(function (g) { return g.art === 'laterne'; }); }
+
+  function zeichneDunkelheit(ctx, z) {
     const D = K.dunkel;
     const bild = ctx.canvas;
     if (!maske) maske = document.createElement('canvas');
     if (maske.width !== bild.width || maske.height !== bild.height) { maske.width = bild.width; maske.height = bild.height; }
     const m = maske.getContext('2d');
 
-    // 1) Überall Nacht (schwaches Mondlicht = nicht ganz schwarz)
+    // 1) Überall Nacht
     m.setTransform(1, 0, 0, 1, 0, 0);
     m.globalCompositeOperation = 'source-over';
     m.clearRect(0, 0, maske.width, maske.height);
     m.fillStyle = 'rgba(' + D.farbe + ', ' + D.dunkelheit + ')';
     m.fillRect(0, 0, maske.width, maske.height);
 
-    // 2) Lichtkreise herausradieren – in Spielfeld-Koordinaten wie das Spielbild
+    // 2) Lichtkreis an jeder Laterne (getragen, liegend oder fallend) herausradieren
     m.setTransform(ctx.getTransform());
     m.globalCompositeOperation = 'destination-out';
-    const licht = function (x, y, r, staerke) {
+    const r = laternenRadius(z);
+    laternen(z).forEach(function (l) {
+      const x = l.x, y = l.y - 7;
       const g = m.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(0, 0, 0, ' + staerke + ')');
-      g.addColorStop(0.5, 'rgba(0, 0, 0, ' + staerke * 0.85 + ')');
+      g.addColorStop(0, 'rgba(0, 0, 0, 1)');
+      g.addColorStop(0.55, 'rgba(0, 0, 0, 0.9)');
       g.addColorStop(1, 'rgba(0, 0, 0, 0)');
       m.fillStyle = g;
       m.beginPath(); m.arc(x, y, r, 0, PI2); m.fill();
-    };
-    const t = z.animZeit;
-    const flackern = 1 + (Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3) * 0.4) * D.flackern;
-    // Großer Kreis an jeder Laterne (getragen, liegend oder fallend)
-    z.gegenstaende.forEach(function (g) {
-      if (g.art === 'laterne') licht(g.x, g.y - 7, D.laterneRadius * flackern, 1);
     });
-    // Kleiner eigener Schein um jede Figur
-    z.spieler.forEach(function (sp) { licht(sp.x, sp.y - 10, D.eigenerSchein, 0.85); });
-    // Offenes Sternenlicht leuchtet selbst
-    if (z.zielFrei) {
-      const ziel = level.ziel;
-      licht(ziel.x, Spiel.traegerY(level.traeger[ziel.traeger], ziel.x) - 14, D.zielSchein, 1);
-    }
 
     // 3) Maske über das Spielbild legen
     ctx.save();
@@ -147,55 +148,58 @@
     ctx.restore();
 
     // 4) Warmer Schimmer im Laternenlicht
-    z.gegenstaende.forEach(function (g) {
-      if (g.art !== 'laterne') return;
-      const r = D.laterneRadius * flackern;
-      const w = ctx.createRadialGradient(g.x, g.y - 7, 0, g.x, g.y - 7, r);
+    laternen(z).forEach(function (l) {
+      const w = ctx.createRadialGradient(l.x, l.y - 7, 0, l.x, l.y - 7, r);
       w.addColorStop(0, 'rgba(255, 190, 90, 0.16)');
       w.addColorStop(1, 'rgba(255, 190, 90, 0)');
       ctx.fillStyle = w;
-      ctx.beginPath(); ctx.arc(g.x, g.y - 7, r, 0, PI2); ctx.fill();
+      ctx.beginPath(); ctx.arc(l.x, l.y - 7, r, 0, PI2); ctx.fill();
     });
   }
 
-  /* Was man auch im Dunkeln sieht: die leuchtenden Augen der Wolken
-     und von Graf Gewitter – und ein schwaches Funkeln der Eiswaffel. */
-  function zeichneLeuchtendes(ctx, z) {
-    const t = z.animZeit;
-    const auge = function (x, y, farbe, r) {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3.2);
-      g.addColorStop(0, 'rgba(' + farbe + ', 0.55)');
-      g.addColorStop(1, 'rgba(' + farbe + ', 0)');
+  /* Was man auch im Dunkeln sieht (wird ÜBER die Nacht gemalt):
+     - Eiswaffel und Sternenlicht leuchten ganz leicht -> man hat ein Ziel
+     - jede Figur sieht sich selbst: schwach, mit Schimmer in ihrer Farbe,
+       aber OHNE die Umgebung aufzuhellen -> man muss zur Laterne halten */
+  function zeichneImDunkeln(ctx, z, level, deko) {
+    const D = K.dunkel, M = Spiel.mal;
+    const schein = function (x, y, r, farbe, staerke) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, farbe.replace(')', ', ' + staerke + ')').replace('rgb(', 'rgba('));
+      g.addColorStop(1, farbe.replace(')', ', 0)').replace('rgb(', 'rgba('));
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x, y, r * 3.2, 0, PI2); ctx.fill();
-      ctx.fillStyle = 'rgb(' + farbe + ')';
       ctx.beginPath(); ctx.arc(x, y, r, 0, PI2); ctx.fill();
     };
-    // Wolken: zwei gelbe Augen (blinzeln ab und zu)
-    z.wolken.forEach(function (w) {
-      if ((t + w.id * 0.37) % 3.1 < 0.12) return;
-      const s = w.richtung || 1;
-      auge(w.x - 2.6 + s * 1.6, w.y - 0.4, '255, 232, 120', 1.1);
-      auge(w.x + 2.6 + s * 1.6, w.y - 0.4, '255, 232, 120', 1.1);
-    });
-    // Graf Gewitter: größere, rötliche Augen
-    const b = z.boss;
-    const blick = Math.sign(b.wurfX - b.x) || 1;
-    const schweben = b.ausholen > 0 ? 0 : Math.sin(b.zeit * 2) * 1.5;
-    const farbe = b.ausholen > 0 ? '255, 110, 90' : '255, 200, 150';
-    auge(b.x + blick * -4, b.y - 18.2 + schweben, farbe, 1.7);
-    auge(b.x + blick * 7, b.y - 18.2 + schweben, farbe, 1.7);
-    // Eiswaffel: ganz schwaches Funkeln
-    const e = z.eis;
-    if (e && K.dunkel.eisFunkeln > 0) {
-      ctx.save();
-      ctx.globalAlpha = K.dunkel.eisFunkeln * (0.4 + 0.6 * Math.abs(Math.sin(t * 2.2)));
-      ctx.translate(e.x, e.y - 4);
-      ctx.rotate(t);
-      ctx.fillStyle = '#ffd1e3';
-      Spiel.mal.sternPfad(ctx, 5, 1.3, 4); ctx.fill();
-      ctx.restore();
+    const puls = 0.8 + 0.2 * Math.sin(z.animZeit * 2.2);
+
+    // Sternenlicht (verschlossen ganz schwach, offen etwas heller)
+    const ziel = level.ziel;
+    const zy = Spiel.traegerY(level.traeger[ziel.traeger], ziel.x) - 14;
+    const zielHell = (z.zielFrei ? D.zielFreiLeuchten : D.zielLeuchten) * puls;
+    schein(ziel.x, zy, z.zielFrei ? 40 : 22, 'rgb(255, 231, 140)', zielHell * 0.6);
+    ctx.save(); ctx.globalAlpha = zielHell; M.ziel(ctx, { level: level, zielFrei: z.zielFrei }, deko); ctx.restore();
+
+    // Eiswaffel
+    if (z.eis) {
+      schein(z.eis.x, z.eis.y - 2, 18, 'rgb(255, 209, 227)', D.eisLeuchten * 0.6 * puls);
+      ctx.save(); ctx.globalAlpha = D.eisLeuchten * puls; M.eis(ctx, z); ctx.restore();
     }
+
+    // Figuren außerhalb des Laternenlichts: nur sie selbst, schwach
+    const r = laternenRadius(z);
+    const lichter = laternen(z);
+    z.spieler.forEach(function (sp, nr) {
+      const imLicht = lichter.some(function (l) { return Math.hypot(sp.x - l.x, sp.y - 10 - (l.y - 7)) < r * 0.5; });
+      if (imLicht) return;
+      schein(sp.x, sp.y - 10, D.schimmer, hexZuRgb(paletteVon(z, nr).ui), D.schimmerStaerke);
+      ctx.save(); ctx.globalAlpha = D.figurHell; zeichneFigur(ctx, z, sp, nr); ctx.restore();
+    });
+  }
+
+  /** '#ff6fa3' -> 'rgb(255, 111, 163)' (für den Schimmer in der Spielerfarbe). */
+  function hexZuRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return 'rgb(' + (n >> 16) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ')';
   }
 
   /* ---------- Stufe 1: Hebel ----------

@@ -129,6 +129,7 @@
         case 'eisErscheint': s.eisErscheint(); break;
         case 'zielFrei': s.zielFrei(); break;
         case 'treffer': s.treffer(); break;
+        case 'grummeln': s.grummeln(); break;
         case 'aufheben': s.aufheben(); break;
         case 'ablegen': s.ablegen(); break;
         case 'uebergabe': s.uebergabe(); break;

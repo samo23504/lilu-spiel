@@ -401,6 +401,13 @@
       ['C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7'].forEach(function (n, i) { ton(hz(n), 0.35 + i * 0.07, 0.25, 'triangle', 0.09); });
     },
 
+    // Stufe 2: leises Grummeln, wenn im Dunkeln eine Wolke nah ist
+    grummeln: function () {
+      geraeusch(0, 0.7, 'lowpass', 220, 0.16);
+      ton(62, 0, 0.6, 'triangle', 0.07, null, 48);
+      ton(70, 0.18, 0.45, 'triangle', 0.05, null, 52);
+    },
+
     // Blitz-Warnung: knisterndes Summen
     blitzWarnung: function () {
       ton(900, 0, 0.35, 'sawtooth', 0.035, null, 1400);

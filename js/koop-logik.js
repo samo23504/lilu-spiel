@@ -78,7 +78,8 @@
       animZeit: 0,                 // läuft immer (Blinken, Wackeln)
       einblendung: { titel: stufe.name + ': ' + stufe.titel, text: stufe.text, rest: K.einblendDauer, alter: 0 },
       ziel: stufe.ziel,            // was das Sternenlicht öffnet: 'hebel' oder 'eis'
-      dunkel: !!stufe.dunkel,      // Stufe 2: dunkel, Licht nur von Laterne und Figuren (nur fürs Zeichnen)
+      dunkel: !!stufe.dunkel,      // Stufe 2: dunkel, Licht nur von der Laterne (nur fürs Zeichnen)
+      grummelPause: 0,             // Stufe 2: Wartezeit bis zum nächsten Grummeln
       hebel: [],                   // Stufe 1: {x, y, traeger, umgelegt}
       hebelUhr: 0,                 // > 0: so viele Sekunden bleiben für den zweiten Hebel
       hebelFertig: false,          // beide eingerastet
@@ -209,6 +210,7 @@
     pruefeEis(z, level, dt);
     pruefeSprungPunkte(z);
     pruefeTreffer(z, level);
+    if (z.dunkel) pruefeGrummeln(z, dt);
     if (z.zustand === 'spielen') pruefeZiel(z, level);
 
     // Countdown (steht still, während Graf Gewitter zerplatzt)
@@ -219,6 +221,29 @@
   };
 
   function melde(z, typ, spieler) { z.ereignisse.push(spieler === undefined ? { typ: typ } : { typ: typ, spieler: spieler }); }
+
+  /* ---------- Stufe 2: Grummeln ----------
+     Im Dunkeln sieht man Wolken nur im Laternenlicht. Kleine Hilfe:
+     Kommt eine Wolke einer Figur nahe, wird EINMAL "grummeln" gemeldet
+     (erst wieder, wenn sie sich entfernt hat), höchstens alle grummelPause Sekunden. */
+  function pruefeGrummeln(z, dt) {
+    const D = K.dunkel;
+    z.grummelPause = Math.max(0, z.grummelPause - dt);
+    z.wolken.forEach(function (w) {
+      let naechster = Infinity, wer = -1;
+      z.spieler.forEach(function (sp) {
+        if (!istAktiv(sp)) return;
+        const d = Math.hypot(w.x - sp.x, w.y - (sp.y - 10));
+        if (d < naechster) { naechster = d; wer = sp.nr; }
+      });
+      if (naechster > D.grummelAbstand * 1.4) w.grummelte = false;   // weit weg: darf später wieder grummeln
+      else if (naechster < D.grummelAbstand && !w.grummelte && z.grummelPause <= 0) {
+        w.grummelte = true;
+        z.grummelPause = D.grummelPause;
+        melde(z, 'grummeln', wer);
+      }
+    });
+  }
 
   /* ---------- Stufe 1: Die zwei Hebel ----------
      Der erste umgelegte Hebel startet eine Uhr (CONFIG.koop.hebel.fenster).

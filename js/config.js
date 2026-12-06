@@ -223,13 +223,21 @@ Spiel.CONFIG.koop = {
 
   // Stufe 2 "Die Laterne": dunkles Level (nur Darstellung, die Spielregeln bleiben gleich)
   dunkel: {
-    dunkelheit: 0.9,         // so dunkel ist es ohne Licht (0 = hell, 1 = schwarz) – der Rest ist schwaches Mondlicht
-    farbe: '10, 8, 30',      // Farbe der Nacht (Rot, Grün, Blau)
-    laterneRadius: 105,      // großer Lichtkreis der Laterne (getragen oder liegend)
-    eigenerSchein: 26,       // kleiner Schein um jede Figur
-    zielSchein: 55,          // offenes Sternenlicht leuchtet selbst
+    dunkelheit: 1,           // so dunkel ist es ohne Licht (0 = hell, 1 = komplett schwarz)
+    farbe: '0, 0, 0',        // Farbe der Nacht (Rot, Grün, Blau)
+    laterneRadius: 105,      // großer Lichtkreis der Laterne (getragen oder liegend) – NUR hier sieht man die Welt
     flackern: 0.04,          // die Laterne flackert ein wenig (Anteil vom Radius)
-    eisFunkeln: 0.3,         // Eiswaffel funkelt ganz schwach durchs Dunkel (0 = gar nicht)
+    // Wer keine Laterne hat, sieht nur sich selbst: die eigene Figur schwach, mit Schimmer in seiner Farbe
+    figurHell: 0.55,         // wie hell die Figur im Dunkeln ist (0 = unsichtbar, 1 = ganz normal)
+    schimmer: 16,            // Größe des Schimmers um die Figur
+    schimmerStaerke: 0.35,
+    // Ziele leuchten ganz leicht durchs Dunkel
+    eisLeuchten: 0.4,        // Eiswaffel
+    zielLeuchten: 0.3,       // Sternenlicht, solange es verschlossen ist
+    zielFreiLeuchten: 0.7,   // ... und wenn es offen ist
+    // Wolken sieht man nur im Laternenlicht. Kleine Hilfe: leises Grummeln, wenn eine nah ist
+    grummelAbstand: 70,      // so nah muss eine Wolke einer Figur kommen
+    grummelPause: 1.2,       // höchstens so oft (Sekunden)
   },
 
   // Stufe 3 "Der Zaubertopf"
