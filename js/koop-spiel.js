@@ -53,29 +53,33 @@
     },
 
     starteStufe: function (index) {
+      if (!z) return;
       z = Spiel.Koop.neu(index, z.punkte, z.leben, z.farben);
       verarbeiteEreignisse();
     },
 
     stufeNeuStarten: function () {
+      if (!z) return;
       z = Spiel.Koop.neu(z.stufeIndex, z.punkteBeiStufenstart, z.leben, z.farben);
       verarbeiteEreignisse();
     },
 
     update: function (dt) {
+      if (!z) return;
       const ein = Spiel.koopEingabe;
       Spiel.eingabe._bestaetigen = false;   // Tippen aufs Spielfeld hat im Spiel keine Bedeutung
       Spiel.Koop.schritt(z, [ein.hole(0), ein.hole(1)], dt);
       verarbeiteEreignisse();
     },
 
-    zeichne: function (ctx) { Spiel.koopZeichne(ctx, z); },
+    zeichne: function (ctx) { if (z) Spiel.koopZeichne(ctx, z); },
 
     /** Farbe der Herzen oben: EINE gemeinsame Farbe – es ist ja ein gemeinsamer Vorrat. */
     hudFarben: function () { return [K.herzFarbe]; },
 
     /** Anzeige-Feld für die Aufgabe der Stufe (Hebel oder Eiswaffeln). */
     hudAufgabe: function () {
+      if (!z) return { name: 'Eis', wert: '–', komplett: false };
       if (z.ziel === 'hebel') {
         const um = z.hebel.filter(function (h) { return h.umgelegt; }).length;
         return { name: 'Hebel', wert: um + '/' + z.hebel.length, komplett: z.hebelFertig };
@@ -95,6 +99,7 @@
 
     /** Die Kamera (Handy) folgt der Mitte zwischen beiden Figuren. */
     kameraZielY: function () {
+      if (!z) return C.hoehe;
       const aktiv = z.spieler.filter(function (sp) { return sp.getroffen <= 0; });
       const liste = aktiv.length ? aktiv : z.spieler;
       return liste.reduce(function (s, sp) { return s + sp.y; }, 0) / liste.length;

@@ -35,6 +35,7 @@
   Spiel.koopZeichne = function (ctx, z) {
     const M = Spiel.mal;
     const level = Spiel.Koop.level(z);
+    if (!level) return;                        // noch kein Koop-Zustand -> nichts zu zeichnen
     const deko = performance.now() / 1000;     // Deko läuft auch im Menü weiter
     const lava = K.look === 'lava';
 

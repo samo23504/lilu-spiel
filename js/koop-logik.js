@@ -31,6 +31,7 @@
   /* ---------- Level: kommt aus dem Layout-Namen (steht nicht im Zustand) ---------- */
   const levelSpeicher = {};
   function levelVon(z) {
+    if (!z || !z.layout) return null;    // noch kein Zustand (z. B. online, bevor der erste ankommt)
     if (!levelSpeicher[z.layout]) levelSpeicher[z.layout] = Spiel.baueLevel(z.layout);
     return levelSpeicher[z.layout];
   }
