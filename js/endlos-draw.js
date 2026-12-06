@@ -47,7 +47,16 @@
 
     // "Das Licht geht aus!": alles dunkel bis auf die Lichtkegel
     const dunkel = dunkelStaerke(z);
-    if (dunkel > 0) zeichneDunkel(ctx, z, zeit, dunkel);
+    if (dunkel > 0) {
+      zeichneDunkel(ctx, z, zeit, dunkel);
+      // Gefahren sieht man IMMER: Wolken leuchten, Blitze und Graf kommen obendrauf
+      zeichneLeuchtendeWolken(ctx, z, zeit, dunkel);
+      if (gewitter) {
+        zeichneBlitze(ctx, z, s, true);
+        zeichneBlitze(ctx, z, s, false);
+        Spiel.mal.boss(ctx, Object.assign({}, s.graf, { y: z.kameraY + s.graf.yFenster }), false);
+      }
+    }
     M.texte(ctx, z.texte);
 
     // ---- Vorne, wieder an der Kamera: Warnungen oben, Gefahr unten ----
@@ -151,8 +160,9 @@
   /* Dunkelheit: Auf ein Zweitbild ("Maske") wird die Nacht gemalt und an jeder
      Taschenlampe ein Lichtkegel (in Blickrichtung, auf der Leiter nach oben)
      herausradiert. Dann kommt die Maske über das Spielbild. Wolken sieht man
-     so nur im Lichtkegel. Danach wird schwach darübergemalt, was man auch im
-     Dunkeln ahnt: Plattformen und Leitern, leuchtende Gegenstände, die Figuren. */
+     Plattformen und Leitern so nur im Lichtkegel. Danach wird darübergemalt, was
+     man auch im Dunkeln sieht: leuchtende Gegenstände, die Figuren und
+     (in endlosZeichne) die leuchtenden Wolken, Blitze und Graf Gewitter. */
   let maske = null;
   function zeichneDunkel(ctx, z, zeit, staerke) {
     const D = E.ereignisse.dunkel;
@@ -195,7 +205,7 @@
     ctx.restore();
 
     // Was man auch im Dunkeln sieht
-    zeichneWelt(ctx, z, zeit, D.weltHell * staerke);
+    if (D.weltHell > 0) zeichneWelt(ctx, z, zeit, D.weltHell * staerke);
     z.gegenstaende.forEach(function (g) {
       const farbe = g.art === 'herz' ? '255, 120, 170' : g.art === 'stern' ? '255, 235, 130' : '255, 210, 230';
       const schein = ctx.createRadialGradient(g.x, g.y, 1, g.x, g.y, 16);
@@ -206,6 +216,22 @@
       ctx.save(); ctx.globalAlpha = Math.max(D.leuchten, 1 - staerke); zeichneGegenstand(ctx, g, zeit); ctx.restore();
     });
     z.spieler.forEach(function (sp, nr) { zeichneFigur(ctx, z, sp, nr, zeit); });
+  }
+
+  /** Im Dunkeln: jede Wolke bekommt einen leichten Schein und wird über die Nacht gemalt. */
+  function zeichneLeuchtendeWolken(ctx, z, zeit, staerke) {
+    const L = E.ereignisse.dunkel.wolkenLeuchten * staerke;
+    if (L <= 0) return;
+    for (const w of z.wolken) {
+      const y = w.y - (w.huepf || 0), r = w.r * 2;
+      const farbe = w.sturm ? '200, 150, 255' : '190, 200, 255';
+      const schein = ctx.createRadialGradient(w.x, y, w.r * 0.4, w.x, y, r);
+      schein.addColorStop(0, 'rgba(' + farbe + ', ' + (0.6 * L) + ')');
+      schein.addColorStop(1, 'rgba(' + farbe + ', 0)');
+      ctx.fillStyle = schein;
+      ctx.beginPath(); ctx.arc(w.x, y, r, 0, PI2); ctx.fill();
+      M.wolke(ctx, w, zeit, false);
+    }
   }
 
   /** Richtung der Taschenlampe: auf der Leiter nach oben, sonst in Blickrichtung (leicht nach unten). */

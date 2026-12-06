@@ -10,7 +10,7 @@ window.Spiel = window.Spiel || {};
 
 // Versions-Nummer: bei JEDEM Update hier UND in index.html (alle ?v=...) um 1 erhöhen,
 // sonst nimmt der Browser alte Dateien aus seinem Zwischenspeicher (siehe STORY-PLAN.md).
-Spiel.VERSION = 11;
+Spiel.VERSION = 12;
 
 Spiel.CONFIG = {
   // Logische Größe des Spielfelds (wird auf jeden Bildschirm skaliert)
@@ -471,7 +471,10 @@ Spiel.CONFIG.endlos = {
       kegelLaenge: 150,      // so weit reicht der Lichtkegel
       kegelWinkel: 0.5,      // halbe Öffnung des Kegels (Bogenmaß; 0.5 ≈ 29°)
       eigenLicht: 24,        // kleiner Lichtkreis um die Figur selbst
-      weltHell: 0.22,        // Plattformen und Leitern schimmern so schwach durchs Dunkel (Wolken NICHT)
+      weltHell: 0,           // Plattformen und Leitern außerhalb des Lichtkegels (0 = unsichtbar, nur im Kegel zu sehen)
+      wolkenLeuchten: 0.55,  // Wolken, Sturmwolken und Blitz-Warnungen leuchten im Dunkeln (0 = gar nicht, 1 = stark)
+      wolkenSeltener: 1.5,   // im Dunkeln kommen Wolken seltener (Abstand mal diese Zahl)
+      kameraFaktor: 0.8,     // im Dunkeln schiebt die Kamera langsamer (0.8 = 80 % vom Tempo)
       leuchten: 0.6,         // so hell leuchten Eiswaffeln, Herzen und Sterne
     },
   },

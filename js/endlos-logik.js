@@ -429,7 +429,8 @@
       return !b.aktiv && T[b.unten] && mitteY(T[b.unten]) > z.kameraY + H * 0.5;
     });
     if (z.zeit > K.startVerzoegerung && !z.kameraHalt) {
-      z.kameraY -= Math.min(K.maxTempo, K.tempo + K.proMeter * (z.hoehe - z.startMeter * 0.5)) * dt;
+      const langsamer = istDunkel(z) ? E.ereignisse.dunkel.kameraFaktor : 1;   // im Dunkeln etwas gemütlicher
+      z.kameraY -= Math.min(K.maxTempo, K.tempo + K.proMeter * (z.hoehe - z.startMeter * 0.5)) * langsamer * dt;
     }
 
     const ys = liste.map(function (sp) { return sp.y; });
@@ -445,11 +446,14 @@
      Fallen von oben herab (vorher blinkt oben kurz ein Pfeil), landen auf
      einer Plattform und rollen bergab. Mit der Höhe kommen sie öfter,
      schneller und als hüpfende Sturmwolken (Werte: E.wolken). */
+  /** Läuft gerade "Das Licht geht aus!" (nach der Ankündigung)? */
+  function istDunkel(z) { return !!z.sonder && z.sonder.art === 'dunkel' && z.sonder.phase !== 'ankuendigung'; }
+
   function bewegeWolken(z, dt) {
     const W = nachHoehe(E.wolken, z.hoehe);
     z.wolkenUhr -= dt;
     if (z.wolkenUhr <= 0) {
-      z.wolkenUhr = zufall(W.alle);
+      z.wolkenUhr = zufall(W.alle) * (istDunkel(z) ? E.ereignisse.dunkel.wolkenSeltener : 1);
       if (z.wolken.length + z.warnungen.length < E.maxWolken) {
         z.warnungen.push({ x: Math.round(Spiel.zufall(20, C.breite - 20)), t: 0.8,
                            sturm: Math.random() < W.sturm, tempo: W.tempo, leiterChance: W.leiterChance });
