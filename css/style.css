@@ -448,3 +448,46 @@ body:not(.touch) .nur-touch-text { display: none; }
 #menue.menue-testStufen h3 { color: #ffe766; margin-top: 0.3em; }
 .test-stufen { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: 0.35em; width: 100%; }
 .test-stufen .menue-knopf { padding: 0.45em 0.4em; font-size: 0.85em; }
+
+/* ---------- Online-Spiel ---------- */
+.raum-code {
+  font-size: 2.3em; font-weight: 800; letter-spacing: 0.12em; color: #ffe766;
+  font-family: ui-monospace, "Consolas", "Menlo", monospace;
+  background: rgba(0, 0, 0, 0.25); border-radius: 0.4em; padding: 0.15em 0.5em;
+  user-select: all; -webkit-user-select: all;
+}
+.raum-code-klein { font-size: 0.55em; letter-spacing: 0.08em; color: #ffe766; font-family: ui-monospace, "Consolas", monospace; vertical-align: middle; }
+.online-status { min-height: 1.3em; font-weight: 700; }
+.online-status.warte { color: #ffe766; animation: intro-blinken 0.9s ease-in-out infinite alternate; }
+.online-fehler { color: #ffb8c0; font-weight: 700; background: rgba(120, 0, 30, 0.35); border-radius: 0.6em; padding: 0.4em 0.6em; }
+.pause-wer { color: #ffe766; font-weight: 700; margin-top: -0.3em; }
+.code-feld { display: flex; flex-direction: column; gap: 0.3em; width: 100%; font-weight: 700; }
+.code-feld input {
+  width: 100%; font: inherit; font-size: 1.5em; font-weight: 800; text-align: center; letter-spacing: 0.1em;
+  font-family: ui-monospace, "Consolas", "Menlo", monospace; text-transform: uppercase;
+  padding: 0.3em; border-radius: 0.5em; border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.92); color: #2e2a5a;
+}
+.code-feld input:focus { outline: 3px solid #ffe766; }
+.code-feld input::placeholder { color: #aaa; }
+
+/* Lobby: wie die Koop-Farbwahl, dazu Bereit-Anzeige und Auswahl */
+#menue.menue-lobby .karte { width: min(94%, 30em); gap: 0.4em; max-height: 100%; overflow-y: auto; padding: 0.3em 0.2em; }
+#menue.menue-lobby h2 { font-size: 1.4em; margin-bottom: 0; }
+.bereit-anzeige { font-size: 0.85em; font-weight: 700; opacity: 0.7; }
+.bereit-anzeige.an { color: #8dffa0; opacity: 1; }
+.bereit-knopf.an { background: rgba(80, 220, 120, 0.45); border-color: #8dffa0; }
+.lobby-auswahl { display: flex; flex-direction: column; gap: 0.35em; width: 100%; }
+.menue-knopf.auswahl-knopf { padding: 0.4em 0.5em; font-size: 0.9em; }
+.menue-knopf.auswahl-knopf.gewaehlt { background: rgba(255, 231, 102, 0.35); border-color: #ffe766; }
+.menue-knopf.auswahl-knopf.gewaehlt::before { content: '✓ '; }
+.lobby-wahl { margin-top: 0; }
+.start-knopf:not(:disabled) { background: rgba(255, 150, 195, 0.55); }
+@media (max-height: 500px) {
+  #menue.menue-lobby .karte { gap: 0.25em; }
+  #menue.menue-lobby .vorschau { display: none; }
+  #menue.menue-lobby .menue-knopf { padding: 0.4em 0.5em; }
+}
+@media (max-width: 500px) {
+  #menue.menue-lobby .vorschau { width: 6em; height: 4.4em; }
+}

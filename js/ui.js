@@ -33,6 +33,13 @@
   // Welche Spieler an DIESEM Gerät wählen dürfen. An einer Tastatur beide.
   // Online (später) nur der eigene – die Spalte des anderen zeigt dann nur seine Wahl an.
   let lokaleSpieler = [0, 1];
+  let codeEingabe = '';        // Online: was im Feld "Raum-Code" steht
+  let teilenMeldung = '';      // Online: "Code kopiert!" o. Ä.
+  let hinweisText = '';        // Online: warum das Spiel zu Ende ist ("Verbindung verloren …")
+
+  // Online-Gast: Weiter/Nochmal entscheidet der Host (Lilu)
+  function istGast() { return Spiel.online.imSpiel && Spiel.online.rolle === 'gast'; }
+  function warteAufHost() { return '<p class="online-status warte">Warte auf ' + C.koop.spieler[0].name + ' …</p>'; }
 
   // Test-Modus: "?test" hinter der Adresse -> im Hauptmenü "Stufe wählen (Test)".
   // "?test=koop-2" startet sofort Koop Stufe 2 (auch mittel-3, schwer-5 usw.).
@@ -98,9 +105,95 @@
         '<p class="klein">' + (Spiel.eingabe.istTouch
           ? 'Braucht eine Tastatur für Blubb (Lilu kann auch per Touch spielen).'
           : 'Beide an einer Tastatur. Tasten ändern: Einstellungen → Tastenbelegung.') + '</p>' +
-        '<button class="menue-knopf" disabled>Online (bald)</button>' +
-        '<p class="klein">Jeder an seinem eigenen Gerät – kommt später.</p>' +
+        knopf('online', 'Online') +
+        '<p class="klein">Jeder an seinem eigenen Handy oder PC – übers Internet.</p>' +
         knopf('zurueckStart', 'Zurück');
+    },
+
+    /* ---------- Online (siehe online.js) ---------- */
+    online: function () {
+      return '<h2>Online spielen</h2>' +
+        '<p class="untertitel">Einer erstellt das Spiel, der andere tritt mit dem Code bei.</p>' +
+        knopf('onlineErstellen', 'Spiel erstellen') +
+        '<p class="klein">Du spielst Lilu und bekommst einen Code zum Teilen.</p>' +
+        knopf('onlineBeitreten', 'Beitreten') +
+        '<p class="klein">Du spielst Blubb und gibst den Code ein.</p>' +
+        knopf('zuZweit', 'Zurück');
+    },
+    onlineErstellen: function () {
+      const o = Spiel.online;
+      let inhalt;
+      if (o.fehler) {
+        inhalt = '<p class="online-fehler" role="alert">' + html(o.fehler) + '</p>' + knopf('onlineErstellen', 'Nochmal versuchen');
+      } else if (!o.code) {
+        inhalt = '<p class="online-status">Raum wird erstellt …</p>';
+      } else {
+        inhalt = '<p class="klein">Euer Raum-Code:</p>' +
+          '<p class="raum-code" aria-label="Raum-Code ' + html(o.code.split('').join(' ')) + '">' + html(o.code) + '</p>' +
+          knopf('codeTeilen', 'Code teilen') +
+          '<p class="online-status" role="status">' + html(teilenMeldung || 'Warte auf Mitspieler …') + '</p>';
+      }
+      return '<h2>Spiel erstellen</h2>' + inhalt + knopf('onlineVerlassen', 'Zurück');
+    },
+    onlineBeitreten: function () {
+      const o = Spiel.online;
+      const verbindet = o.rolle === 'gast' && o.phase === 'raum';
+      const status = o.fehler ? '<p class="online-fehler" role="alert">' + html(o.fehler) + '</p>'
+        : verbindet ? '<p class="online-status" role="status">' + (Spiel.netz.verbunden ? 'Verbunden! Warte auf Lilu …' : 'Verbinde …') + '</p>'
+        : '<p class="online-status"></p>';
+      return '<h2>Beitreten</h2>' +
+        '<label class="code-feld">Raum-Code<input type="text" id="code-eingabe" maxlength="12" value="' + html(codeEingabe) + '"' +
+          ' placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"' +
+          (verbindet ? ' disabled' : '') + '></label>' +
+        knopf('beitretenLos', 'Beitreten') + status +
+        knopf('onlineVerlassen', 'Zurück');
+    },
+    lobby: function () {
+      const o = Spiel.online, L = o.lobby, ich = o.meineNr;
+      const spalte = function (nr) {
+        const zusatz = '<p class="bereit-anzeige' + (L.bereit[nr] ? ' an' : '') + '">' + (L.bereit[nr] ? '✓ Bereit' : 'wählt noch …') + '</p>';
+        return farbSpalte(nr, L.farben, nr === ich, 'lobbyFarbe', nr === ich ? ' (du)' : '', zusatz);
+      };
+      const standText = function (st) {
+        return 'Weiterspielen: Stufe ' + (st.stufe + 1) + ' · ' + '♥'.repeat(st.leben) + ' · ' + st.punkte.toLocaleString('de-DE') + ' Punkte';
+      };
+      let wahl;
+      if (o.rolle === 'host') {
+        const opt = function (wert, text) {
+          return '<button class="menue-knopf auswahl-knopf' + (L.auswahl === wert ? ' gewaehlt' : '') + '" data-aktion="lobbyAuswahl" data-wert="' + wert + '"' +
+            ' aria-pressed="' + (L.auswahl === wert) + '">' + text + '</button>';
+        };
+        wahl = '<div class="lobby-auswahl">' + opt('neu', 'Neues Spiel') + (L.stand ? opt('stand', standText(L.stand)) : '') +
+          (o.test ? '<div class="test-stufen">' + C.koop.stufen.map(function (s, i) { return opt('test-' + i, '🧪 ' + (i + 1) + ' · ' + html(s.titel)); }).join('') + '</div>' : '') +
+          '</div>';
+      } else {
+        const was = L.auswahl === 'stand' && L.stand ? standText(L.stand) : /^test-/.test(L.auswahl) ? 'Test: Stufe ' + (Number(L.auswahl.slice(5)) + 1) : 'Neues Spiel';
+        wahl = '<p class="klein lobby-wahl">Lilu wählt: <b>' + html(was) + '</b></p>';
+      }
+      const beide = L.bereit[0] && L.bereit[1];
+      const start = o.rolle === 'host'
+        ? '<button class="menue-knopf start-knopf" data-aktion="onlineStarten"' + (beide ? '' : ' disabled') + '>' + (beide ? 'Los geht\'s!' : 'Starten, wenn beide bereit sind') + '</button>'
+        : '<p class="klein">Lilu startet, wenn ihr beide bereit seid.</p>';
+      return '<h2>Lobby <span class="raum-code-klein">' + html(o.code) + '</span></h2>' +
+        '<div class="farbwahl-zwei">' + spalte(0) + spalte(1) + '</div>' +
+        '<p class="farb-meldung" role="status">' + html(o.meldung) + '</p>' +
+        wahl +
+        '<div class="knopf-reihe">' + knopf('onlineVerlassen', 'Verlassen') +
+          '<button class="menue-knopf bereit-knopf' + (L.bereit[ich] ? ' an' : '') + '" data-aktion="onlineBereit">' + (L.bereit[ich] ? 'Doch nicht' : 'Bereit!') + '</button></div>' +
+        start +
+        '<p class="klein nur-touch-text">Steuerung: Joystick links, ⇧ springen, ✋ Aktion</p>' +
+        '<p class="klein nur-pc-text">Steuerung: WASD laufen, Leertaste springen, E Aktion (oder die Tasten von Blubb)</p>';
+    },
+    verbindung: function () {
+      return '<h2>Verbindung verloren</h2>' +
+        '<p class="online-status">Versuche neu zu verbinden … <b class="countdown">' + Spiel.netz.restSekunden() + '</b> s</p>' +
+        '<p class="klein">Das Spiel ist so lange angehalten. Bleibt im WLAN oder mobilen Netz.</p>' +
+        knopf('onlineAufgeben', 'Aufgeben');
+    },
+    onlineHinweis: function () {
+      return '<h2>Online-Spiel beendet</h2>' +
+        '<p>' + html(hinweisText) + '</p>' +
+        knopf('zurueckStart', 'OK');
     },
     // Aussehen im Einzelspiel: Vorschau + 5 Farben. Antippen speichert sofort.
     aussehen: function () {
@@ -114,16 +207,9 @@
     // Zu zweit: jeder wählt seine Farbe, beide Figuren nebeneinander
     koopFarben: function () {
       const spalte = function (nr) {
-        const id = koopWahl[nr];
-        const bedienbar = lokaleSpieler.indexOf(nr) >= 0;
         const T = Spiel.tasten;
-        return '<div class="farbwahl-spieler" style="' + farbStil(id) + '">' +
-          '<h3>' + C.koop.spieler[nr].name + '</h3>' +
-          '<canvas class="vorschau" data-vorschau="' + id + '" style="' + farbStil(id) + '" aria-hidden="true"></canvas>' +
-          '<p class="farb-name">' + Spiel.farbwahl.palette(id).name + '</p>' +
-          farbKnoepfe('koopFarbe', nr, id, function (f) { return Spiel.farbwahl.belegt(koopWahl, nr, f); }, bedienbar) +
-          '<p class="klein nur-pc-text">' + html(T.text(nr, 'links')) + ' / ' + html(T.text(nr, 'rechts')) + ' wechseln</p>' +
-          '</div>';
+        return farbSpalte(nr, koopWahl, lokaleSpieler.indexOf(nr) >= 0, 'koopFarbe', '',
+          '<p class="klein nur-pc-text">' + html(T.text(nr, 'links')) + ' / ' + html(T.text(nr, 'rechts')) + ' wechseln</p>');
       };
       return '<h2>Wer hat welche Farbe?</h2>' +
         '<div class="farbwahl-zwei">' + spalte(0) + spalte(1) + '</div>' +
@@ -156,6 +242,19 @@
         '</div>';
     },
     pause: function () {
+      const o = Spiel.online;
+      if (o.imSpiel) {
+        const wer = o.pausiertVon === -2 ? 'Verbindung wieder da!'
+          : o.pausiertVon === o.meineNr ? 'Du hast pausiert.'
+          : o.pausiertVon >= 0 ? C.koop.spieler[o.pausiertVon].name + ' hat pausiert.' : '';
+        return '<h2>Pause</h2>' +
+          (wer ? '<p class="pause-wer">' + wer + '</p>' : '') +
+          knopf('fortsetzen', 'Weiterspielen') +
+          knopf('einstellungen', 'Einstellungen') +
+          (o.rolle === 'host' ? knopf('stufeNeu', 'Stufe neu starten') : '') +
+          knopf('hauptmenue', 'Spiel verlassen') +
+          '<p class="klein">Weiterspielen geht weiter für euch beide.</p>';
+      }
       return '<h2>Pause</h2>' +
         knopf('fortsetzen', 'Weiterspielen') +
         knopf('einstellungen', 'Einstellungen') +
@@ -197,20 +296,20 @@
       return '<h2>' + (g.stufeIndex + 1) + '. Stufe geschafft!</h2>' +
         '<p>Restzeit-Bonus: ' + g.letzterBonus + ' (' + g.letzteRestzeit + ' s übrig)</p>' +
         '<p>Punkte: ' + g.punkte + '</p>' +
-        knopf('weiter', 'Weiter zu Stufe ' + (g.stufeIndex + 2)) +
+        (istGast() ? warteAufHost() : knopf('weiter', 'Weiter zu Stufe ' + (g.stufeIndex + 2))) +
         (naechste && naechste.titel ? '<p class="klein">Als Nächstes: <b>' + naechste.titel + '</b></p>' : '');
     },
     gameover: function () {
       return '<h1>Game Over</h1>' +
         '<p class="gross">Punkte: ' + game().punkte + '</p>' + rekordZeile() +
-        knopf('nochmal', 'Nochmal') + knopf('hauptmenue', 'Zum Hauptmenü');
+        (istGast() ? warteAufHost() : knopf('nochmal', 'Nochmal')) + knopf('hauptmenue', 'Zum Hauptmenü');
     },
     gewonnen: function () {
       const satz = game().modus === 'koop' ? 'Graf Gewitter ist zerplatzt – das Sternenlicht leuchtet wieder!' : 'Das Sternenlicht leuchtet wieder!';
       return '<p class="untertitel">' + satz + '</p>' +
         '<h1>Gewonnen!</h1>' +
         '<p class="gross">Punkte: ' + game().punkte + '</p>' + rekordZeile() +
-        knopf('nochmal', 'Nochmal') + knopf('hauptmenue', 'Zum Hauptmenü');
+        (istGast() ? warteAufHost() : knopf('nochmal', 'Nochmal')) + knopf('hauptmenue', 'Zum Hauptmenü');
     },
   };
 
@@ -316,6 +415,21 @@
         ' aria-pressed="' + an + '"' + (belegt ? ' aria-disabled="true"' : '') +
         (bedienbar ? '' : ' disabled') + '></button>';
     }).join('') + '</div>';
+  }
+
+  /**
+   * Eine Spalte der Koop-Farbwahl: Name, Vorschau, Farbname, 5 Farbknöpfe.
+   * wahl = Farben beider Spieler, bedienbar = darf an diesem Gerät gewählt werden.
+   */
+  function farbSpalte(nr, wahl, bedienbar, aktion, nameZusatz, zusatz) {
+    const id = wahl[nr];
+    return '<div class="farbwahl-spieler" style="' + farbStil(id) + '">' +
+      '<h3>' + C.koop.spieler[nr].name + nameZusatz + '</h3>' +
+      '<canvas class="vorschau" data-vorschau="' + id + '" style="' + farbStil(id) + '" aria-hidden="true"></canvas>' +
+      '<p class="farb-name">' + Spiel.farbwahl.palette(id).name + '</p>' +
+      farbKnoepfe(aktion, nr, id, function (f) { return Spiel.farbwahl.belegt(wahl, nr, f); }, bedienbar) +
+      zusatz +
+      '</div>';
   }
 
   /** Nach einer Änderung neu aufbauen und den Fokus auf denselben Farbknopf legen. */
@@ -471,9 +585,42 @@
       tastenMeldung = { text: 'Standard-Tasten wiederhergestellt.', fehler: false };
       zeige('tasten', 'tastenStandard');
     },
-    fortsetzen: function () { schliessen(); },
-    stufeNeu: function () { game().stufeNeuStarten(); schliessen(); },
-    hauptmenue: function () { merkeRekord(); zeigeStart(); },
+    fortsetzen: function () { Spiel.online.weiter(); schliessen(); },
+    stufeNeu: function () { game().stufeNeuStarten(); Spiel.online.weiter(); schliessen(); },
+    hauptmenue: function () { merkeRekord(); zeigeStart(); },   // zeigeStart beendet auch ein Online-Spiel
+
+    /* ---------- Online ---------- */
+    online: function () { vollbild(); Spiel.online.verlassen(); zeige('online'); },
+    onlineErstellen: function () { teilenMeldung = ''; Spiel.online.erstellen(); zeige('onlineErstellen'); },
+    onlineBeitreten: function () {
+      Spiel.online.verlassen();
+      Spiel.online.fehler = '';
+      zeige('onlineBeitreten');
+      fokussiere('#code-eingabe');
+    },
+    beitretenLos: function () {
+      const feld = ebene.querySelector('#code-eingabe');
+      if (feld) codeEingabe = feld.value;
+      if (!Spiel.netz.normalisiere(codeEingabe)) {
+        Spiel.online.fehler = codeEingabe.trim() ? 'Der Code hat 4 Buchstaben und 4 Zahlen, z. B. KAMU-4827.' : 'Bitte gib den Code ein, den du bekommen hast.';
+        zeige('onlineBeitreten');
+        fokussiere('#code-eingabe');
+        return;
+      }
+      codeEingabe = Spiel.netz.normalisiere(codeEingabe);
+      Spiel.online.beitreten(codeEingabe);
+      zeige('onlineBeitreten');
+    },
+    onlineVerlassen: function () { Spiel.online.verlassen(); Spiel.online.fehler = ''; zeige('online'); },
+    onlineAufgeben: function () { Spiel.online.verlassen(); zeigeStart(); },
+    codeTeilen: function () { teileCode(); },
+    lobbyFarbe: function (k) {
+      Spiel.online.farbeWaehlen(k.dataset.farbe);
+      fokussiere('.farb-knopf[data-nr="' + k.dataset.nr + '"][data-farbe="' + k.dataset.farbe + '"]');
+    },
+    onlineBereit: function () { Spiel.online.bereitUmschalten(); fokussiere('[data-aktion="onlineBereit"]'); },
+    lobbyAuswahl: function (k) { Spiel.online.auswahlSetzen(k.dataset.wert); fokussiere('[data-aktion="lobbyAuswahl"][data-wert="' + k.dataset.wert + '"]'); },
+    onlineStarten: function () { vollbild(); Spiel.online.starten(); },
     testStufen: function () { zeige('testStufen'); },
     testStart: function (k) { testStarte(k.dataset.modus, Number(k.dataset.wert)); },
     weiter: function () { game().starteStufe(game().stufeIndex + 1); schliessen(); },
@@ -501,6 +648,20 @@
     });
 
     if (ebene.querySelector('canvas[data-vorschau]')) starteVorschau();
+
+    // Online: Raum-Code-Feld (Großbuchstaben, Enter = Beitreten)
+    const codeFeld = ebene.querySelector('#code-eingabe');
+    if (codeFeld) {
+      codeFeld.addEventListener('input', function () {
+        const pos = codeFeld.selectionStart;
+        codeFeld.value = codeFeld.value.toUpperCase();
+        codeFeld.setSelectionRange(pos, pos);
+        codeEingabe = codeFeld.value;
+      });
+      codeFeld.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); AKTIONEN.beitretenLos(); }
+      });
+    }
 
     // Fokus auf den ersten (oder gewünschten) Eintrag -> Tastatur-Bedienung
     const ziel = (fokusAktion && ebene.querySelector('[data-aktion="' + fokusAktion + '"]')) || fokusierbare()[0];
@@ -553,17 +714,73 @@
   }
 
   function zeigeStart() {
-    // Hinter dem Startmenü steht Stufe 1 (Einzelspiel) als Kulisse (wird nicht gespeichert)
+    if (Spiel.online.aktiv) Spiel.online.verlassen();   // ein Online-Spiel endet hier für beide
+    zeigeKulisse();
+    zeige('start');
+  }
+
+  // Hinter dem Startmenü steht Stufe 1 (Einzelspiel) als Kulisse (wird nicht gespeichert)
+  function zeigeKulisse() {
     Spiel.setzeAktivesSpiel(Spiel.game);
     game().zeigeKulisse();
     letzterZustand = game().zustand;
-    zeige('start');
   }
 
   function pausiere() {
     const z = game().zustand;
-    if (aktuell === null && (z === 'spielen' || z === 'getroffen')) zeige('pause');
+    if (aktuell === null && (z === 'spielen' || z === 'getroffen')) {
+      Spiel.online.pause();          // online: pausiert auch beim anderen
+      zeige('pause');
+    }
   }
+
+  /* ---------- Online: Code teilen ----------
+     Am Handy öffnet sich das Teilen-Menü (WhatsApp usw.). Geht das nicht,
+     kommt der Code in die Zwischenablage. */
+  function teileCode() {
+    const code = Spiel.online.code;
+    const text = 'Spiel mit mir „Lilu und das Sternenlicht“! Öffne das Spiel, tippe auf Zu zweit → Online → Beitreten und gib diesen Code ein: ' + code;
+    const adresse = /^https?:/.test(location.protocol) ? location.origin + location.pathname : '';
+    const fertig = function (meldung) {
+      teilenMeldung = meldung;
+      if (aktuell === 'onlineErstellen') { zeige('onlineErstellen', 'codeTeilen'); }
+    };
+    if (navigator.share) {
+      navigator.share(adresse ? { title: 'Lilu und das Sternenlicht', text: text, url: adresse } : { title: 'Lilu und das Sternenlicht', text: text })
+        .then(function () { fertig('Geteilt! Warte auf Mitspieler …'); })
+        .catch(function () { /* Teilen abgebrochen – nichts tun */ });
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text + (adresse ? '\n' + adresse : ''))
+        .then(function () { fertig('Code kopiert! Jetzt z. B. in WhatsApp einfügen.'); })
+        .catch(function () { fertig('Kopieren ging nicht – sag den Code einfach weiter: ' + code); });
+    } else {
+      fertig('Sag den Code einfach weiter: ' + code);
+    }
+  }
+
+  /** Bildschirm neu aufbauen und den Fokus behalten (z. B. wenn der andere seine Farbe ändert). */
+  function neuAufbauen() {
+    if (!aktuell) return;
+    const f = document.activeElement;
+    let auswahl = null;
+    if (f && ebene.contains(f)) {
+      if (f.id) auswahl = '#' + f.id;
+      else if (f.dataset && f.dataset.aktion) {
+        auswahl = '[data-aktion="' + f.dataset.aktion + '"]' +
+          (f.dataset.farbe ? '[data-farbe="' + f.dataset.farbe + '"][data-nr="' + f.dataset.nr + '"]' : '') +
+          (f.dataset.wert ? '[data-wert="' + f.dataset.wert + '"]' : '');
+      }
+    }
+    zeige(aktuell);
+    if (auswahl) fokussiere(auswahl);
+  }
+
+  // "Verbindung verloren": Countdown jede Viertelsekunde aktualisieren
+  setInterval(function () {
+    if (aktuell !== 'verbindung') return;
+    const el = ebene.querySelector('.countdown');
+    if (el) el.textContent = Spiel.netz.restSekunden();
+  }, 250);
 
   function fokusierbare() {
     return Array.prototype.slice.call(ebene.querySelectorAll('button:not([disabled]), input'));
@@ -601,10 +818,16 @@
       if (!e.repeat) weiterNachIntro();
       return;
     }
+    // Im Textfeld (Raum-Code) wird getippt – nur Escape und ↑ ↓ bedienen dann das Menü
+    const imTextfeld = e.target && e.target.tagName === 'INPUT' && e.target.type === 'text';
+    if (imTextfeld && e.code !== 'Escape' && e.code !== 'ArrowUp' && e.code !== 'ArrowDown') return;
     if (e.code === 'Escape') {
       e.preventDefault();
       if (aktuell === null) pausiere();
-      else if (aktuell === 'pause') schliessen();
+      else if (aktuell === 'pause') AKTIONEN.fortsetzen();
+      else if (aktuell === 'online') AKTIONEN.zuZweit();
+      else if (aktuell === 'onlineErstellen' || aktuell === 'onlineBeitreten' || aktuell === 'lobby') AKTIONEN.onlineVerlassen();
+      else if (aktuell === 'onlineHinweis') AKTIONEN.zurueckStart();
       else if (aktuell === 'einstellungen') AKTIONEN.zurueck();
       else if (aktuell === 'tasten') AKTIONEN.zurueckEinstellungen();
       else if (aktuell === 'laden') { if (loeschFrage) AKTIONEN.loeschenNein(); else AKTIONEN.zurueckStart(); }
@@ -689,11 +912,50 @@
     },
     pausiere: pausiere,
 
+    /* ---------- Für online.js ---------- */
+    /** Den aktuellen Online-Bildschirm neu aufbauen (Lobby geändert, Code da, Fehler, ...). */
+    onlineAktualisieren: function () {
+      if (['onlineErstellen', 'onlineBeitreten', 'lobby', 'pause'].indexOf(aktuell) >= 0) neuAufbauen();
+    },
+    /** Zu einem Online-Bildschirm wechseln: 'lobby', 'verbindung' oder 'pause'. */
+    zeigeOnline: function (name) {
+      if (name === 'pause') {
+        // Steht gerade "Geschafft"/"Game Over" o. Ä. an, bleibt das (sonst fehlt danach der Knopf "Weiter")
+        const z = game().zustand;
+        if (z === 'geschafft' || z === 'gameover' || z === 'gewonnen') {
+          if (aktuell === 'verbindung' || aktuell === null) { letzterZustand = z; zeige(z); }
+          return;
+        }
+        if (aktuell === 'einstellungen' || aktuell === 'tasten') return;   // nicht mitten in den Einstellungen stören
+        zeige('pause');
+        return;
+      }
+      if (name === 'lobby') { vollbild(); teilenMeldung = ''; }
+      zeige(name);
+    },
+    /** Der andere hat "Weiterspielen" gedrückt. */
+    onlineWeiter: function () {
+      if (['pause', 'einstellungen', 'tasten', 'verbindung'].indexOf(aktuell) >= 0) schliessen();
+    },
+    /** Das Online-Spiel beginnt (bei beiden). */
+    onlineSpielBeginnt: function () { schliessen(); },
+    /** Online-Spiel ist vorbei (der andere ist weg, Verbindung verloren …). */
+    onlineHinweis: function (text) {
+      hinweisText = text;
+      zeigeKulisse();
+      zeige('onlineHinweis');
+    },
+
     /** Wird jedes Bild aufgerufen: öffnet passende Bildschirme, wenn sich der Spielzustand ändert. */
     pruefeSpielzustand: function () {
       const g = game();
       if (g.zustand === letzterZustand) return;
       letzterZustand = g.zustand;
+      // Online-Gast: Lilu hat "Weiter"/"Nochmal" gedrückt -> es geht wieder los
+      if (istGast() && g.zustand === 'spielen' && (aktuell === 'geschafft' || aktuell === 'gameover' || aktuell === 'gewonnen')) {
+        schliessen();
+        return;
+      }
       // (Den Spielstand für "Weiterspielen" speichert/löscht game.js selbst.)
       if (g.zustand === 'geschafft') {
         merkeRekord();

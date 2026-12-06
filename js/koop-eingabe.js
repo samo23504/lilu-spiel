@@ -35,6 +35,7 @@
 
   window.addEventListener('keydown', function (e) {
     if (!Spiel.koopEingabe.aktiv || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;
     const z = Spiel.tasten.finde(e);
     if (!z) return;
     e.preventDefault();
@@ -75,6 +76,20 @@
         if (t.nimmAktion()) e.aktion = true;
         if (t.aktionGehalten()) e.aktionHalten = true;
       }
+      return e;
+    },
+
+    /**
+     * Online: Alles, was an DIESEM Gerät gedrückt wird, steuert die eigene Figur –
+     * die Tasten von Lilu UND Blubb, Pfeiltasten/Leertaste und die Handy-Steuerung.
+     */
+    lokal: function () {
+      const a = this.hole(0), b = this.hole(1), t = Spiel.eingabe;
+      const e = leererZustand();
+      RICHTUNGEN.forEach(function (r) { e[r] = a[r] || b[r] || !!t[r]; });
+      e.springen = a.springen || b.springen || t.nimmSprung();
+      e.aktion = a.aktion || b.aktion;
+      e.aktionHalten = a.aktionHalten || b.aktionHalten;
       return e;
     },
 

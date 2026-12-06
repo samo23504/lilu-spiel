@@ -55,6 +55,7 @@
     get code() { return code; },
     get verbunden() { return !!(verbindung && verbindung.open) && wiederBis === 0; },
     get wiederverbinden() { return wiederBis > 0; },
+    get leitung() { return verbindung; },   // nur zum Testen (z. B. Spiel.netz.leitung.close() = Abbruch simulieren)
     /** Wie viele Sekunden bleiben für die Wiederverbindung? */
     restSekunden: function () { return Math.max(0, Math.ceil((wiederBis - Date.now()) / 1000)); },
     vorhanden: function () { return typeof window.Peer === 'function'; },

@@ -65,14 +65,64 @@
     },
 
     update: function (dt) {
-      if (!z) return;
       const ein = Spiel.koopEingabe;
       Spiel.eingabe._bestaetigen = false;   // Tippen aufs Spielfeld hat im Spiel keine Bedeutung
-      Spiel.Koop.schritt(z, [ein.hole(0), ein.hole(1)], dt);
+      // Online-Gast: rechnet nicht selbst, schickt nur seine Eingabe an den Host
+      if (this.netzRolle === 'gast') { Spiel.online.gastEingabe(ein.lokal()); return; }
+      if (!z) return;
+      // Online-Host: eigene Figur vom eigenen Gerät, Blubb kommt übers Netz
+      const eingaben = this.netzRolle === 'host' ? [ein.lokal(), Spiel.online.nimmGastEingabe()]
+                                                 : [ein.hole(0), ein.hole(1)];
+      Spiel.Koop.schritt(z, eingaben, dt);
       verarbeiteEreignisse();
+      this.rechenZeit = performance.now();   // wann zuletzt gerechnet wurde (bekommt der Gast mit dem Zustand)
+    },
+    rechenZeit: 0,
+
+    zeichne: function (ctx) {
+      if (!z) return;
+      Spiel.koopZeichne(ctx, this.netzRolle === 'gast' ? geglaettet() : z);
     },
 
-    zeichne: function (ctx) { if (z) Spiel.koopZeichne(ctx, z); },
+    /* ---------- Online ----------
+       netzRolle: null = beide an diesem Gerät, 'host' = dieses Gerät rechnet,
+       'gast' = dieses Gerät zeigt nur an, was der Host schickt. */
+    netzRolle: null,
+
+    /** Host: Ereignisse (für Sounds beim Gast) seit dem letzten Abholen. */
+    nimmGastEreignisse: function () { const l = fuerGast; fuerGast = []; return l; },
+
+    /** Gast: Das Spiel beginnt – der Zustand kommt gleich vom Host. */
+    beginneGast: function (test) {
+      Spiel.setzeAktivesSpiel(koop);
+      this.aktiv = true;
+      this.geschummelt = !!test;
+      this.rekordVorher = Spiel.speicher.highscore('koop');
+      z = null;
+      puffer = [];
+      versatz = null;
+    },
+
+    /** Gast: Ein neuer Zustand vom Host ist da (+ was seitdem passiert ist). */
+    empfange: function (neu, ereignisse, hostZeit) {
+      z = neu;
+      const jetzt = performance.now();
+      const t = typeof hostZeit === 'number' ? hostZeit : jetzt;
+      // Versatz zwischen Host-Uhr und unserer Uhr: der kleinste gemessene Wert (= schnellstes Paket),
+      // wandert langsam mit, falls die Verbindung dauerhaft langsamer wird
+      const letzter = puffer[puffer.length - 1];
+      if (letzter && t <= letzter.t) {
+        // Host hat seitdem nicht gerechnet (z. B. Menü offen): nur den Inhalt auffrischen
+        letzter.z = neu;
+      } else {
+        const ab = jetzt - t;
+        if (versatz === null || ab < versatz) versatz = ab;
+        else versatz += (ab - versatz) * 0.02;
+        puffer.push({ t: t, z: neu });
+      }
+      if (puffer.length > 6) puffer.shift();
+      verarbeite(ereignisse);
+    },
 
     /** Farbe der Herzen oben: EINE gemeinsame Farbe – es ist ja ein gemeinsamer Vorrat. */
     hudFarben: function () { return [K.herzFarbe]; },
@@ -115,11 +165,70 @@
   }
   function loesche() { if (darfSpeichern()) Spiel.speicher.loescheSpielstand('koop'); }
 
+  /* ---------- Online-Gast: Bewegungen glätten ----------
+     Der Host schickt etwa 20 Zustände pro Sekunde. Würden wir immer nur den
+     neuesten zeigen, würden die Figuren ruckeln. Deshalb zeigen wir das Bild
+     etwas verzögert (VERZOEGERUNG) und rechnen zwischen den zwei passenden
+     Zuständen weich hin und her (überblenden). */
+  const VERZOEGERUNG = 100;   // ms
+  let puffer = [];            // die letzten Zustände: { t: Uhrzeit beim Host, z }
+  let versatz = null;         // ms: so viel geht unsere Uhr gegenüber der Host-Uhr vor (inkl. Übertragungszeit)
+  let fuerGast = [];          // Host: Ereignisse, die noch zum Gast müssen
+
+  function geglaettet() {
+    if (puffer.length < 2) return z;
+    const t = performance.now() - versatz - VERZOEGERUNG;   // diesen Moment (Host-Uhr) zeigen wir
+    let i = puffer.length - 2;
+    while (i > 0 && puffer[i].t > t) i--;
+    const a = puffer[i], b = puffer[i + 1];
+    if (t <= a.t) return a.z;
+    const anteil = Math.min(1, (t - a.t) / Math.max(1, b.t - a.t));
+    return mische(a.z, b.z, anteil);
+  }
+
+  function mische(a, b, f) {
+    // Neue Stufe oder neu gestartet: nicht überblenden
+    if (a.layout !== b.layout || a.stufeIndex !== b.stufeIndex || b.animZeit < a.animZeit) return b;
+    const L = function (x, y) { return x + (y - x) * f; };
+    // Nur kleine Bewegungen überblenden (große Sprünge = z. B. Neustart unten -> direkt hinsetzen)
+    const pos = function (alt, neu) {
+      if (!alt || !neu || Math.abs(alt.x - neu.x) > 40 || Math.abs(alt.y - neu.y) > 40) return neu;
+      return Object.assign({}, neu, { x: L(alt.x, neu.x), y: L(alt.y, neu.y) });
+    };
+    const nachId = function (alt, neu) {
+      if (!alt || !neu) return neu;
+      const karte = {};
+      alt.forEach(function (o) { karte[o.id] = o; });
+      return neu.map(function (o) { return pos(karte[o.id], o); });
+    };
+    const nachNummer = function (alt, neu) {
+      if (!alt || !neu || alt.length !== neu.length) return neu;
+      return neu.map(function (o, i) { return pos(alt[i], o); });
+    };
+    const r = Object.assign({}, b);
+    r.animZeit = L(a.animZeit, b.animZeit);
+    r.spieler = nachNummer(a.spieler, b.spieler);
+    r.wolken = nachId(a.wolken, b.wolken);
+    r.gegenstaende = nachId(a.gegenstaende, b.gegenstaende);
+    r.blasen = nachNummer(a.blasen, b.blasen);
+    r.wuerfe = nachNummer(a.wuerfe, b.wuerfe);
+    if (a.boss && b.boss && typeof b.boss.x === 'number') r.boss = pos(a.boss, b.boss);
+    return r;
+  }
+
   /* ---------- Was die Logik gemeldet hat: Sound + Speichern ---------- */
   function verarbeiteEreignisse() {
-    const s = Spiel.sound;
     const liste = z.ereignisse;
     z.ereignisse = [];
+    if (koop.netzRolle === 'host') {
+      fuerGast = fuerGast.concat(liste);
+      if (fuerGast.length > 200) fuerGast = fuerGast.slice(-200);
+    }
+    verarbeite(liste);
+  }
+
+  function verarbeite(liste) {
+    const s = Spiel.sound;
     liste.forEach(function (e) {
       switch (e.typ) {
         case 'stufeBeginnt': speichere(z.stufeIndex, z.punkteBeiStufenstart); break;
