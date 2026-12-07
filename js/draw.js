@@ -32,6 +32,8 @@
     // Deko (funkelnde Sterne, ziehende Wolken) läuft auch im Menü weiter -> echte Uhrzeit
     const deko = performance.now() / 1000;
     const lava = g.modusDaten().look === 'lava';   // Schwer-Modus: bedrohlicher Look
+    // Kulisse hinter den Menüs (Spiel läuft nicht): nur ruhiger, dunkler Himmel – kein Level
+    if (!g.aktiv) { zeichneMenueHintergrund(ctx, g.level, deko); return; }
     zeichneHintergrund(ctx, g.level, lava, deko, g.modus);   // 'mittel' / 'schwer' -> 3D-Bilder
 
     zeichneZiel(ctx, g, deko);
@@ -66,6 +68,17 @@
     if (lava) zeichneLava(ctx, deko, B);
     kopiereZwischenbild(ctx, levelBild(ctx, level), SPIELFELD);
     if (lava) zeichneFunken(ctx, deko, B);
+  }
+
+  /** Hinter den Menüs: weichgezeichneter, dunkler Mittel-Himmel (hintergruende.js).
+      Fehlen die Bilder: der alte gemalte Himmel, abgedunkelt. */
+  function zeichneMenueHintergrund(ctx, level, deko) {
+    lavaLook = false;
+    const B = kulisse();
+    if (Spiel.hintergruende && Spiel.hintergruende.menue(ctx, B)) return;
+    kopiereZwischenbild(ctx, himmelBild(ctx, false, B), B);
+    ctx.fillStyle = 'rgba(12, 10, 30, 0.45)';
+    ctx.fillRect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0);
   }
 
   /* ================= Zwischenbilder (Cache) ================= */
@@ -329,8 +342,10 @@
       k.lineTo(t.x2, t.y2 + d + dy); k.lineTo(t.x1, t.y1 + d + dy);
       k.closePath();
     };
-    k.fillStyle = 'rgba(50, 25, 70, 0.25)';
-    viereck(3); k.fill();                                  // Schatten
+    k.fillStyle = 'rgba(15, 8, 30, 0.45)';
+    viereck(3.5); k.fill();                                // Schatten (kräftiger, damit der Träger sich abhebt)
+    k.strokeStyle = 'rgba(40, 16, 50, 0.7)'; k.lineWidth = 2.2; k.lineJoin = 'round';
+    viereck(0); k.stroke();                                // dunkler Rand
     k.fillStyle = '#f4a9c6';
     viereck(0); k.fill();                                  // Träger
 
@@ -353,11 +368,35 @@
     k.beginPath(); k.moveTo(t.x1, t.y1 + d); k.lineTo(t.x2, t.y2 + d); k.stroke();
   }
 
+  /** Dunkler Rand und kleiner Schatten unter einer Leiter (auch für endlos-draw.js),
+      damit sie sich vom Himmel abhebt. Wird VOR der Leiter gemalt. */
+  function leiterRand(k, x, oben, unten) {
+    k.save();
+    k.lineCap = 'round';
+    k.strokeStyle = 'rgba(15, 8, 30, 0.35)'; k.lineWidth = 3.4;     // Schatten, leicht versetzt
+    k.beginPath();
+    k.moveTo(x - 5.5, oben + 2); k.lineTo(x - 5.5, unten);
+    k.moveTo(x + 8.5, oben + 2); k.lineTo(x + 8.5, unten);
+    k.stroke();
+    k.strokeStyle = 'rgba(30, 20, 60, 0.6)';                        // Rand um Holme und Sprossen
+    k.lineWidth = 4.2;
+    k.beginPath();
+    k.moveTo(x - 7, oben); k.lineTo(x - 7, unten);
+    k.moveTo(x + 7, oben); k.lineTo(x + 7, unten);
+    k.stroke();
+    k.lineWidth = 3.6;
+    k.beginPath();
+    for (let y = oben + 6; y < unten - 2; y += 8) { k.moveTo(x - 6, y); k.lineTo(x + 6, y); }
+    k.stroke();
+    k.restore();
+  }
+
   // Hellblaue Leiter mit runden Sprossen
   function maleLeiter(k, level, L) {
     const oben = Spiel.traegerY(level.traeger[L.oben], L.x);
     const unten = Spiel.traegerY(level.traeger[L.unten], L.x);
     k.lineCap = 'round';
+    leiterRand(k, L.x, oben, unten);
     k.strokeStyle = '#e7f7ff'; k.lineWidth = 2;
     k.beginPath();
     for (let y = oben + 6; y < unten - 2; y += 8) { k.moveTo(L.x - 6, y); k.lineTo(L.x + 6, y); }
@@ -1071,6 +1110,7 @@
   Spiel.mal = {
     blasenFigur: zeichneBlasenFigur,   // (ctx, x, y, zeit, farben, accessoire, {rest, geist, text, blick})
     hintergrund: zeichneHintergrund,   // (ctx, level, lava, deko, stimmung)
+    leiterRand: leiterRand,            // (ctx, x, oben, unten) dunkler Rand + Schatten unter einer Leiter
     ziel: zeichneZiel,                 // (ctx, {level, zielFrei}, deko)
     eis: zeichneEis,                   // (ctx, {eis, animZeit})
     boss: zeichneBoss,                 // (ctx, boss, lava)

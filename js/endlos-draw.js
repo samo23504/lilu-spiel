@@ -420,8 +420,11 @@
   function band(ctx, x1, y1, x2, y2, farben) {
     const d = 1.4;   // Breite eines Streifens
     ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(50, 25, 70, 0.22)'; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(x1, y1 + 7); ctx.lineTo(x2, y2 + 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(15, 8, 30, 0.38)'; ctx.lineWidth = 8;              // Schatten
+    ctx.beginPath(); ctx.moveTo(x1, y1 + 8); ctx.lineTo(x2, y2 + 8); ctx.stroke();
+    ctx.strokeStyle = 'rgba(35, 18, 55, 0.6)'; ctx.lineWidth = farben.length * d + 3;   // dunkler Rand
+    const mitte = 0.7 + farben.length * d / 2 - d / 2;
+    ctx.beginPath(); ctx.moveTo(x1, y1 + mitte); ctx.lineTo(x2, y2 + mitte); ctx.stroke();
     for (let i = 0; i < farben.length; i++) {
       const dy = 0.7 + i * d;
       ctx.strokeStyle = farben[i]; ctx.lineWidth = d + 0.5;
@@ -495,6 +498,7 @@
       ctx.fillStyle = schein;
       ctx.fillRect(L.x - 16, oben, 32, unten - oben);
     }
+    if (!L.bruecke) M.leiterRand(ctx, L.x, oben, unten);   // dunkler Rand + Schatten
     let n = 0;
     for (let y = oben + 6; y < unten - 2; y += 8, n++) {
       const farbton = L.bruecke ? (n * 50 + zeit * 120) % 360 : (n * 55) % 360;

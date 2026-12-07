@@ -10,7 +10,7 @@ window.Spiel = window.Spiel || {};
 
 // Versions-Nummer: bei JEDEM Update hier UND in index.html (alle ?v=...) um 1 erhöhen,
 // sonst nimmt der Browser alte Dateien aus seinem Zwischenspeicher (siehe STORY-PLAN.md).
-Spiel.VERSION = 19;
+Spiel.VERSION = 20;
 
 Spiel.CONFIG = {
   // Logische Größe des Spielfelds (wird auf jeden Bildschirm skaliert)
@@ -732,11 +732,44 @@ Spiel.CONFIG.hintergruende = {
   // Ein Abschnitt dauert so viele Meter – die hintere Ebene scrollt dafür passend langsam.
   endlosAbschnittMeter: 100,
   endlosScroll: { mitte: 0.78, vorne: 0.92 },
-  // Farbe des dunklen Bodens unter dem Spielfeld (Handy hochkant, wo die Daumen liegen)
+  /* Damit der Vordergrund (Plattformen, Figuren) klar hervorsticht, werden die Bilder
+     beim Laden EINMAL beruhigt (kostet beim Spielen nichts):
+       filter  CSS-Filter: brightness = Helligkeit (1 = unverändert), saturate = Farbstärke,
+               blur = Weichzeichnen in Bild-Pixeln (wie Tiefenunschärfe)
+       toenung Farbe, die darübergelegt wird (färbt in Richtung Nacht/Abend)
+       alpha   Deckkraft der Ebene (nur mitte/vorne)
+       leuchten (nur hinten) unterer Bildteil ab diesem Anteil der Höhe bleibt hell
+               (Schwer: Lava und Vulkane dürfen leuchten), leuchtFilter dafür
+     himmel (statt hinterem Bild): Farbverlauf von oben nach unten, gemalt statt Bild
+     boden  Farbe des dunklen Bodens unter dem Spielfeld (Handy hochkant, Daumen) */
   stimmungen: {
-    mittel:      { boden: 'rgba(70, 42, 100, 0.9)' },
-    schwer:      { boden: 'rgba(35, 8, 25, 0.92)' },
-    'koop-boss': { boden: 'rgba(48, 40, 90, 0.9)' },
-    endlos:      { abschnitte: 5 },
+    mittel: {
+      boden: 'rgba(28, 26, 62, 0.92)',
+      // Kühler Abendhimmel statt rosa Bild (das hintere Bild mit den Inseln wird nicht benutzt)
+      himmel: [[0, '#151a3e'], [0.35, '#28306a'], [0.62, '#46478a'], [0.82, '#6d5f98'], [0.93, '#b98d9a'], [1, '#e8b598']],
+      mitte: { filter: 'brightness(0.72) saturate(0.35) blur(3px)', toenung: 'rgba(90, 100, 170, 0.35)', alpha: 0.55 },
+      vorne: { filter: 'brightness(0.78) saturate(0.35) blur(2.5px)', toenung: 'rgba(90, 100, 170, 0.3)', alpha: 0.65 },
+    },
+    schwer: {
+      boden: 'rgba(16, 10, 22, 0.94)',
+      hinten: { filter: 'brightness(0.42) saturate(0.35) blur(2px)', toenung: 'rgba(28, 22, 48, 0.45)',
+                leuchten: 0.7, leuchtFilter: 'brightness(0.85) saturate(0.95) blur(1.5px)' },
+      mitte: { filter: 'brightness(0.32) saturate(0.15) blur(3px)', toenung: 'rgba(30, 26, 45, 0.5)', alpha: 0.45 },
+      vorne: { filter: 'brightness(0.3) saturate(0.15) blur(2.5px)', toenung: 'rgba(30, 26, 45, 0.5)', alpha: 0.55 },
+    },
+    'koop-boss': {
+      boden: 'rgba(30, 26, 60, 0.92)',
+      hinten: { filter: 'brightness(0.66) saturate(0.6) blur(2px)', toenung: 'rgba(25, 22, 60, 0.25)' },
+      mitte: { filter: 'brightness(0.6) saturate(0.5) blur(3px)', alpha: 0.6 },
+      vorne: { filter: 'brightness(0.55) saturate(0.5) blur(2.5px)', alpha: 0.7 },
+    },
+    endlos: {
+      abschnitte: 5,
+      hinten: { filter: 'brightness(0.8) saturate(0.7) blur(2px)', toenung: 'rgba(30, 30, 70, 0.15)' },
+      mitte: { filter: 'brightness(0.85) saturate(0.6) blur(3px)', alpha: 0.6 },
+      vorne: { filter: 'brightness(0.85) saturate(0.6) blur(2.5px)', alpha: 0.7 },
+    },
   },
+  // Hauptmenü und andere Menüs: nur der Mittel-Himmel, stark weich und dunkel, kein Level
+  menue: { filter: 'blur(14px) brightness(0.6) saturate(0.8)', abdunkeln: 'rgba(12, 10, 30, 0.35)' },
 };
