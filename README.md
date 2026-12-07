@@ -26,6 +26,7 @@ Auswählen unter „Aussehen“, in der Farbwahl für zwei Spieler und in der On
 - **Bei jedem Update** `Spiel.VERSION` in `js/config.js` und alle `?v=...` in `index.html` um 1 erhöhen, sonst lädt der Browser alte Dateien (siehe `STORY-PLAN.md`). Die Version steht unten im Hauptmenü.
 - Neues Accessoire: Eintrag in `js/config.js` + Zeichenfunktion in `js/accessoires.js` (`ZEICHNER`).
 - Bilder: `bilder/` (3D-Bilder von Lilu aus Blender, als WebP verkleinert, je ca. 20–30 KB). `lilu-titel` im Hauptmenü, `lilu-jubel` bei Gewonnen/Stufe geschafft/Belohnung, `lilu-blubb` im Zu-zweit-Menü, Online-Menü und in der Lobby. Neue Bilder vorher auf ca. 600 px verkleinern und als WebP speichern.
+- Hintergründe: `bilder/hintergruende/` (3D-Hintergründe aus Blender, je 3 Ebenen hinten/mitte/vorne, 810×1440 WebP, zusammen ca. 300 KB) für Mittel, Schwer, Endlos (5 Abschnitte, je 100 m) und den Koop-Bosskampf. Code: `js/hintergruende.js`, Einstellungen (Parallax-Tempo) in `config.js` unter `hintergruende`. Lädt ein Bild nicht, kommt der alte gemalte Himmel. Story nutzt sie nicht.
 - Test-Adressen: `?test=endlos`, `?test=endlos-koop`, `?test=endlos-500`, `?test=endlos-graf`, `?test=endlos-dunkel` (Ereignis sofort; auch `?test=endlos-500-graf`, `?test=endlos-koop-dunkel`), `?test=koop-2`, `?test=story` (Test-Spiele speichern nichts).
 - Story-Level bauen: `js/story-daten.js` (Erklärung oben in der Datei). Jedes Level muss so gebaut sein, dass man es nur zu zweit schafft. Plan und Entscheidungen: `STORY-PLAN.md`.
 

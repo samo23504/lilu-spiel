@@ -52,7 +52,7 @@
     const lava = K.look === 'lava';
 
     const bossKampf = z.ziel === 'boss';
-    M.hintergrund(ctx, level, lava, deko);
+    M.hintergrund(ctx, level, lava, deko, bossKampf ? 'koop-boss' : null);   // Bosskampf: 3D-Gewitterhimmel
     if (!bossKampf) M.ziel(ctx, { level: level, zielFrei: z.zielFrei }, deko);
     M.eis(ctx, z);
     if (bossKampf) {

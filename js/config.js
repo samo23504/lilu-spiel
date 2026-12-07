@@ -10,7 +10,7 @@ window.Spiel = window.Spiel || {};
 
 // Versions-Nummer: bei JEDEM Update hier UND in index.html (alle ?v=...) um 1 erhöhen,
 // sonst nimmt der Browser alte Dateien aus seinem Zwischenspeicher (siehe STORY-PLAN.md).
-Spiel.VERSION = 18;
+Spiel.VERSION = 19;
 
 Spiel.CONFIG = {
   // Logische Größe des Spielfelds (wird auf jeden Bildschirm skaliert)
@@ -712,4 +712,31 @@ Spiel.steuereGeist = function (sp, ein, tempo, dt) {
   sp.y = Math.max(30, Math.min(Spiel.CONFIG.hoehe - 6, sp.y + y / d * tempo * dt));
   if (x) sp.blick = x;
   return true;
+};
+
+/* =========================================================
+   3D-Hintergründe (in Blender gerendert, Ordner bilder/hintergruende/).
+   Pro Stimmung 3 Ebenen: hinten (deckend), mitte und vorne (durchsichtig).
+   Parallax: Beim Scrollen bewegt sich jede Ebene nur um diesen Anteil der
+   Kamera mit (0 = steht still, 1 = genau wie Plattformen und Figuren).
+   Lädt ein Bild nicht, wird der alte, gemalte Himmel benutzt.
+   Story verwendet diese Bilder NICHT.
+   ========================================================= */
+Spiel.CONFIG.hintergruende = {
+  ordner: 'bilder/hintergruende/',
+  seitenVerhaeltnis: 1440 / 810,   // Höhe : Breite der Bilder (alle gleich groß)
+  mindestBreite: 360,              // ein Bild ist mindestens so breit wie das Spielfeld
+  // Mittel, Schwer, Koop-Bosskampf: ein Bildschirm, scrollt nur am Handy ein Stück
+  scroll: { hinten: 0.2, mitte: 0.5, vorne: 0.8 },
+  // Endlos: 5 Abschnitte übereinander (Abschnitt 5 wiederholt sich nach oben).
+  // Ein Abschnitt dauert so viele Meter – die hintere Ebene scrollt dafür passend langsam.
+  endlosAbschnittMeter: 100,
+  endlosScroll: { mitte: 0.78, vorne: 0.92 },
+  // Farbe des dunklen Bodens unter dem Spielfeld (Handy hochkant, wo die Daumen liegen)
+  stimmungen: {
+    mittel:      { boden: 'rgba(70, 42, 100, 0.9)' },
+    schwer:      { boden: 'rgba(35, 8, 25, 0.92)' },
+    'koop-boss': { boden: 'rgba(48, 40, 90, 0.9)' },
+    endlos:      { abschnitte: 5 },
+  },
 };

@@ -280,6 +280,9 @@
 
   function zeichneHimmel(ctx, z, t) {
     const B = Spiel.ansicht.kulisse;
+    // 3D-Bilder (hintergruende.js) – nur wenn sie nicht geladen sind, der gemalte Himmel
+    const gestiegen = (z.startMeter || 0) * E.proMeter - z.kameraY;   // Pixel seit 0 m
+    if (Spiel.hintergruende && Spiel.hintergruende.endlos(ctx, B, gestiegen)) return;
     const st = stimmung(z.hoehe);
     const v = ctx.createLinearGradient(0, B.y0, 0, B.y1);
     v.addColorStop(0, st.farben[0]);

@@ -32,7 +32,7 @@
     // Deko (funkelnde Sterne, ziehende Wolken) läuft auch im Menü weiter -> echte Uhrzeit
     const deko = performance.now() / 1000;
     const lava = g.modusDaten().look === 'lava';   // Schwer-Modus: bedrohlicher Look
-    zeichneHintergrund(ctx, g.level, lava, deko);
+    zeichneHintergrund(ctx, g.level, lava, deko, g.modus);   // 'mittel' / 'schwer' -> 3D-Bilder
 
     zeichneZiel(ctx, g, deko);
     zeichneEis(ctx, g);
@@ -50,13 +50,19 @@
     if (g.zustand === 'spielen' && g.zeit < 1.6 && !Spiel.ui.offen()) zeichneBanner(ctx, g.stufe.name, g.zeit);
   };
 
-  /** Himmel, Deko, (Lava) und Plattformen mit Leitern – füllt das ganze Fenster. */
-  function zeichneHintergrund(ctx, level, lava, deko) {
+  /** Himmel, Deko, (Lava) und Plattformen mit Leitern – füllt das ganze Fenster.
+      stimmung (optional): 'mittel', 'schwer' oder 'koop-boss' -> 3D-Bilder aus
+      hintergruende.js; sind sie (noch) nicht geladen, kommt der gemalte Himmel. */
+  function zeichneHintergrund(ctx, level, lava, deko, stimmung) {
     lavaLook = lava;
     const B = kulisse();                              // ganzes Fenster, auch neben dem Spielfeld
-    kopiereZwischenbild(ctx, himmelBild(ctx, lava, B), B);
-    zeichneMond(ctx, level, lava);
-    zeichneHimmelsDeko(ctx, deko, lava, B);
+    const kamY = (Spiel.ansicht && Spiel.ansicht.kameraY) || 0;
+    const bilder = stimmung && Spiel.hintergruende && Spiel.hintergruende.bildschirm(ctx, stimmung, B, kamY);
+    if (!bilder) {
+      kopiereZwischenbild(ctx, himmelBild(ctx, lava, B), B);
+      zeichneMond(ctx, level, lava);
+      zeichneHimmelsDeko(ctx, deko, lava, B);
+    }
     if (lava) zeichneLava(ctx, deko, B);
     kopiereZwischenbild(ctx, levelBild(ctx, level), SPIELFELD);
     if (lava) zeichneFunken(ctx, deko, B);
@@ -1064,7 +1070,7 @@
   /* ================= Mal-Helfer für andere Dateien (z. B. koop-draw.js) ================= */
   Spiel.mal = {
     blasenFigur: zeichneBlasenFigur,   // (ctx, x, y, zeit, farben, accessoire, {rest, geist, text, blick})
-    hintergrund: zeichneHintergrund,   // (ctx, level, lava, deko)
+    hintergrund: zeichneHintergrund,   // (ctx, level, lava, deko, stimmung)
     ziel: zeichneZiel,                 // (ctx, {level, zielFrei}, deko)
     eis: zeichneEis,                   // (ctx, {eis, animZeit})
     boss: zeichneBoss,                 // (ctx, boss, lava)
