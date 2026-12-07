@@ -65,6 +65,15 @@
   const vollbild = function () { if (Spiel.vollbild) Spiel.vollbild(); };
 
   /* ---------- Bildschirm-Vorlagen ---------- */
+  /** 3D-Bild von Lilu (Ordner bilder/). art: titel, jubel oder blubb. */
+  function liluBild(art, extra) {
+    return '<img class="lilu-bild lilu-' + art + (extra ? ' ' + extra : '') + '" src="bilder/lilu-' + art + '.webp?v=' + Spiel.VERSION + '" alt="" draggable="false">';
+  }
+  /** Bild neben (Querformat) bzw. über (Hochformat) dem Inhalt. */
+  function mitBild(art, inhalt) {
+    return '<div class="mit-bild mit-bild-' + art + '">' + liluBild(art) + '<div class="mit-bild-inhalt">' + inhalt + '</div></div>';
+  }
+
   function knopf(aktion, text, modus) {
     return '<button class="menue-knopf" data-aktion="' + aktion + '"' +
       (modus ? ' data-modus="' + modus + '"' : '') + '>' + text + '</button>';
@@ -104,7 +113,7 @@
   const VORLAGEN = {
     start: function () {
       const sp = Spiel.speicher;
-      return '<h1>Lilu und das<br>Sternenlicht</h1>' +
+      return mitBild('titel', '<h1>Lilu und das<br>Sternenlicht</h1>' +
         '<p class="untertitel">Hol das Sternenlicht von Graf Gewitter zurück!</p>' +
         // "Spiel laden" nur, wenn es mindestens einen Spielstand gibt (Auswahl im eigenen Bildschirm)
         (spielstaende().length ? knopf('spielLaden', 'Spiel laden') : '') +
@@ -114,7 +123,7 @@
         symbolLeiste() +
         (TEST ? knopf('testStufen', '🧪 Stufe wählen (Test)') : '') +
         '<p class="rekord">Rekord ' + Spiel.SPEICHER_MODI.map(function (m) { return Spiel.modusDaten(m).name + ': ' + sp.highscore(m); }).join(' · ') + '</p>' +
-        '<p class="version">Version ' + Spiel.VERSION + '</p>';
+        '<p class="version">Version ' + Spiel.VERSION + '</p>');
     },
     // Test-Modus: jede Stufe jedes Modus direkt starten (wird nicht gespeichert)
     testStufen: function () {
@@ -139,7 +148,7 @@
         knopf('zurueckStart', 'Zurück');
     },
     koop: function () {
-      return '<h2>Zu zweit</h2>' +
+      return mitBild('blubb', '<h2>Zu zweit</h2>' +
         '<p class="untertitel">Lilu und Blubb spielen zusammen!</p>' +
         knopf('koopStory', 'Story: Die Sternenlicht-Splitter <span class="knopf-zusatz">Neu!</span>') +
         '<p class="klein">Holt zusammen die 5 Splitter zurück – Weltkarte, Level, Laden und Minispiele.</p>' +
@@ -151,18 +160,18 @@
         '<p class="klein">Klettert zusammen immer höher in den Regenbogenhimmel!</p>' +
         knopf('online', 'Online') +
         '<p class="klein">Jeder an seinem eigenen Handy oder PC – übers Internet.</p>' +
-        knopf('zurueckStart', 'Zurück');
+        knopf('zurueckStart', 'Zurück'));
     },
 
     /* ---------- Online (siehe online.js) ---------- */
     online: function () {
-      return '<h2>Online spielen</h2>' +
+      return mitBild('blubb', '<h2>Online spielen</h2>' +
         '<p class="untertitel">Einer erstellt das Spiel, der andere tritt mit dem Code bei.</p>' +
         knopf('onlineErstellen', 'Spiel erstellen') +
         '<p class="klein">Du spielst Lilu und bekommst einen Code zum Teilen.</p>' +
         knopf('onlineBeitreten', 'Beitreten') +
         '<p class="klein">Du spielst Blubb und gibst den Code ein.</p>' +
-        knopf('zuZweit', 'Zurück');
+        knopf('zuZweit', 'Zurück'));
     },
     onlineErstellen: function () {
       const o = Spiel.online;
@@ -223,7 +232,7 @@
       const start = o.rolle === 'host'
         ? '<button class="menue-knopf start-knopf" data-aktion="onlineStarten"' + (beide ? '' : ' disabled') + '>' + (beide ? 'Los geht\'s!' : 'Starten, wenn beide bereit sind') + '</button>'
         : '<p class="klein">Lilu startet, wenn ihr beide bereit seid.</p>';
-      return '<h2>Lobby <span class="raum-code-klein">' + html(o.code) + '</span></h2>' +
+      return liluBild('blubb', 'lilu-lobby') + '<h2>Lobby <span class="raum-code-klein">' + html(o.code) + '</span></h2>' +
         '<div class="farbwahl-zwei">' + spalte(0) + spalte(1) + '</div>' +
         '<p class="farb-meldung" role="status">' + html(o.meldung) + '</p>' +
         wahl +
@@ -400,7 +409,7 @@
     geschafft: function () {
       const g = game();
       const naechste = g.modusDaten().stufen[g.stufeIndex + 1];   // im Koop mit Titel
-      return '<h2>' + (g.stufeIndex + 1) + '. Stufe geschafft!</h2>' +
+      return liluBild('jubel', 'lilu-klein') + '<h2>' + (g.stufeIndex + 1) + '. Stufe geschafft!</h2>' +
         '<p>Restzeit-Bonus: ' + g.letzterBonus + ' (' + g.letzteRestzeit + ' s übrig)</p>' +
         '<p>Punkte: ' + g.punkte + '</p>' +
         (istGast() ? warteAufHost() : knopf('weiter', 'Weiter zu Stufe ' + (g.stufeIndex + 2))) +
@@ -434,7 +443,8 @@
       return '<div class="belohnung">' + glitzer +
         '<p class="untertitel">Neues Accessoire!</p>' +
         '<h1>' + html(a.name) + '</h1>' +
-        '<canvas class="vorschau belohnung-vorschau" data-vorschau="' + farbe + '" data-accessoire="' + a.id + '" style="' + farbStil(farbe) + '" aria-hidden="true"></canvas>' +
+        '<div class="belohnung-bilder">' + liluBild('jubel', 'lilu-belohnung') +
+        '<canvas class="vorschau belohnung-vorschau" data-vorschau="' + farbe + '" data-accessoire="' + a.id + '" style="' + farbStil(farbe) + '" aria-hidden="true"></canvas></div>' +
         '<p class="klein">' + html(a.hinweis.replace(/.$/, '')) + ' – geschafft! Du findest es unter „Aussehen“.</p>' +
         knopf('belohnungAnziehen', 'Gleich anziehen') +
         knopf('belohnungWeiter', 'Weiter') +
@@ -442,8 +452,8 @@
     },
     gewonnen: function () {
       const satz = game().modus === 'koop' ? 'Graf Gewitter ist zerplatzt – das Sternenlicht leuchtet wieder!' : 'Das Sternenlicht leuchtet wieder!';
-      return '<p class="untertitel">' + satz + '</p>' +
-        '<h1>Gewonnen!</h1>' +
+      return liluBild('jubel', 'lilu-gewonnen') + '<h1>Gewonnen!</h1>' +
+        '<p class="untertitel">' + satz + '</p>' +
         '<p class="gross">Punkte: ' + game().punkte + '</p>' + rekordZeile() +
         (istGast() ? warteAufHost() : knopf('nochmal', 'Nochmal')) + knopf('hauptmenue', 'Zum Hauptmenü');
     },
@@ -964,7 +974,8 @@
 
   function zeige(name, fokusAktion) {
     aktuell = name;
-    ebene.innerHTML = '<div class="karte">' + VORLAGEN[name]() + '</div>';
+    const inhalt = VORLAGEN[name]();
+    ebene.innerHTML = '<div class="karte' + (inhalt.indexOf('class="mit-bild') >= 0 ? ' karte-breit' : '') + '">' + inhalt + '</div>';
     ebene.hidden = false;
     ebene.className = 'menue-' + name;
 
